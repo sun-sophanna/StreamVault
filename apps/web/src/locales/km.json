@@ -1,0 +1,12 @@
+{
+  "home": {
+    "title": "StreamVault",
+    "description": "បណ្ណាល័យមេឌៀរបស់អ្នក ដែលរក្សាទុកឯកសារនៅលើ Telegram។",
+    "status": "ស្ថានភាព API",
+    "checking": "កំពុងពិនិត្យ",
+    "healthy": "ដំណើរការធម្មតា",
+    "unavailable": "មិនអាចប្រើបាន",
+    "languageEnglish": "អង់គ្លេស",
+    "languageKhmer": "ខ្មែរ"
+  }
+}

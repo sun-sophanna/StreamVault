@@ -6,11 +6,11 @@ StreamVault is a media library that uses Telegram channels as file storage. It w
 
 The planned project layout uses pnpm workspaces:
 
-| Path | Purpose | Stack |
-| --- | --- | --- |
-| `apps/api` | Media and administration API, background jobs, and data persistence | NestJS, TypeORM, PostgreSQL, Redis, BullMQ |
-| `apps/web` | File manager and streaming website | React, Vite, TypeScript, TanStack Query, React Router, Tailwind CSS, i18next |
-| `packages/shared` | Types and enums used by the apps | TypeScript |
+| Path              | Purpose                                                             | Stack                                                                        |
+| ----------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `apps/api`        | Media and administration API, background jobs, and data persistence | NestJS, TypeORM, PostgreSQL, Redis, BullMQ                                   |
+| `apps/web`        | File manager and streaming website                                  | React, Vite, TypeScript, TanStack Query, React Router, Tailwind CSS, i18next |
+| `packages/shared` | Types and enums used by the apps                                    | TypeScript                                                                   |
 
 ## Development conventions
 
@@ -18,6 +18,13 @@ TypeScript runs in strict mode across the monorepo. The API uses feature modules
 
 Environment variable templates belong in `.env.example` files; secrets must not be committed. See [AGENTS.md](AGENTS.md) for the full repository rules.
 
-## Current status
+## Getting started
 
-The repository currently contains project documentation only. Workspace configuration, applications, packages, environment templates, and development commands have not been added yet.
+Install dependencies with `pnpm install`. Copy `apps/api/.env.example` to
+`apps/api/.env` and `apps/web/.env.example` to `apps/web/.env`. Start
+PostgreSQL and Redis with `docker compose up -d`, then run `pnpm dev`.
+The API serves `GET /health` on port 3000 and Vite serves the website on
+port 5173.
+
+Run `pnpm build`, `pnpm lint`, `pnpm typecheck`, and `pnpm test` from the
+repository root.

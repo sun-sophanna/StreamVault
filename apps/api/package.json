@@ -1,0 +1,30 @@
+{
+  "name": "@streamvault/api",
+  "version": "0.0.1",
+  "private": true,
+  "scripts": {
+    "dev": "pnpm start:dev",
+    "start:dev": "pnpm --filter @streamvault/shared build && tsx watch src/main.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/main.js",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node --import tsx --test src/health/health.controller.spec.ts"
+  },
+  "dependencies": {
+    "@nestjs/common": "^11.0.0",
+    "@nestjs/config": "^4.0.0",
+    "@nestjs/core": "^11.0.0",
+    "@nestjs/platform-express": "^11.0.0",
+    "@nestjs/typeorm": "^11.0.0",
+    "@streamvault/shared": "workspace:*",
+    "bullmq": "^5.0.0",
+    "class-transformer": "^0.5.0",
+    "class-validator": "^0.14.0",
+    "ioredis": "^5.0.0",
+    "joi": "^17.0.0",
+    "pg": "^8.0.0",
+    "reflect-metadata": "^0.2.0",
+    "rxjs": "^7.0.0",
+    "typeorm": "^0.3.0"
+  }
+}

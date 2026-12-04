@@ -1,0 +1,6 @@
+@import "tailwindcss";
+
+html {
+  font-family: "Noto Sans Khmer", sans-serif;
+  line-height: 1.6;
+}
