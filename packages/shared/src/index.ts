@@ -5,3 +5,14 @@ export enum HealthStatus {
 export interface HealthResponse {
   status: HealthStatus;
 }
+
+export enum UserRole {
+  Admin = "admin",
+  Editor = "editor",
+  Viewer = "viewer",
+}
+
+export enum UserLocale {
+  Khmer = "km",
+  English = "en",
+}

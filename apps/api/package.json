@@ -4,27 +4,40 @@
   "private": true,
   "scripts": {
     "dev": "pnpm start:dev",
-    "start:dev": "pnpm --filter @streamvault/shared build && tsx watch src/main.ts",
+    "start:dev": "pnpm --filter @streamvault/shared build && node --watch --require ts-node/register src/main.ts",
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/main.js",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "node --import tsx --test src/health/health.controller.spec.ts"
+    "test": "node --require ts-node/register --test src/health/health.controller.spec.ts test/*.e2e-spec.ts",
+    "migration:generate": "node --import tsx node_modules/typeorm/cli.js migration:generate -d src/database/data-source.ts",
+    "migration:run": "node --import tsx node_modules/typeorm/cli.js migration:run -d src/database/data-source.ts",
+    "migration:revert": "node --import tsx node_modules/typeorm/cli.js migration:revert -d src/database/data-source.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.0",
     "@nestjs/config": "^4.0.0",
     "@nestjs/core": "^11.0.0",
+    "@nestjs/jwt": "^11.0.0",
     "@nestjs/platform-express": "^11.0.0",
+    "@nestjs/swagger": "^11.0.0",
     "@nestjs/typeorm": "^11.0.0",
     "@streamvault/shared": "workspace:*",
     "bullmq": "^5.0.0",
     "class-transformer": "^0.5.0",
     "class-validator": "^0.14.0",
+    "argon2": "^0.44.0",
+    "dotenv": "^17.0.0",
     "ioredis": "^5.0.0",
     "joi": "^17.0.0",
     "pg": "^8.0.0",
     "reflect-metadata": "^0.2.0",
     "rxjs": "^7.0.0",
     "typeorm": "^0.3.0"
+  },
+  "devDependencies": {
+    "@nestjs/testing": "^11.0.0",
+    "@types/supertest": "^6.0.0",
+    "supertest": "^7.0.0",
+    "ts-node": "^10.9.0"
   }
 }

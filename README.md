@@ -28,3 +28,19 @@ port 5173.
 
 Run `pnpm build`, `pnpm lint`, `pnpm typecheck`, and `pnpm test` from the
 repository root.
+
+## API database and authentication
+
+Set the API variables in `apps/api/.env` using its example file. Use distinct,
+random values of at least 32 characters for the access and refresh JWT secrets.
+The JWT TTL values are durations in seconds. Run
+`pnpm --filter api migration:run` before starting the API. For later schema
+changes, generate a migration with
+`pnpm --filter api migration:generate src/database/migrations/Name`, then
+review and run it. Use `pnpm --filter api migration:revert` to undo the last
+migration.
+
+The API provides registration, login, refresh, logout, and current-user
+endpoints under `/auth`. The first registered account becomes an admin;
+subsequent accounts are viewers. `GET /auth/users` is restricted to admins.
+Interactive API documentation is available at `/docs`.

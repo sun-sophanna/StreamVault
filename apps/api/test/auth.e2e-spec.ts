@@ -1,0 +1,152 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { after, before, test } from "node:test";
+import type { INestApplication } from "@nestjs/common";
+import { Test } from "@nestjs/testing";
+import { UserLocale, UserRole } from "@streamvault/shared";
+import request from "supertest";
+import { DataSource } from "typeorm";
+import { configureApp } from "../src/configure-app";
+
+let app: INestApplication;
+let adminDatabase: DataSource;
+let databaseName: string;
+
+before(async () => {
+  const baseUrl = new URL(
+    process.env.DATABASE_URL ??
+      "postgres://streamvault:streamvault@localhost:5432/streamvault",
+  );
+  databaseName = `streamvault_e2e_${randomUUID().replaceAll("-", "")}`;
+  const adminUrl = new URL(baseUrl);
+  adminUrl.pathname = "/postgres";
+  adminDatabase = new DataSource({
+    type: "postgres",
+    url: adminUrl.toString(),
+  });
+  await adminDatabase.initialize();
+  await adminDatabase.query(`CREATE DATABASE "${databaseName}"`);
+
+  baseUrl.pathname = `/${databaseName}`;
+  process.env.DATABASE_URL = baseUrl.toString();
+  process.env.REDIS_URL ??= "redis://localhost:6379";
+  process.env.JWT_ACCESS_SECRET = "e2e-access-secret-only-for-local-testing-32";
+  process.env.JWT_REFRESH_SECRET =
+    "e2e-refresh-secret-only-for-local-testing-32";
+  process.env.JWT_ACCESS_TTL = "900";
+  process.env.JWT_REFRESH_TTL = "604800";
+  const { AppModule } = await import("../src/app.module");
+  const module = await Test.createTestingModule({
+    imports: [AppModule],
+  }).compile();
+  app = module.createNestApplication();
+  configureApp(app);
+  await app.init();
+  await app.get(DataSource).runMigrations();
+});
+
+after(async () => {
+  if (app) await app.close();
+  if (adminDatabase?.isInitialized) {
+    await adminDatabase.query(
+      `DROP DATABASE IF EXISTS "${databaseName}" WITH (FORCE)`,
+    );
+    await adminDatabase.destroy();
+  }
+});
+
+test("register, login, refresh, logout, and admin role protection", async () => {
+  const server = app.getHttpServer();
+  const adminRegistration = await request(server)
+    .post("/auth/register")
+    .send({ email: "ADMIN@EXAMPLE.COM", password: "password-123" })
+    .expect(201);
+  assert.equal(adminRegistration.body.user.email, "admin@example.com");
+  assert.equal(adminRegistration.body.user.role, UserRole.Admin);
+  assert.equal(adminRegistration.body.user.locale, UserLocale.Khmer);
+  assert.equal(adminRegistration.body.user.passwordHash, undefined);
+  assert.equal(typeof adminRegistration.body.accessToken, "string");
+  const stored = (await app
+    .get(DataSource)
+    .query(
+      "SELECT password_hash, refresh_token_hash FROM users WHERE email = $1",
+      ["admin@example.com"],
+    )) as Array<{ password_hash: string; refresh_token_hash: string }>;
+  const row = stored[0];
+  assert.ok(row);
+  assert.match(row.password_hash, /^\$argon2/);
+  assert.match(row.refresh_token_hash, /^\$argon2/);
+  assert.notEqual(row.password_hash, "password-123");
+  assert.notEqual(row.refresh_token_hash, adminRegistration.body.refreshToken);
+
+  const duplicate = await request(server)
+    .post("/auth/register")
+    .send({ email: "admin@example.com", password: "password-123" })
+    .expect(409);
+  assert.equal(duplicate.body.error.code, "CONFLICT");
+  const invalid = await request(server)
+    .post("/auth/register")
+    .send({ email: "not-an-email", password: "short" })
+    .expect(400);
+  assert.equal(invalid.body.error.code, "VALIDATION_ERROR");
+  assert.ok(Array.isArray(invalid.body.error.details));
+  await request(server).get("/docs").expect(200);
+
+  const viewerRegistration = await request(server)
+    .post("/auth/register")
+    .send({
+      email: "viewer@example.com",
+      password: "password-456",
+      locale: UserLocale.English,
+    })
+    .expect(201);
+  assert.equal(viewerRegistration.body.user.role, UserRole.Viewer);
+  assert.equal(viewerRegistration.body.user.locale, UserLocale.English);
+
+  const forbidden = await request(server)
+    .get("/auth/users")
+    .set("Authorization", `Bearer ${viewerRegistration.body.accessToken}`)
+    .expect(403);
+  assert.equal(forbidden.body.error.code, "FORBIDDEN");
+
+  const users = await request(server)
+    .get("/auth/users")
+    .set("Authorization", `Bearer ${adminRegistration.body.accessToken}`)
+    .expect(200);
+  assert.equal(users.body.length, 2);
+  assert.equal(users.body[0].passwordHash, undefined);
+
+  await request(server)
+    .post("/auth/login")
+    .send({ email: "admin@example.com", password: "wrong-password" })
+    .expect(401);
+  const login = await request(server)
+    .post("/auth/login")
+    .send({ email: "admin@example.com", password: "password-123" })
+    .expect(200);
+  const me = await request(server)
+    .get("/auth/me")
+    .set("Authorization", `Bearer ${login.body.accessToken}`)
+    .expect(200);
+  assert.equal(me.body.role, UserRole.Admin);
+  assert.equal(me.body.passwordHash, undefined);
+
+  const refresh = await request(server)
+    .post("/auth/refresh")
+    .send({ refreshToken: login.body.refreshToken })
+    .expect(200);
+  assert.notEqual(refresh.body.refreshToken, login.body.refreshToken);
+  await request(server)
+    .post("/auth/refresh")
+    .send({ refreshToken: login.body.refreshToken })
+    .expect(401);
+
+  await request(server)
+    .post("/auth/logout")
+    .set("Authorization", `Bearer ${refresh.body.accessToken}`)
+    .expect(200);
+  await request(server)
+    .post("/auth/refresh")
+    .send({ refreshToken: refresh.body.refreshToken })
+    .expect(401);
+});
