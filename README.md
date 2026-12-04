@@ -1,0 +1,23 @@
+# StreamVault
+
+StreamVault is a media library that uses Telegram channels as file storage. It will provide an administrator file manager for organizing media and a movie-style website where viewers can browse and stream it.
+
+## Planned monorepo
+
+The project uses pnpm workspaces:
+
+| Path | Purpose | Stack |
+| --- | --- | --- |
+| `apps/api` | Media and administration API, background jobs, and data persistence | NestJS, TypeORM, PostgreSQL, Redis, BullMQ |
+| `apps/web` | File manager and streaming website | React, Vite, TypeScript, TanStack Query, React Router, Tailwind CSS, i18next |
+| `packages/shared` | Types and enums used by the apps | TypeScript |
+
+## Development conventions
+
+TypeScript runs in strict mode across the monorepo. The API uses feature modules, validated DTOs, validated environment configuration, and TypeORM migrations. The web app uses feature folders and TanStack Query hooks for API endpoints. All interface text is translated through i18next in Khmer and English. Khmer text uses Noto Sans Khmer with a line height of at least 1.6.
+
+Environment variable templates belong in `.env.example` files; secrets must not be committed. See [AGENTS.md](AGENTS.md) for the full repository rules.
+
+## Current status
+
+The repository currently contains project documentation only. Workspace configuration, applications, packages, environment templates, and development commands have not been added yet.
