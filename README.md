@@ -4,7 +4,7 @@ StreamVault is a media library that uses Telegram channels as file storage. It w
 
 ## Planned monorepo
 
-The project uses pnpm workspaces:
+The planned project layout uses pnpm workspaces:
 
 | Path | Purpose | Stack |
 | --- | --- | --- |
