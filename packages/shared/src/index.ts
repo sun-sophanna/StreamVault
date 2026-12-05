@@ -16,3 +16,10 @@ export enum UserLocale {
   Khmer = "km",
   English = "en",
 }
+
+export enum FileStatus {
+  Uploading = "uploading",
+  Ready = "ready",
+  Processing = "processing",
+  Failed = "failed",
+}

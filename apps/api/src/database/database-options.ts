@@ -3,6 +3,9 @@ import type { DataSourceOptions } from "typeorm";
 import { User } from "../users/user.entity";
 import { TelegramChannel } from "../telegram/telegram-channel.entity";
 import { TelegramFileChunk } from "../telegram/telegram-file-chunk.entity";
+import { Folder } from "../files/folder.entity";
+import { FileEntity } from "../files/file.entity";
+import { UploadSession } from "../files/upload-session.entity";
 
 export function databaseOptions(url: string): DataSourceOptions {
   return {
@@ -10,7 +13,14 @@ export function databaseOptions(url: string): DataSourceOptions {
     url,
     uuidExtension: "pgcrypto",
     installExtensions: false,
-    entities: [User, TelegramChannel, TelegramFileChunk],
+    entities: [
+      User,
+      TelegramChannel,
+      TelegramFileChunk,
+      Folder,
+      FileEntity,
+      UploadSession,
+    ],
     migrations: [join(__dirname, "migrations", "*.{ts,js}")],
     migrationsRun: false,
     synchronize: false,

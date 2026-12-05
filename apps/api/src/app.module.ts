@@ -5,6 +5,7 @@ import Joi from "joi";
 import { AuthModule } from "./auth/auth.module";
 import { databaseOptions } from "./database/database-options";
 import { HealthModule } from "./health/health.module";
+import { FilesModule } from "./files/files.module";
 import { TelegramModule } from "./telegram/telegram.module";
 
 @Module({
@@ -21,6 +22,7 @@ import { TelegramModule } from "./telegram/telegram.module";
         REDIS_URL: Joi.string()
           .uri({ scheme: ["redis", "rediss"] })
           .required(),
+        UPLOAD_TMP_DIR: Joi.string().optional(),
         JWT_ACCESS_SECRET: Joi.string().min(32).required(),
         JWT_REFRESH_SECRET: Joi.string().min(32).required(),
         JWT_ACCESS_TTL: Joi.number().integer().positive().required(),
@@ -46,6 +48,7 @@ import { TelegramModule } from "./telegram/telegram.module";
     HealthModule,
     AuthModule,
     TelegramModule,
+    FilesModule,
   ],
 })
 export class AppModule {}

@@ -1,0 +1,258 @@
+import assert from "node:assert/strict";
+import { createHash, randomUUID } from "node:crypto";
+import { rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Readable } from "node:stream";
+import { after, before, test } from "node:test";
+import type { INestApplication } from "@nestjs/common";
+import { Test } from "@nestjs/testing";
+import { FileStatus, UserRole } from "@streamvault/shared";
+import request from "supertest";
+import { DataSource } from "typeorm";
+import { configureApp } from "../src/configure-app";
+import { TelegramChannel } from "../src/telegram/telegram-channel.entity";
+import { TelegramService } from "../src/telegram/telegram.service";
+import { User } from "../src/users/user.entity";
+
+let app: INestApplication;
+let adminDatabase: DataSource;
+let databaseName: string;
+let uploadDirectory: string;
+let channelId: string;
+const uploaded: Buffer[] = [];
+const deleted: number[] = [];
+
+before(async () => {
+  const baseUrl = new URL(
+    process.env.DATABASE_URL ??
+      "postgres://streamvault:streamvault@localhost:5432/streamvault",
+  );
+  databaseName = `streamvault_files_${randomUUID().replaceAll("-", "")}`;
+  const adminUrl = new URL(baseUrl);
+  adminUrl.pathname = "/postgres";
+  adminDatabase = new DataSource({
+    type: "postgres",
+    url: adminUrl.toString(),
+  });
+  await adminDatabase.initialize();
+  await adminDatabase.query(`CREATE DATABASE "${databaseName}"`);
+  baseUrl.pathname = `/${databaseName}`;
+  process.env.DATABASE_URL = baseUrl.toString();
+  process.env.REDIS_URL ??= "redis://localhost:6379";
+  process.env.JWT_ACCESS_SECRET =
+    "files-e2e-access-secret-at-least-32-characters";
+  process.env.JWT_REFRESH_SECRET =
+    "files-e2e-refresh-secret-at-least-32-characters";
+  process.env.JWT_ACCESS_TTL = "900";
+  process.env.JWT_REFRESH_TTL = "604800";
+  uploadDirectory = join(tmpdir(), databaseName);
+  process.env.UPLOAD_TMP_DIR = uploadDirectory;
+  const { AppModule } = await import("../src/app.module");
+  const telegram = {
+    pickChannel: async () => ({ id: channelId }),
+    uploadStream: async (_channel: string, stream: Readable) => {
+      const chunks: Buffer[] = [];
+      for await (const chunk of stream) chunks.push(Buffer.from(chunk));
+      uploaded.push(Buffer.concat(chunks));
+      return 4242;
+    },
+    deleteMessage: async (_channel: string, messageId: number) => {
+      deleted.push(messageId);
+    },
+  };
+  const module = await Test.createTestingModule({ imports: [AppModule] })
+    .overrideProvider(TelegramService)
+    .useValue(telegram)
+    .compile();
+  app = module.createNestApplication();
+  configureApp(app);
+  await app.get(DataSource).runMigrations();
+  await app.init();
+  const channel = await app
+    .get(DataSource)
+    .getRepository(TelegramChannel)
+    .save({
+      telegramChannelId: "999999999",
+      accessHash: null,
+      title: "Mock storage",
+      isActive: true,
+    });
+  channelId = channel.id;
+});
+
+after(async () => {
+  if (app) await app.close();
+  if (adminDatabase?.isInitialized) {
+    await adminDatabase.query(
+      `DROP DATABASE IF EXISTS "${databaseName}" WITH (FORCE)`,
+    );
+    await adminDatabase.destroy();
+  }
+  if (uploadDirectory)
+    await rm(uploadDirectory, { recursive: true, force: true });
+});
+
+test("folder, resumable upload, search, bulk actions, and role protection", async () => {
+  const server = app.getHttpServer();
+  const admin = await request(server)
+    .post("/auth/register")
+    .send({ email: "files-admin@example.com", password: "password-123" })
+    .expect(201);
+  const editor = await request(server)
+    .post("/auth/register")
+    .send({ email: "files-editor@example.com", password: "password-123" })
+    .expect(201);
+  const viewer = await request(server)
+    .post("/auth/register")
+    .send({ email: "files-viewer@example.com", password: "password-123" })
+    .expect(201);
+  await app
+    .get(DataSource)
+    .getRepository(User)
+    .update(editor.body.user.id, { role: UserRole.Editor });
+  const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
+
+  await request(server)
+    .get("/folders")
+    .set(auth(viewer.body.accessToken))
+    .expect(403);
+  const root = await request(server)
+    .post("/folders")
+    .set(auth(admin.body.accessToken))
+    .send({ name: "Movies" })
+    .expect(201);
+  const child = await request(server)
+    .post("/folders")
+    .set(auth(editor.body.accessToken))
+    .send({ name: "Action", parentId: root.body.id })
+    .expect(201);
+  const roots = await request(server)
+    .get("/folders")
+    .set(auth(admin.body.accessToken))
+    .expect(200);
+  assert.equal(roots.body.length, 1);
+  await request(server)
+    .patch(`/folders/${root.body.id}`)
+    .set(auth(admin.body.accessToken))
+    .send({ parentId: child.body.id })
+    .expect(400);
+  await request(server)
+    .delete(`/folders/${root.body.id}`)
+    .set(auth(admin.body.accessToken))
+    .expect(409);
+
+  await request(server)
+    .post("/uploads")
+    .set(auth(admin.body.accessToken))
+    .send({
+      name: "too-big.mp4",
+      size: 2 * 1024 * 1024 * 1024 + 1,
+      mime: "video/mp4",
+    })
+    .expect(400);
+  const session = await request(server)
+    .post("/uploads")
+    .set(auth(editor.body.accessToken))
+    .send({
+      name: "Sample.mp4",
+      size: 11,
+      mime: "video/mp4",
+      folderId: child.body.id,
+    })
+    .expect(201);
+  assert.equal(session.body.receivedBytes, 0);
+  await request(server)
+    .patch(`/uploads/${session.body.id}`)
+    .set(auth(editor.body.accessToken))
+    .set("Content-Type", "application/octet-stream")
+    .set("Content-Range", "bytes 0-4/11")
+    .send(Buffer.from("hello"))
+    .expect(200);
+  const resume = await request(server)
+    .get(`/uploads/${session.body.id}`)
+    .set(auth(editor.body.accessToken))
+    .expect(200);
+  assert.equal(resume.body.receivedBytes, 5);
+  await request(server)
+    .patch(`/uploads/${session.body.id}`)
+    .set(auth(editor.body.accessToken))
+    .set("Content-Type", "application/octet-stream")
+    .set("Content-Range", "bytes 0-4/11")
+    .send(Buffer.from("hello"))
+    .expect(409);
+  await request(server)
+    .patch(`/uploads/${session.body.id}`)
+    .set(auth(editor.body.accessToken))
+    .set("Content-Type", "application/octet-stream")
+    .set("Content-Range", "bytes 5-10/11")
+    .send(Buffer.from(" world"))
+    .expect(200);
+  const completed = await request(server)
+    .post(`/uploads/${session.body.id}/complete`)
+    .set(auth(editor.body.accessToken))
+    .expect(202);
+  assert.equal(completed.body.status, FileStatus.Uploading);
+
+  let file:
+    | {
+        id: string;
+        status: FileStatus;
+        checksum: string;
+        telegramMessageId: number;
+      }
+    | undefined;
+  for (let attempt = 0; attempt < 40; attempt++) {
+    const result = await request(server)
+      .get(
+        "/files?folderId=" +
+          child.body.id +
+          "&q=sample&type=video&page=1&limit=1&sort=name:asc",
+      )
+      .set(auth(admin.body.accessToken))
+      .expect(200);
+    file = result.body.items[0];
+    if (file?.status === FileStatus.Ready) break;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  assert.ok(file);
+  assert.equal(file.status, FileStatus.Ready);
+  assert.equal(file.telegramMessageId, 4242);
+  assert.equal(
+    file.checksum,
+    createHash("sha256").update("hello world").digest("hex"),
+  );
+  assert.deepEqual(uploaded[0], Buffer.from("hello world"));
+
+  await request(server)
+    .patch(`/files/${file.id}`)
+    .set(auth(editor.body.accessToken))
+    .send({ name: "Renamed.mp4", folderId: root.body.id })
+    .expect(200);
+  await request(server)
+    .delete(`/folders/${child.body.id}`)
+    .set(auth(admin.body.accessToken))
+    .expect(204);
+  const newChild = await request(server)
+    .post("/folders")
+    .set(auth(admin.body.accessToken))
+    .send({ name: "Action again", parentId: root.body.id })
+    .expect(201);
+  const moved = await request(server)
+    .post("/files/bulk/move")
+    .set(auth(admin.body.accessToken))
+    .send({ ids: [file.id], folderId: newChild.body.id })
+    .expect(200);
+  assert.equal(moved.body.moved, 1);
+  await request(server)
+    .post("/files/bulk/delete")
+    .set(auth(admin.body.accessToken))
+    .send({ ids: [file.id] })
+    .expect(200);
+  assert.deepEqual(deleted, [4242]);
+  await request(server)
+    .delete(`/folders/${root.body.id}?force=true`)
+    .set(auth(admin.body.accessToken))
+    .expect(204);
+  await request(server).get("/docs").expect(200);
+});

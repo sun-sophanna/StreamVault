@@ -41,8 +41,8 @@ before(async () => {
   }).compile();
   app = module.createNestApplication();
   configureApp(app);
-  await app.init();
   await app.get(DataSource).runMigrations();
+  await app.init();
 });
 
 after(async () => {

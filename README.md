@@ -78,3 +78,26 @@ ranges, removes messages, and selects the active channel with the fewest used
 bytes. The live integration test runs only with `TELEGRAM_LIVE_TEST=1`. In
 GramJS mode, `TELEGRAM_TEST_CHANNEL_ID` can select the database UUID returned
 by channel registration; this differs from the numeric `telegramChannelId`.
+
+## Files and folders API
+
+Admins and editors can manage folders through `POST /folders`, `GET /folders`,
+`PATCH /folders/:id`, and `DELETE /folders/:id`. List children with
+`?parentId=<uuid>`; omit it for root folders. Deleting a nonempty folder
+requires `?force=true`, which also deletes its descendant files.
+
+Use `GET /files` with optional `folderId`, `q`, `type`, `page`, `limit`, and
+`sort` query parameters. `type` is a MIME prefix such as `video`; `sort` accepts
+`createdAt`, `name`, or `size` with `:asc` or `:desc`. Rename or move a file with
+`PATCH /files/:id`. Use `POST /files/bulk/move` and `POST /files/bulk/delete`
+with an `ids` array for bulk actions.
+
+Start a resumable upload with `POST /uploads` and JSON containing `name`,
+`size`, `mime`, and optional `folderId`. Files can be at most 2 GB. Send each
+chunk (at most 16 MB) to `PATCH /uploads/:id` as `application/octet-stream`
+with `Content-Range: bytes start-end/total`. Chunks must arrive in order.
+`GET /uploads/:id` reports `receivedBytes` for resuming. Call
+`POST /uploads/:id/complete` after all bytes arrive. The response contains a
+file in `uploading` status; a BullMQ worker sends it to Telegram, calculates
+its SHA-256 checksum, and changes it to `ready` or `failed`. Set
+`UPLOAD_TMP_DIR` to a persistent writable directory shared with the API worker.
