@@ -136,3 +136,11 @@ video thumbnail when present. The ffmpeg fallback belongs to Phase 7. Bot-only
 credentials can copy media, but Telegram's hosted Bot API limits direct file
 downloads to 20 MB; large forwarded files need the Teleproto credentials for
 streaming.
+
+The admin import workspace is at `/admin/import`. Connect Telegram there,
+scan a joined source channel, select media, choose a destination and copy or
+reference mode, and watch job progress. The Inbox tab lists bot and storage
+channel arrivals and lets admins move or delete files. Set
+`VITE_TELEGRAM_BOT_USERNAME` in `apps/web/.env` to show a direct bot link.
+Creating a movie and choosing imported media in a movie editor require the
+Phase 9 catalog editor, which is not part of this repository yet.

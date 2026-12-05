@@ -1,4 +1,10 @@
-import { Inject, Injectable, Logger, OnModuleInit } from "@nestjs/common";
+import {
+  Inject,
+  Injectable,
+  Logger,
+  OnModuleDestroy,
+  OnModuleInit,
+} from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { InjectRepository } from "@nestjs/typeorm";
 import { FileSource, TelegramChannelKind } from "@streamvault/shared";
@@ -13,8 +19,9 @@ import { TelegramService } from "./telegram.service";
 import { TelegramBotService } from "./telegram-bot.service";
 
 @Injectable()
-export class TelegramStorageListener implements OnModuleInit {
+export class TelegramStorageListener implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(TelegramStorageListener.name);
+  private reconcileTimer?: ReturnType<typeof setInterval>;
 
   constructor(
     @Inject(ConfigService) private readonly config: ConfigService,
@@ -42,12 +49,40 @@ export class TelegramStorageListener implements OnModuleInit {
           this.logger.error("Storage message indexing failed"),
         );
       }, new NewMessage({}));
+      void this.reconcile().catch(() =>
+        this.logger.error("Storage reconciliation failed"),
+      );
+      this.reconcileTimer = setInterval(() => {
+        void this.reconcile().catch(() =>
+          this.logger.error("Storage reconciliation failed"),
+        );
+      }, 10_000);
+      this.reconcileTimer.unref();
     } catch {
       this.logger.warn("MTProto storage listener is unavailable");
     }
   }
 
-  async onMessage(message: Api.Message): Promise<void> {
+  onModuleDestroy(): void {
+    if (this.reconcileTimer) clearInterval(this.reconcileTimer);
+  }
+
+  private async reconcile(): Promise<void> {
+    const client = await this.telegram.getMtprotoClient();
+    const channels = await this.channels.findBy({
+      kind: TelegramChannelKind.Storage,
+      isActive: true,
+    });
+    for (const channel of channels) {
+      const peer = await this.telegram.resolveEntity(channel);
+      for await (const message of client.iterMessages(peer, { limit: 20 })) {
+        if (message instanceof Api.Message)
+          await this.onMessage(message, false);
+      }
+    }
+  }
+
+  async onMessage(message: Api.Message, waitForWriter = true): Promise<void> {
     const peer = message.peerId;
     const peerId =
       peer instanceof Api.PeerChannel
@@ -67,7 +102,8 @@ export class TelegramStorageListener implements OnModuleInit {
     );
     if (!channel) return;
     // Allow our own upload/copy path to persist its FileEntity first.
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+    if (waitForWriter)
+      await new Promise((resolve) => setTimeout(resolve, 1500));
     if (
       message.fromId instanceof Api.PeerUser &&
       (await this.bot.isBotSender(message.fromId.userId.toString()))

@@ -38,6 +38,13 @@ export class FilesController {
     return this.files.list(query);
   }
 
+  @Get("inbox")
+  inbox(@Query("page") page?: string) {
+    const parsed = page ? Number(page) : 1;
+    if (!Number.isSafeInteger(parsed) || parsed < 1) return this.files.inbox(1);
+    return this.files.inbox(parsed);
+  }
+
   @Post("bulk/move")
   @HttpCode(200)
   bulkMove(@Body() dto: BulkMoveDto) {

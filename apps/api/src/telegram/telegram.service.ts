@@ -205,6 +205,16 @@ export class TelegramService implements OnModuleDestroy {
         : 0);
     if (end >= size)
       throw new BadRequestException("Byte range exceeds file size");
+    if (media instanceof Api.MessageMediaPhoto) {
+      const downloaded = await this.withRetry(() =>
+        client.downloadMedia(media),
+      );
+      if (!Buffer.isBuffer(downloaded) || end >= downloaded.length)
+        throw new ServiceUnavailableException(
+          "Telegram returned a short photo",
+        );
+      return Readable.from([downloaded.subarray(start, end + 1)]);
+    }
     const readChunk = (offset: number) =>
       this.withRetry(async () => {
         for await (const part of client.iterDownload(media, {
@@ -253,7 +263,7 @@ export class TelegramService implements OnModuleDestroy {
       return this.bot.deleteCopiedMessage(channelId, messageId, sizeHint);
     const channel = await this.getChannel(channelId);
     const client = await this.getClient();
-    const peer = this.peer(channel);
+    const peer = await this.resolveEntity(channel);
     const messages = await this.withRetry(() =>
       client.getMessages(peer, { ids: messageId }),
     );

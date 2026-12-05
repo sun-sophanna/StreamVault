@@ -118,6 +118,12 @@ test("register, login, refresh, logout, and admin role protection", async () => 
   assert.equal(users.body.length, 2);
   assert.equal(users.body[0].passwordHash, undefined);
 
+  const unlinkedStatus = await request(server)
+    .get("/telegram/link-status")
+    .set("Authorization", `Bearer ${adminRegistration.body.accessToken}`)
+    .expect(200);
+  assert.equal(unlinkedStatus.body.linked, false);
+
   await request(server)
     .post("/telegram/link-code")
     .set("Authorization", `Bearer ${viewerRegistration.body.accessToken}`)
@@ -132,6 +138,11 @@ test("register, login, refresh, logout, and admin role protection", async () => 
     .get(TelegramLinkService)
     .consumeCode(linkCode.body.code, "123456789");
   assert.equal(linked.userId, adminRegistration.body.user.id);
+  const linkedStatus = await request(server)
+    .get("/telegram/link-status")
+    .set("Authorization", `Bearer ${adminRegistration.body.accessToken}`)
+    .expect(200);
+  assert.equal(linkedStatus.body.linked, true);
   await assert.rejects(() =>
     app.get(TelegramLinkService).consumeCode(linkCode.body.code, "123456789"),
   );

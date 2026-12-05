@@ -27,6 +27,23 @@ export class TelegramImportService {
 
   async resolveSource(source: string): Promise<Api.Channel | Api.Chat> {
     const client = await this.telegram.getMtprotoClient();
+    const inviteHash =
+      /^(?:https?:\/\/)?(?:t\.me|telegram\.me)\/(?:\+|joinchat\/)([A-Za-z0-9_-]+)(?:\/.*)?$/.exec(
+        source.trim(),
+      )?.[1];
+    if (inviteHash) {
+      const invite = await this.telegram.retry(() =>
+        client.invoke(new Api.messages.CheckChatInvite({ hash: inviteHash })),
+      );
+      if (
+        invite instanceof Api.ChatInviteAlready &&
+        (invite.chat instanceof Api.Channel || invite.chat instanceof Api.Chat)
+      )
+        return invite.chat;
+      throw new BadRequestException(
+        "Join the source chat with the MTProto account first",
+      );
+    }
     try {
       const entity = await this.telegram.retry(() =>
         client.getEntity(source.trim()),
@@ -118,5 +135,31 @@ export class TelegramImportService {
       items,
       nextCursor: scanned ? cursor : null,
     };
+  }
+
+  async thumbnail(
+    sourceName: string,
+    messageId: number,
+  ): Promise<Buffer | null> {
+    const client = await this.telegram.getMtprotoClient();
+    const source = await this.resolveSource(sourceName);
+    const messages = await this.telegram.retry(() =>
+      client.getMessages(source, { ids: messageId }),
+    );
+    const message = messages[0];
+    if (!(message instanceof Api.Message) || !mediaFromMessage(message))
+      return null;
+    const media = message.media;
+    if (
+      !(media instanceof Api.MessageMediaPhoto) &&
+      !(media instanceof Api.MessageMediaDocument)
+    )
+      return null;
+    const downloaded = await this.telegram.retry(() =>
+      client.downloadMedia(media, { thumb: 0 }),
+    );
+    return Buffer.isBuffer(downloaded) && downloaded.length <= 2 * 1024 * 1024
+      ? downloaded
+      : null;
   }
 }

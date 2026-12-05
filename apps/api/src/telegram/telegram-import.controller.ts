@@ -4,9 +4,12 @@ import {
   Get,
   HttpCode,
   Inject,
+  NotFoundException,
   Param,
   Post,
+  Query,
   Req,
+  Res,
   UseGuards,
 } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
@@ -19,6 +22,7 @@ import { CommitImportDto, ScanImportDto } from "./telegram-import.dto";
 import { TelegramImportQueue } from "./telegram-import.queue";
 import { TelegramImportService } from "./telegram-import.service";
 import { TelegramRateLimiter } from "./telegram-rate-limiter.service";
+import type { ServerResponse } from "node:http";
 
 @ApiTags("telegram imports")
 @ApiBearerAuth()
@@ -53,5 +57,23 @@ export class TelegramImportController {
   @Get("jobs/:id")
   status(@Param("id") id: string, @Req() request: AuthenticatedRequest) {
     return this.queue.status(id, request.user.id);
+  }
+
+  @Get("thumbnail")
+  async thumbnail(
+    @Query("source") source: string,
+    @Query("messageId") messageId: string,
+    @Req() request: AuthenticatedRequest,
+    @Res() response: ServerResponse,
+  ): Promise<void> {
+    await this.limiter.check(`thumbnail:${request.user.id}`, 120);
+    const id = Number(messageId);
+    if (!source || !Number.isSafeInteger(id) || id < 1)
+      throw new NotFoundException("Thumbnail not found");
+    const image = await this.imports.thumbnail(source, id);
+    if (!image) throw new NotFoundException("Thumbnail not found");
+    response.setHeader("Content-Type", "image/jpeg");
+    response.setHeader("Cache-Control", "private, max-age=300");
+    response.end(image);
   }
 }

@@ -70,4 +70,11 @@ export class TelegramLinkService {
       ? link
       : null;
   }
+
+  async status(
+    userId: string,
+  ): Promise<{ linked: boolean; linkedAt: Date | null }> {
+    const link = await this.links.findOneBy({ userId });
+    return { linked: Boolean(link), linkedAt: link?.linkedAt ?? null };
+  }
 }

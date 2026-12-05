@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
 
 export function AdminPage() {
   const { t } = useTranslation("admin");
@@ -11,6 +12,12 @@ export function AdminPage() {
         {t("title")}
       </h1>
       <p className="mt-4 text-zinc-400">{t("description")}</p>
+      <Link
+        to="/admin/import"
+        className="mt-8 inline-block rounded-full bg-[#6d4aff] px-6 py-3 font-semibold hover:bg-[#8062ff]"
+      >
+        {t("import.open")}
+      </Link>
       <div className="mt-12 rounded-2xl border border-white/10 bg-white/5 p-10">
         <h2 className="text-xl font-semibold">{t("emptyTitle")}</h2>
         <p className="mt-3 text-zinc-400">{t("emptyDescription")}</p>

@@ -6,8 +6,12 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { FileStatus, TelegramChannelKind } from "@streamvault/shared";
-import { Brackets, In, Repository } from "typeorm";
+import {
+  FileSource,
+  FileStatus,
+  TelegramChannelKind,
+} from "@streamvault/shared";
+import { Brackets, In, IsNull, Repository } from "typeorm";
 import { TelegramService } from "../telegram/telegram.service";
 import { TelegramChannel } from "../telegram/telegram-channel.entity";
 import { FileEntity } from "./file.entity";
@@ -71,6 +75,24 @@ export class FilesService {
       limit: query.limit,
       pages: Math.ceil(total / query.limit),
     };
+  }
+
+  async inbox(page: number) {
+    const folders = await this.folders.findBy({
+      name: "Inbox",
+      parentId: IsNull(),
+    });
+    if (!folders.length) return { items: [], total: 0, page, pages: 0 };
+    const [items, total] = await this.files.findAndCount({
+      where: {
+        folderId: In(folders.map((folder) => folder.id)),
+        source: FileSource.Forward,
+      },
+      order: { createdAt: "DESC" },
+      skip: (page - 1) * 50,
+      take: 50,
+    });
+    return { items, total, page, pages: Math.ceil(total / 50) };
   }
 
   async get(id: string): Promise<FileEntity> {

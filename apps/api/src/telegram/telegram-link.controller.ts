@@ -1,4 +1,4 @@
-import { Controller, Inject, Post, Req, UseGuards } from "@nestjs/common";
+import { Controller, Get, Inject, Post, Req, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import { UserRole } from "@streamvault/shared";
 import { AuthenticatedRequest } from "../auth/auth.types";
@@ -20,5 +20,10 @@ export class TelegramLinkController {
   @Post("link-code")
   createCode(@Req() request: AuthenticatedRequest) {
     return this.links.createCode(request.user.id);
+  }
+
+  @Get("link-status")
+  status(@Req() request: AuthenticatedRequest) {
+    return this.links.status(request.user.id);
   }
 }

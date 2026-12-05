@@ -196,6 +196,7 @@ test("MTProto scan reports media without saving and import jobs copy or referenc
   let duplicate = false;
   const client = {
     getEntity: async () => source,
+    invoke: async () => new Api.ChatInviteAlready({ chat: source }),
     getMessages: async () => [videoMessage(8)],
     iterMessages: async function* () {
       yield videoMessage(8);
@@ -238,6 +239,8 @@ test("MTProto scan reports media without saving and import jobs copy or referenc
   assert.equal(scan.items[0]?.fileName, "film.mp4");
   assert.equal(scan.items[0]?.alreadyImported, false);
   assert.equal(saved.length, 0);
+  const invited = await imports.resolveSource("https://t.me/+examplehash");
+  assert.equal(invited, source);
 
   const queue = new TelegramImportQueue(
     new ConfigService({ DATABASE_URL: "postgres://local/test" }),
