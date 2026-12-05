@@ -1,13 +1,60 @@
 import i18n from "i18next";
+import LanguageDetector from "i18next-browser-languagedetector";
 import { initReactI18next } from "react-i18next";
-import en from "./locales/en.json";
-import km from "./locales/km.json";
+import enAdmin from "./locales/en/admin.json";
+import enAuth from "./locales/en/auth.json";
+import enCatalog from "./locales/en/catalog.json";
+import enCommon from "./locales/en/common.json";
+import enPlayer from "./locales/en/player.json";
+import kmAdmin from "./locales/km/admin.json";
+import kmAuth from "./locales/km/auth.json";
+import kmCatalog from "./locales/km/catalog.json";
+import kmCommon from "./locales/km/common.json";
+import kmPlayer from "./locales/km/player.json";
 
-void i18n.use(initReactI18next).init({
-  resources: { en: { translation: en }, km: { translation: km } },
-  lng: "en",
-  fallbackLng: "en",
-  interpolation: { escapeValue: false },
-});
+export const languageStorageKey = "streamvault.language";
+export type SupportedLanguage = "km" | "en";
+
+const enResources = {
+  common: enCommon,
+  auth: enAuth,
+  catalog: enCatalog,
+  player: enPlayer,
+  admin: enAdmin,
+};
+
+const kmResources: typeof enResources = {
+  common: kmCommon,
+  auth: kmAuth,
+  catalog: kmCatalog,
+  player: kmPlayer,
+  admin: kmAdmin,
+};
+
+function setDocumentLanguage(language: string): void {
+  document.documentElement.lang = language.startsWith("en") ? "en" : "km";
+  document.title = i18n.t("brand", { ns: "common" });
+}
+
+i18n.on("languageChanged", setDocumentLanguage);
+
+void i18n
+  .use(LanguageDetector)
+  .use(initReactI18next)
+  .init({
+    resources: { en: enResources, km: kmResources },
+    defaultNS: "common",
+    ns: ["common", "auth", "catalog", "player", "admin"],
+    supportedLngs: ["km", "en"],
+    load: "languageOnly",
+    fallbackLng: "km",
+    detection: {
+      order: ["localStorage", "navigator"],
+      lookupLocalStorage: languageStorageKey,
+      caches: ["localStorage"],
+    },
+    interpolation: { escapeValue: false },
+  })
+  .then(() => setDocumentLanguage(i18n.resolvedLanguage ?? "km"));
 
 export default i18n;

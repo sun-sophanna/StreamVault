@@ -1,0 +1,31 @@
+{
+  "brand": "StreamVault",
+  "nav": {
+    "home": "ទំព័រដើម",
+    "catalog": "បណ្ណាល័យ",
+    "admin": "គ្រប់គ្រង",
+    "login": "ចូលគណនី",
+    "register": "ចាប់ផ្តើម",
+    "logout": "ចាកចេញ"
+  },
+  "language": {
+    "label": "ភាសា",
+    "khmer": "ខ្មែរ",
+    "english": "English"
+  },
+  "actions": {
+    "explore": "មើលបណ្ណាល័យ",
+    "backHome": "ត្រឡប់ទៅទំព័រដើម"
+  },
+  "status": {
+    "loading": "កំពុងផ្ទុក…",
+    "checking": "កំពុងពិនិត្យ…",
+    "online": "ដំណើរការ",
+    "offline": "មិនអាចភ្ជាប់បាន"
+  },
+  "errors": {
+    "notFoundTitle": "រកមិនឃើញទំព័រ",
+    "notFoundBody": "ទំព័រដែលអ្នកស្វែងរកមិនមាននៅទីនេះទេ។"
+  },
+  "footer": "ទីកន្លែងថ្មីសម្រាប់មេឌៀរបស់អ្នក។"
+}

@@ -1,0 +1,106 @@
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  authExpiredEvent,
+  clearTokens,
+  getTokens,
+  setTokens,
+} from "../../lib/authStorage";
+import { useLoginMutation } from "./api/useLoginMutation";
+import { useLogoutMutation } from "./api/useLogoutMutation";
+import { meQueryKey, useMeQuery } from "./api/useMeQuery";
+import { useRegisterMutation } from "./api/useRegisterMutation";
+import type { AuthUser, LoginInput, RegisterInput } from "./authTypes";
+
+interface AuthContextValue {
+  user: AuthUser | null;
+  status: "loading" | "authenticated" | "anonymous";
+  login: (input: LoginInput) => Promise<AuthUser>;
+  register: (input: RegisterInput) => Promise<AuthUser>;
+  logout: () => Promise<void>;
+}
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [hasSession, setHasSession] = useState(() => getTokens() !== null);
+  const queryClient = useQueryClient();
+  const meQuery = useMeQuery(hasSession);
+  const loginMutation = useLoginMutation();
+  const registerMutation = useRegisterMutation();
+  const logoutMutation = useLogoutMutation();
+
+  useEffect(() => {
+    if (!hasSession || !meQuery.isError) return;
+    clearTokens();
+    setHasSession(false);
+    queryClient.removeQueries({ queryKey: meQueryKey });
+  }, [hasSession, meQuery.isError, queryClient]);
+
+  useEffect(() => {
+    const expire = () => {
+      clearTokens();
+      setHasSession(false);
+      queryClient.removeQueries({ queryKey: meQueryKey });
+    };
+    window.addEventListener(authExpiredEvent, expire);
+    return () => window.removeEventListener(authExpiredEvent, expire);
+  }, [queryClient]);
+
+  const value = useMemo<AuthContextValue>(() => {
+    const finishLogin = (user: AuthUser) => {
+      queryClient.setQueryData(meQueryKey, user);
+      setHasSession(true);
+      return user;
+    };
+    return {
+      user: hasSession ? (meQuery.data ?? null) : null,
+      status: !hasSession
+        ? "anonymous"
+        : meQuery.isPending
+          ? "loading"
+          : meQuery.data
+            ? "authenticated"
+            : "anonymous",
+      login: async (input) => {
+        const result = await loginMutation.mutateAsync(input);
+        setTokens(result);
+        return finishLogin(result.user);
+      },
+      register: async (input) => {
+        const result = await registerMutation.mutateAsync(input);
+        setTokens(result);
+        return finishLogin(result.user);
+      },
+      logout: async () => {
+        await logoutMutation.mutateAsync().catch(() => undefined);
+        clearTokens();
+        queryClient.removeQueries({ queryKey: meQueryKey });
+        setHasSession(false);
+      },
+    };
+  }, [
+    hasSession,
+    loginMutation,
+    logoutMutation,
+    meQuery.data,
+    meQuery.isPending,
+    queryClient,
+    registerMutation,
+  ]);
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth(): AuthContextValue {
+  const value = useContext(AuthContext);
+  if (!value) throw new Error("AuthProvider is missing");
+  return value;
+}

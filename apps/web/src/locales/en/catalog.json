@@ -1,0 +1,18 @@
+{
+  "hero": {
+    "eyebrow": "YOUR PERSONAL CINEMA",
+    "title": "Everything you love, all in one place.",
+    "description": "A beautiful home for your movies and media, with Telegram-powered storage behind the scenes.",
+    "featured": "Featured collection",
+    "featuredTitle": "Your library starts here",
+    "featuredDescription": "Organize, discover, and enjoy your media in one seamless space."
+  },
+  "library": {
+    "title": "Your library",
+    "count": "{{formattedCount}} titles",
+    "today": "Today · {{date}}",
+    "emptyTitle": "A great story is coming",
+    "emptyDescription": "Your library is ready. Add media from the admin area to fill this space.",
+    "apiStatus": "Service status"
+  }
+}

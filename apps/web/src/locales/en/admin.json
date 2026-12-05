@@ -1,0 +1,9 @@
+{
+  "eyebrow": "ADMIN WORKSPACE",
+  "title": "Manage your library",
+  "description": "Your tools for organizing media will appear here.",
+  "emptyTitle": "A fresh start",
+  "emptyDescription": "The file manager is the next step for this workspace.",
+  "accessDeniedTitle": "This area is restricted",
+  "accessDeniedBody": "Your account does not have access to the admin workspace."
+}

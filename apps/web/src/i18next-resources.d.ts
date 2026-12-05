@@ -1,0 +1,20 @@
+import "i18next";
+import enAdmin from "./locales/en/admin.json";
+import enAuth from "./locales/en/auth.json";
+import enCatalog from "./locales/en/catalog.json";
+import enCommon from "./locales/en/common.json";
+import enPlayer from "./locales/en/player.json";
+
+declare module "i18next" {
+  interface CustomTypeOptions {
+    defaultNS: "common";
+    strictKeyChecks: true;
+    resources: {
+      common: typeof enCommon;
+      auth: typeof enAuth;
+      catalog: typeof enCatalog;
+      player: typeof enPlayer;
+      admin: typeof enAdmin;
+    };
+  }
+}

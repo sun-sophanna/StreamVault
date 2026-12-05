@@ -1,0 +1,31 @@
+{
+  "brand": "StreamVault",
+  "nav": {
+    "home": "Home",
+    "catalog": "Catalog",
+    "admin": "Admin",
+    "login": "Log in",
+    "register": "Get started",
+    "logout": "Log out"
+  },
+  "language": {
+    "label": "Language",
+    "khmer": "ខ្មែរ",
+    "english": "English"
+  },
+  "actions": {
+    "explore": "Explore the library",
+    "backHome": "Back to home"
+  },
+  "status": {
+    "loading": "Loading…",
+    "checking": "Checking…",
+    "online": "Online",
+    "offline": "Offline"
+  },
+  "errors": {
+    "notFoundTitle": "Page not found",
+    "notFoundBody": "The page you requested is not here."
+  },
+  "footer": "A new home for your media."
+}
