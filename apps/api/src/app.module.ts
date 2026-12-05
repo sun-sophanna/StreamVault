@@ -5,6 +5,7 @@ import Joi from "joi";
 import { AuthModule } from "./auth/auth.module";
 import { databaseOptions } from "./database/database-options";
 import { HealthModule } from "./health/health.module";
+import { TelegramModule } from "./telegram/telegram.module";
 
 @Module({
   imports: [
@@ -24,6 +25,17 @@ import { HealthModule } from "./health/health.module";
         JWT_REFRESH_SECRET: Joi.string().min(32).required(),
         JWT_ACCESS_TTL: Joi.number().integer().positive().required(),
         JWT_REFRESH_TTL: Joi.number().integer().positive().required(),
+        TELEGRAM_API_ID: Joi.number().integer().positive().optional(),
+        TELEGRAM_API_HASH: Joi.string()
+          .pattern(/^[a-fA-F0-9]{32}$/)
+          .optional(),
+        TELEGRAM_SESSION: Joi.string().optional(),
+        TELEGRAM_STORAGE_CHAT_ID: Joi.string()
+          .pattern(/^-?\d+$/)
+          .optional(),
+        TELEGRAM_ALLOWED_CHAT_IDS: Joi.string().optional(),
+        TELEGRAM_BOT_USERNAME: Joi.string().optional(),
+        TELEGRAM_BOT_TOKEN: Joi.string().optional(),
       }),
     }),
     TypeOrmModule.forRootAsync({
@@ -33,6 +45,7 @@ import { HealthModule } from "./health/health.module";
     }),
     HealthModule,
     AuthModule,
+    TelegramModule,
   ],
 })
 export class AppModule {}

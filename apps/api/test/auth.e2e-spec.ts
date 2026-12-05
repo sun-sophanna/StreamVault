@@ -116,6 +116,24 @@ test("register, login, refresh, logout, and admin role protection", async () => 
   assert.equal(users.body.length, 2);
   assert.equal(users.body[0].passwordHash, undefined);
 
+  const channel = {
+    telegramChannelId: "1234567890123",
+    accessHash: "-1234567890123",
+    title: "Integration storage",
+  };
+  await request(server)
+    .post("/telegram/channels")
+    .set("Authorization", `Bearer ${viewerRegistration.body.accessToken}`)
+    .send(channel)
+    .expect(403);
+  const registered = await request(server)
+    .post("/telegram/channels")
+    .set("Authorization", `Bearer ${adminRegistration.body.accessToken}`)
+    .send(channel)
+    .expect(201);
+  assert.equal(registered.body.telegramChannelId, channel.telegramChannelId);
+  assert.equal(registered.body.usedBytes, "0");
+
   await request(server)
     .post("/auth/login")
     .send({ email: "admin@example.com", password: "wrong-password" })
