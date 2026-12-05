@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Headers,
   HttpCode,
@@ -44,6 +45,12 @@ export class UploadsController {
   @Get(":id")
   get(@Param("id", ParseUUIDPipe) id: string) {
     return this.uploads.get(id);
+  }
+
+  @Delete(":id")
+  @HttpCode(204)
+  cancel(@Param("id", ParseUUIDPipe) id: string) {
+    return this.uploads.cancel(id);
   }
 
   @Patch(":id")

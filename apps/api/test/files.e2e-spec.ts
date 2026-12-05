@@ -141,6 +141,11 @@ test("folder, resumable upload, search, bulk actions, and role protection", asyn
     .set(auth(admin.body.accessToken))
     .expect(200);
   assert.equal(roots.body.length, 1);
+  const tree = await request(server)
+    .get("/folders?all=true")
+    .set(auth(admin.body.accessToken))
+    .expect(200);
+  assert.equal(tree.body.length, 2);
   await request(server)
     .patch(`/folders/${root.body.id}`)
     .set(auth(admin.body.accessToken))
@@ -160,6 +165,19 @@ test("folder, resumable upload, search, bulk actions, and role protection", asyn
       mime: "video/mp4",
     })
     .expect(400);
+  const abandoned = await request(server)
+    .post("/uploads")
+    .set(auth(admin.body.accessToken))
+    .send({ name: "abandoned.mp4", size: 11, mime: "video/mp4" })
+    .expect(201);
+  await request(server)
+    .delete(`/uploads/${abandoned.body.id}`)
+    .set(auth(admin.body.accessToken))
+    .expect(204);
+  await request(server)
+    .get(`/uploads/${abandoned.body.id}`)
+    .set(auth(admin.body.accessToken))
+    .expect(404);
   const session = await request(server)
     .post("/uploads")
     .set(auth(editor.body.accessToken))
@@ -226,6 +244,11 @@ test("folder, resumable upload, search, bulk actions, and role protection", asyn
   }
   assert.ok(file);
   assert.equal(file.status, FileStatus.Ready);
+  const detail = await request(server)
+    .get(`/files/${file.id}`)
+    .set(auth(admin.body.accessToken))
+    .expect(200);
+  assert.equal(detail.body.id, file.id);
   assert.equal(file.telegramMessageId, 4242);
   assert.equal(
     file.checksum,
@@ -256,6 +279,14 @@ test("folder, resumable upload, search, bulk actions, and role protection", asyn
     .get(`/files/${image.id}/image`)
     .expect(200);
   assert.equal(imageResponse.body.toString(), "hello world");
+  const rootFiles = await request(server)
+    .get("/files?rootOnly=true")
+    .set(auth(admin.body.accessToken))
+    .expect(200);
+  assert.deepEqual(
+    rootFiles.body.items.map((item: { id: string }) => item.id),
+    [image.id],
+  );
 
   await request(server)
     .patch(`/files/${file.id}`)

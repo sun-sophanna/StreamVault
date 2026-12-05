@@ -12,6 +12,7 @@ import { ProtectedRoute } from "./features/auth/ProtectedRoute";
 import { RegisterPage } from "./features/auth/RegisterPage";
 import { HomePage } from "./features/home/HomePage";
 import { ImportPage } from "./features/import/ImportPage";
+import { LibraryPage } from "./features/files/LibraryPage";
 import "./styles.css";
 
 const queryClient = new QueryClient({
@@ -54,6 +55,14 @@ ReactDOM.createRoot(root).render(
                 element={
                   <ProtectedRoute>
                     <ImportPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="admin/library"
+                element={
+                  <ProtectedRoute>
+                    <LibraryPage />
                   </ProtectedRoute>
                 }
               />

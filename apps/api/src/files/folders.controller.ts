@@ -39,7 +39,7 @@ export class FoldersController {
 
   @Get()
   list(@Query() query: FolderQueryDto) {
-    return this.folders.list(query.parentId);
+    return this.folders.list(query.parentId, query.all === "true");
   }
 
   @Patch(":id")

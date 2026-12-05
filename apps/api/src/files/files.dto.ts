@@ -4,6 +4,7 @@ import {
   ArrayMinSize,
   ArrayUnique,
   IsArray,
+  IsBooleanString,
   IsIn,
   IsInt,
   IsMimeType,
@@ -47,6 +48,13 @@ export class FolderQueryDto {
   @IsOptional()
   @IsUUID()
   parentId?: string;
+
+  @ApiPropertyOptional({
+    description: "Include every folder for tree navigation",
+  })
+  @IsOptional()
+  @IsBooleanString()
+  all?: string;
 }
 
 export class FileQueryDto {
@@ -54,6 +62,11 @@ export class FileQueryDto {
   @IsOptional()
   @IsUUID()
   folderId?: string;
+
+  @ApiPropertyOptional({ description: "Show only files at the library root" })
+  @IsOptional()
+  @IsBooleanString()
+  rootOnly?: string;
 
   @ApiPropertyOptional()
   @IsOptional()

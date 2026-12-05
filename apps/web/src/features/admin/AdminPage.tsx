@@ -13,8 +13,14 @@ export function AdminPage() {
       </h1>
       <p className="mt-4 text-zinc-400">{t("description")}</p>
       <Link
+        to="/admin/library"
+        className="mt-8 mr-3 inline-block rounded-full bg-[#6d4aff] px-6 py-3 font-semibold hover:bg-[#8062ff]"
+      >
+        {t("files.open")}
+      </Link>
+      <Link
         to="/admin/import"
-        className="mt-8 inline-block rounded-full bg-[#6d4aff] px-6 py-3 font-semibold hover:bg-[#8062ff]"
+        className="mt-8 inline-block rounded-full border border-white/15 px-6 py-3 font-semibold hover:bg-white/10"
       >
         {t("import.open")}
       </Link>

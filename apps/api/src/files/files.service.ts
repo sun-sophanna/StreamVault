@@ -46,6 +46,8 @@ export class FilesService {
       builder.andWhere("file.folder_id = :folderId", {
         folderId: query.folderId,
       });
+    else if (query.rootOnly === "true")
+      builder.andWhere("file.folder_id IS NULL");
     if (query.q?.trim()) {
       builder.andWhere(
         new Brackets((where) =>

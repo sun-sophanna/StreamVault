@@ -34,9 +34,9 @@ export class FoldersService {
     );
   }
 
-  list(parentId?: string): Promise<Folder[]> {
+  list(parentId?: string, all = false): Promise<Folder[]> {
     return this.folders.find({
-      where: { parentId: parentId ?? IsNull() },
+      where: all ? {} : { parentId: parentId ?? IsNull() },
       order: { name: "ASC", id: "ASC" },
     });
   }
