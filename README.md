@@ -57,7 +57,7 @@ reserved for bot-command features and are not used by storage operations.
 The hosted Bot API only allows deleting messages sent less than 48 hours ago,
 so old bot-stored files cannot be removed through this API.
 
-For GramJS user-session storage, create a Telegram API ID and hash at
+For Teleproto user-session storage, create a Telegram API ID and hash at
 [my.telegram.org](https://my.telegram.org), then set `TELEGRAM_API_ID` and
 `TELEGRAM_API_HASH` in `apps/api/.env`. Run
 `pnpm --filter @streamvault/api telegram:login` from the repository root.
@@ -67,7 +67,7 @@ prompted. The command prints a string session once; put it in
 precedence when both credentials are present.
 
 Run `pnpm --filter @streamvault/api migration:run` to create the channel table.
-In GramJS mode, sign in as an admin and call `POST /telegram/channels` with a
+In Teleproto mode, sign in as an admin and call `POST /telegram/channels` with a
 bearer access token and JSON containing `telegramChannelId`, `accessHash`, and
 `title`. The Telegram account must be able to post to that channel. Both
 Telegram identifiers are decimal strings. Set `isActive` to `false` to register
@@ -76,7 +76,7 @@ a channel without using it for new uploads.
 The API Telegram service uploads streams in chunks, downloads inclusive byte
 ranges, removes messages, and selects the active channel with the fewest used
 bytes. The live integration test runs only with `TELEGRAM_LIVE_TEST=1`. In
-GramJS mode, `TELEGRAM_TEST_CHANNEL_ID` can select the database UUID returned
+Teleproto mode, `TELEGRAM_TEST_CHANNEL_ID` can select the database UUID returned
 by channel registration; this differs from the numeric `telegramChannelId`.
 
 ## Files and folders API
@@ -101,3 +101,38 @@ with `Content-Range: bytes start-end/total`. Chunks must arrive in order.
 file in `uploading` status; a BullMQ worker sends it to Telegram, calculates
 its SHA-256 checksum, and changes it to `ready` or `failed`. Set
 `UPLOAD_TMP_DIR` to a persistent writable directory shared with the API worker.
+
+## Import existing Telegram media
+
+The bot needs `TELEGRAM_BOT_TOKEN` and `TELEGRAM_STORAGE_CHAT_ID`; make it an
+admin of the storage channel so it can copy messages there. In development
+(`NODE_ENV` other than `production` or `test`), it uses long polling. In
+production, set `TELEGRAM_WEBHOOK_URL` to the public HTTPS URL ending in
+`/telegram/webhook` and set a private `TELEGRAM_WEBHOOK_SECRET`. The API
+registers the webhook at startup.
+
+An admin or editor calls `POST /telegram/link-code`, then sends `/link CODE` to
+the bot in a private chat within 10 minutes. The code works once. Linked users
+can forward videos, video documents, and photos to the bot. The bot copies them
+inside Telegram, adds them to an Inbox folder, and reports saved or duplicate
+items. Albums get a short combined summary.
+
+To scan an existing channel or group, configure `TELEGRAM_API_ID`,
+`TELEGRAM_API_HASH`, and a valid `TELEGRAM_SESSION` for Teleproto. The account
+must be a member of the source and storage chats. Call
+`POST /telegram/import/scan` with `source` (username, joined invite link, or
+ID), optional `cursor`, `limit`, `type`, `minSize`, `fromDate`, and `toDate`.
+Scanning reads history and does not save files. Call
+`POST /telegram/import/commit` with `source`, `messageIds`, optional `folderId`,
+and `mode` (`copy` or `reference`). Copy forwards messages into storage on
+Telegram's servers; reference keeps the source message and requires the
+Teleproto account to stay in that chat. Poll `GET /telegram/import/jobs/:id`
+for progress. Import endpoints are rate limited. Admins can register a
+read-only source chat with `POST /telegram/channels` and `kind: "source"`.
+
+`GET /files/:id/stream` supports byte ranges. `GET /files/:id/image` serves an
+imported image, and `GET /files/:id/thumbnail` uses Telegram's existing small
+video thumbnail when present. The ffmpeg fallback belongs to Phase 7. Bot-only
+credentials can copy media, but Telegram's hosted Bot API limits direct file
+downloads to 20 MB; large forwarded files need the Teleproto credentials for
+streaming.

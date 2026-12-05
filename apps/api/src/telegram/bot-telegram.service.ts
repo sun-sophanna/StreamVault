@@ -10,6 +10,7 @@ import { ConfigService } from "@nestjs/config";
 import { InjectRepository } from "@nestjs/typeorm";
 import { Repository } from "typeorm";
 import { TelegramChannel } from "./telegram-channel.entity";
+import { TelegramChannelKind } from "@streamvault/shared";
 import { TelegramFileChunk } from "./telegram-file-chunk.entity";
 
 // Each Bot API getFile download must stay below the hosted API's 20 MB limit.
@@ -61,10 +62,11 @@ export class BotTelegramService {
           accessHash: null,
           title: "Bot storage",
           isActive: true,
+          kind: TelegramChannelKind.Storage,
         }),
       );
     }
-    if (!channel.isActive)
+    if (!channel.isActive || channel.kind !== TelegramChannelKind.Storage)
       throw new ServiceUnavailableException(
         "Telegram storage channel is inactive",
       );
@@ -207,6 +209,47 @@ export class BotTelegramService {
           );
       })(),
     );
+  }
+
+  hasChunks(channelId: string, messageId: number): Promise<boolean> {
+    return this.chunks.existsBy({ channelId, rootMessageId: messageId });
+  }
+
+  async deleteCopiedMessage(
+    channelId: string,
+    messageId: number,
+    sizeHint?: number,
+  ): Promise<void> {
+    const channel = await this.getStorageChannel();
+    if (channel.id !== channelId)
+      throw new NotFoundException("Telegram storage message not found");
+    await this.removeBotMessage(channel.telegramChannelId, messageId);
+    if (sizeHint && Number.isSafeInteger(sizeHint) && sizeHint > 0) {
+      await this.channels
+        .createQueryBuilder()
+        .update(TelegramChannel)
+        .set({ usedBytes: () => `GREATEST(0, used_bytes - ${sizeHint})` })
+        .where("id = :id", { id: channelId })
+        .execute();
+    }
+  }
+
+  async downloadFileRange(
+    fileId: string,
+    start: number,
+    end: number,
+  ): Promise<Readable> {
+    const bytes = await this.readFile(fileId);
+    if (
+      !Number.isSafeInteger(start) ||
+      start < 0 ||
+      !Number.isSafeInteger(end) ||
+      end < start ||
+      end >= bytes.length
+    ) {
+      throw new BadRequestException("Invalid byte range");
+    }
+    return Readable.from([bytes.subarray(start, end + 1)]);
   }
 
   async deleteMessage(channelId: string, messageId: number): Promise<void> {

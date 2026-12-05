@@ -23,3 +23,14 @@ export enum FileStatus {
   Processing = "processing",
   Failed = "failed",
 }
+
+export enum FileSource {
+  Upload = "upload",
+  Forward = "forward",
+  Import = "import",
+}
+
+export enum TelegramChannelKind {
+  Storage = "storage",
+  Source = "source",
+}

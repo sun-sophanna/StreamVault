@@ -3,8 +3,10 @@ import { JwtModule } from "@nestjs/jwt";
 import { TypeOrmModule } from "@nestjs/typeorm";
 import { User } from "../users/user.entity";
 import { TelegramModule } from "../telegram/telegram.module";
+import { TelegramChannel } from "../telegram/telegram-channel.entity";
 import { FileEntity } from "./file.entity";
 import { FilesController } from "./files.controller";
+import { FileMediaController } from "./file-media.controller";
 import { FilesService } from "./files.service";
 import { Folder } from "./folder.entity";
 import { FoldersController } from "./folders.controller";
@@ -16,11 +18,22 @@ import { UploadsController } from "./uploads.controller";
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([User, Folder, FileEntity, UploadSession]),
+    TypeOrmModule.forFeature([
+      User,
+      Folder,
+      FileEntity,
+      UploadSession,
+      TelegramChannel,
+    ]),
     JwtModule.register({}),
     TelegramModule,
   ],
-  controllers: [FoldersController, FilesController, UploadsController],
+  controllers: [
+    FoldersController,
+    FilesController,
+    FileMediaController,
+    UploadsController,
+  ],
   providers: [TransferQueue, FilesService, FoldersService, UploadService],
 })
 export class FilesModule {}

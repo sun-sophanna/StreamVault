@@ -1,4 +1,5 @@
 import { Column, Entity, PrimaryGeneratedColumn } from "typeorm";
+import { TelegramChannelKind } from "@streamvault/shared";
 
 @Entity("telegram_channels")
 export class TelegramChannel {
@@ -19,4 +20,12 @@ export class TelegramChannel {
 
   @Column({ name: "is_active", type: "boolean", default: true })
   isActive!: boolean;
+
+  @Column({
+    type: "enum",
+    enum: TelegramChannelKind,
+    enumName: "telegram_channel_kind",
+    default: TelegramChannelKind.Storage,
+  })
+  kind!: TelegramChannelKind;
 }

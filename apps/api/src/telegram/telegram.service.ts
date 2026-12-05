@@ -18,11 +18,14 @@ import {
 import { ConfigService } from "@nestjs/config";
 import { InjectRepository } from "@nestjs/typeorm";
 import bigInt from "big-integer";
-import { Api, errors, TelegramClient } from "telegram";
-import { CustomFile } from "telegram/client/uploads";
-import { StringSession } from "telegram/sessions";
+import { Api, errors, TelegramClient } from "teleproto";
+import { CustomFile } from "teleproto/client/uploads";
+import { StringSession } from "teleproto/sessions";
 import { Repository } from "typeorm";
 import { RegisterChannelDto } from "./dto/register-channel.dto";
+import { TelegramChannelKind } from "@streamvault/shared";
+import { mediaFromMessage } from "./telegram-media";
+import { TelegramMedia } from "./media-index.service";
 import { BotTelegramService } from "./bot-telegram.service";
 import { TelegramChannel } from "./telegram-channel.entity";
 
@@ -33,6 +36,8 @@ type ProgressCallback = (uploadedBytes: number, totalBytes: number) => void;
 @Injectable()
 export class TelegramService implements OnModuleDestroy {
   private clientPromise?: Promise<TelegramClient>;
+  private readonly systemMessages = new Set<string>();
+  private readonly resolvedStorage = new Map<string, Api.Channel | Api.Chat>();
 
   constructor(
     @InjectRepository(TelegramChannel)
@@ -48,9 +53,13 @@ export class TelegramService implements OnModuleDestroy {
   }
 
   async registerChannel(dto: RegisterChannelDto): Promise<TelegramChannel> {
-    if (!this.bot?.enabled && !dto.accessHash) {
+    if (
+      !this.bot?.enabled &&
+      !dto.accessHash &&
+      dto.kind !== TelegramChannelKind.Source
+    ) {
       throw new BadRequestException(
-        "Access hash is required for GramJS channels",
+        "Access hash is required for Teleproto channels",
       );
     }
     const existing = await this.channels.findOneBy({
@@ -61,6 +70,7 @@ export class TelegramService implements OnModuleDestroy {
       ...dto,
       accessHash: dto.accessHash ?? null,
       isActive: dto.isActive ?? true,
+      kind: dto.kind ?? TelegramChannelKind.Storage,
     });
     return this.channels.save(channel);
   }
@@ -69,7 +79,7 @@ export class TelegramService implements OnModuleDestroy {
     this.requireSize(sizeBytes);
     if (this.bot?.enabled) return this.bot.getStorageChannel();
     const channel = await this.channels.findOne({
-      where: { isActive: true },
+      where: { isActive: true, kind: TelegramChannelKind.Storage },
       order: { usedBytes: "ASC", id: "ASC" },
     });
     if (!channel) throw new NotFoundException("No active Telegram channel");
@@ -141,6 +151,7 @@ export class TelegramService implements OnModuleDestroy {
           "Telegram did not return an uploaded message",
         );
       }
+      this.markSystemMessage(channel.id, message.id);
       await this.channels.increment({ id: channel.id }, "usedBytes", size);
       onProgress?.(size, size);
       return message.id;
@@ -154,9 +165,17 @@ export class TelegramService implements OnModuleDestroy {
     messageId: number,
     start: number,
     end: number,
+    fileId?: string | null,
+    sizeHint?: number,
   ): Promise<Readable> {
-    if (this.bot?.enabled)
+    if (this.bot?.enabled && (await this.bot.hasChunks(channelId, messageId)))
       return this.bot.downloadRange(channelId, messageId, start, end);
+    if (
+      fileId &&
+      this.bot?.enabled &&
+      !this.config.get<number>("TELEGRAM_API_ID")
+    )
+      return this.bot.downloadFileRange(fileId, start, end);
     if (
       !Number.isSafeInteger(start) ||
       start < 0 ||
@@ -166,29 +185,32 @@ export class TelegramService implements OnModuleDestroy {
       throw new BadRequestException("Invalid byte range");
     }
     const channel = await this.getChannel(channelId);
-    const client = await this.getClient();
-    const peer = this.peer(channel);
+    const client = await this.getMtprotoClient();
+    const peer = await this.resolveEntity(channel);
     const messages = await this.withRetry(() =>
       client.getMessages(peer, { ids: messageId }),
     );
     const media = messages[0]?.media;
     if (
-      !(media instanceof Api.MessageMediaDocument) ||
-      !(media.document instanceof Api.Document)
+      !(media instanceof Api.MessageMediaDocument) &&
+      !(media instanceof Api.MessageMediaPhoto)
     ) {
       throw new NotFoundException("Telegram file not found");
     }
-    const size = Number(media.document.size);
+    const size =
+      sizeHint ??
+      (media instanceof Api.MessageMediaDocument &&
+      media.document instanceof Api.Document
+        ? Number(media.document.size)
+        : 0);
     if (end >= size)
       throw new BadRequestException("Byte range exceeds file size");
     const readChunk = (offset: number) =>
       this.withRetry(async () => {
-        for await (const part of client.iterDownload({
-          file: media,
+        for await (const part of client.iterDownload(media, {
           offset: bigInt(offset),
           requestSize: CHUNK_SIZE,
-          chunkSize: CHUNK_SIZE,
-          limit: 1,
+          limit: CHUNK_SIZE,
         }))
           return part;
         throw new ServiceUnavailableException(
@@ -219,8 +241,16 @@ export class TelegramService implements OnModuleDestroy {
     );
   }
 
-  async deleteMessage(channelId: string, messageId: number): Promise<void> {
-    if (this.bot?.enabled) return this.bot.deleteMessage(channelId, messageId);
+  async deleteMessage(
+    channelId: string,
+    messageId: number,
+    botFileId?: string | null,
+    sizeHint?: number,
+  ): Promise<void> {
+    if (this.bot?.enabled && (await this.bot.hasChunks(channelId, messageId)))
+      return this.bot.deleteMessage(channelId, messageId);
+    if (this.bot?.enabled && (botFileId || !this.hasMtprotoCredentials()))
+      return this.bot.deleteCopiedMessage(channelId, messageId, sizeHint);
     const channel = await this.getChannel(channelId);
     const client = await this.getClient();
     const peer = this.peer(channel);
@@ -246,6 +276,29 @@ export class TelegramService implements OnModuleDestroy {
     }
   }
 
+  async downloadThumbnail(
+    channelId: string,
+    messageId: number,
+  ): Promise<Buffer | null> {
+    const channel = await this.getChannel(channelId);
+    const client = await this.getMtprotoClient();
+    const peer = await this.resolveEntity(channel);
+    const messages = await this.withRetry(() =>
+      client.getMessages(peer, { ids: messageId }),
+    );
+    const media = messages[0]?.media;
+    if (
+      !(media instanceof Api.MessageMediaDocument) ||
+      !(media.document instanceof Api.Document) ||
+      !media.document.thumbs?.length
+    )
+      return null;
+    const downloaded = await this.withRetry(() =>
+      client.downloadMedia(media, { thumb: 0 }),
+    );
+    return Buffer.isBuffer(downloaded) ? downloaded : null;
+  }
+
   private async getChannel(id: string): Promise<TelegramChannel> {
     const channel = await this.channels.findOneBy({ id });
     if (!channel)
@@ -256,7 +309,7 @@ export class TelegramService implements OnModuleDestroy {
   private peer(channel: TelegramChannel): Api.InputPeerChannel {
     if (!channel.accessHash)
       throw new BadRequestException(
-        "Channel access hash is required for GramJS",
+        "Channel access hash is required for Teleproto",
       );
     return new Api.InputPeerChannel({
       channelId: bigInt(channel.telegramChannelId),
@@ -271,6 +324,104 @@ export class TelegramService implements OnModuleDestroy {
         throw error;
       });
     return this.clientPromise;
+  }
+
+  async getMtprotoClient(): Promise<TelegramClient> {
+    if (
+      !this.config.get<number>("TELEGRAM_API_ID") ||
+      !this.config.get<string>("TELEGRAM_API_HASH") ||
+      !this.config.get<string>("TELEGRAM_SESSION")
+    ) {
+      throw new ServiceUnavailableException(
+        "MTProto credentials are required for this operation",
+      );
+    }
+    try {
+      return await this.getClient();
+    } catch {
+      throw new ServiceUnavailableException(
+        "MTProto connection is unavailable",
+      );
+    }
+  }
+
+  hasMtprotoCredentials(): boolean {
+    return Boolean(
+      this.config.get<number>("TELEGRAM_API_ID") &&
+      this.config.get<string>("TELEGRAM_API_HASH") &&
+      this.config.get<string>("TELEGRAM_SESSION"),
+    );
+  }
+
+  async readMedia(
+    channelId: string,
+    messageId: number,
+  ): Promise<TelegramMedia | null> {
+    const channel = await this.getChannel(channelId);
+    const client = await this.getMtprotoClient();
+    const peer = await this.resolveEntity(channel);
+    const messages = await this.withRetry(() =>
+      client.getMessages(peer, { ids: messageId }),
+    );
+    const message = messages[0];
+    return message instanceof Api.Message ? mediaFromMessage(message) : null;
+  }
+
+  async resolveEntity(
+    channel: TelegramChannel,
+  ): Promise<Api.TypeInputPeer | Api.Channel | Api.Chat> {
+    const client = await this.getMtprotoClient();
+    if (channel.accessHash) return this.peer(channel);
+    if (channel.kind === TelegramChannelKind.Source) {
+      return new Api.InputPeerChat({
+        chatId: bigInt(channel.telegramChannelId),
+      });
+    }
+    const cached = this.resolvedStorage.get(channel.id);
+    if (cached) return cached;
+    let entity: unknown;
+    try {
+      entity = await this.withRetry(() =>
+        client.getEntity(channel.telegramChannelId),
+      );
+    } catch {
+      const numericId = channel.telegramChannelId.replace(/^-100/, "");
+      const dialogs = await this.withRetry(() =>
+        client.getDialogs({ limit: 500 }),
+      );
+      const found = dialogs.find(
+        (dialog) =>
+          (dialog.entity instanceof Api.Channel ||
+            dialog.entity instanceof Api.Chat) &&
+          dialog.entity.id.toString() === numericId,
+      );
+      if (!found?.entity)
+        throw new ServiceUnavailableException(
+          "Storage channel is unavailable to the MTProto account",
+        );
+      entity = found.entity;
+    }
+    if (!(entity instanceof Api.Channel) && !(entity instanceof Api.Chat)) {
+      throw new ServiceUnavailableException(
+        "Storage channel is unavailable to the MTProto account",
+      );
+    }
+    this.resolvedStorage.set(channel.id, entity);
+    return entity;
+  }
+
+  retry<T>(operation: () => Promise<T>): Promise<T> {
+    return this.withRetry(operation);
+  }
+
+  markSystemMessage(channelId: string, messageId: number): void {
+    const key = `${channelId}:${messageId}`;
+    this.systemMessages.add(key);
+    setTimeout(() => this.systemMessages.delete(key), 5 * 60_000).unref();
+  }
+
+  isSystemMessage(channelId: string, messageId: number): boolean {
+    return this.systemMessages.has(`${channelId}:${messageId}`);
   }
 
   private async connect(): Promise<TelegramClient> {

@@ -7,6 +7,7 @@ import { UserLocale, UserRole } from "@streamvault/shared";
 import request from "supertest";
 import { DataSource } from "typeorm";
 import { configureApp } from "../src/configure-app";
+import { TelegramLinkService } from "../src/telegram/telegram-link.service";
 
 let app: INestApplication;
 let adminDatabase: DataSource;
@@ -35,6 +36,7 @@ before(async () => {
     "e2e-refresh-secret-only-for-local-testing-32";
   process.env.JWT_ACCESS_TTL = "900";
   process.env.JWT_REFRESH_TTL = "604800";
+  process.env.NODE_ENV = "test";
   const { AppModule } = await import("../src/app.module");
   const module = await Test.createTestingModule({
     imports: [AppModule],
@@ -115,6 +117,24 @@ test("register, login, refresh, logout, and admin role protection", async () => 
     .expect(200);
   assert.equal(users.body.length, 2);
   assert.equal(users.body[0].passwordHash, undefined);
+
+  await request(server)
+    .post("/telegram/link-code")
+    .set("Authorization", `Bearer ${viewerRegistration.body.accessToken}`)
+    .expect(403);
+  const linkCode = await request(server)
+    .post("/telegram/link-code")
+    .set("Authorization", `Bearer ${adminRegistration.body.accessToken}`)
+    .expect(201);
+  assert.match(linkCode.body.code, /^[A-F0-9]{12}$/);
+  assert.ok(new Date(linkCode.body.expiresAt).getTime() > Date.now());
+  const linked = await app
+    .get(TelegramLinkService)
+    .consumeCode(linkCode.body.code, "123456789");
+  assert.equal(linked.userId, adminRegistration.body.user.id);
+  await assert.rejects(() =>
+    app.get(TelegramLinkService).consumeCode(linkCode.body.code, "123456789"),
+  );
 
   const channel = {
     telegramChannelId: "1234567890123",

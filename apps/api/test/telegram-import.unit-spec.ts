@@ -1,0 +1,280 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { ConfigService } from "@nestjs/config";
+import bigInt from "big-integer";
+import { Api } from "teleproto";
+import {
+  FileSource,
+  FileStatus,
+  TelegramChannelKind,
+} from "@streamvault/shared";
+import { Repository } from "typeorm";
+import { FileEntity } from "../src/files/file.entity";
+import { FilesService } from "../src/files/files.service";
+import { Folder } from "../src/files/folder.entity";
+import { TransferQueue } from "../src/files/transfer.queue";
+import { UploadSession } from "../src/files/upload-session.entity";
+import {
+  MediaIndexService,
+  TelegramMedia,
+} from "../src/telegram/media-index.service";
+import { TelegramBotService } from "../src/telegram/telegram-bot.service";
+import { TelegramChannel } from "../src/telegram/telegram-channel.entity";
+import { TelegramLinkService } from "../src/telegram/telegram-link.service";
+import { ImportMode } from "../src/telegram/telegram-import.dto";
+import { TelegramImportQueue } from "../src/telegram/telegram-import.queue";
+import { TelegramImportService } from "../src/telegram/telegram-import.service";
+import { TelegramService } from "../src/telegram/telegram.service";
+import { User } from "../src/users/user.entity";
+
+const media: TelegramMedia = {
+  type: "video",
+  fileName: "film.mp4",
+  size: 123,
+  mime: "video/mp4",
+  uniqueId: "unique-film",
+  durationSec: 12,
+};
+
+test("bot forwarding copies once, recognizes duplicates, and summarizes albums", async () => {
+  let copied = 0;
+  let saved = 0;
+  let duplicate = false;
+  const index = {
+    findDuplicate: async () => (duplicate ? { id: "existing" } : null),
+    saveMedia: async (args: {
+      source: FileSource;
+      originalMessageId: number;
+    }) => {
+      saved++;
+      assert.equal(args.source, FileSource.Forward);
+      assert.equal(args.originalMessageId, 7);
+      return { duplicate: false, file: { id: "saved" } };
+    },
+  } as unknown as MediaIndexService;
+  const telegram = {
+    pickChannel: async () => ({ id: "storage", telegramChannelId: "-100123" }),
+    hasMtprotoCredentials: () => false,
+    markSystemMessage: () => undefined,
+  } as unknown as TelegramService;
+  const bot = new TelegramBotService(
+    new ConfigService({}),
+    {} as TelegramLinkService,
+    index,
+    telegram,
+  );
+  const copy = async () => {
+    copied++;
+    return 55;
+  };
+  const remove = async () => {
+    throw new Error("Unexpected duplicate cleanup");
+  };
+  assert.equal(
+    await bot.processForward("user", "chat", 7, media, copy, remove),
+    "saved",
+  );
+  duplicate = true;
+  assert.equal(
+    await bot.processForward("user", "chat", 7, media, copy, remove),
+    "duplicate",
+  );
+  assert.equal(copied, 1);
+  assert.equal(saved, 1);
+
+  const replies: string[] = [];
+  const reply = async (text: string) => {
+    replies.push(text);
+  };
+  bot.recordAlbum("chat:album", true, reply);
+  bot.recordAlbum("chat:album", false, reply);
+  await new Promise((resolve) => setTimeout(resolve, 1300));
+  assert.deepEqual(replies, ["Album: 1 saved, 1 already imported."]);
+  await bot.onModuleDestroy();
+});
+
+test("reference import stores source coordinates and file deletion preserves Telegram media", async () => {
+  let stored: Partial<FileEntity> | undefined;
+  const filesRepository = {
+    findOneBy: async () => null,
+    create: (value: Partial<FileEntity>) => value,
+    save: async (value: Partial<FileEntity>) => {
+      stored = value;
+      return { id: "file", ...value };
+    },
+    delete: async () => ({ affected: 1 }),
+  } as unknown as Repository<FileEntity>;
+  const foldersRepository = {
+    existsBy: async () => true,
+  } as unknown as Repository<Folder>;
+  const mediaIndex = new MediaIndexService(
+    filesRepository,
+    foldersRepository,
+    {} as Repository<User>,
+    {
+      increment: async () => ({ affected: 1 }),
+    } as unknown as Repository<TelegramChannel>,
+  );
+  const result = await mediaIndex.saveMedia({
+    channelId: "source-channel",
+    messageId: 88,
+    media,
+    source: FileSource.Import,
+    folderId: "folder",
+    originalChatId: "source-chat",
+    originalMessageId: 88,
+    isReference: true,
+  });
+  assert.equal(result.duplicate, false);
+  assert.equal(stored?.source, FileSource.Import);
+  assert.equal(stored?.originalChatId, "source-chat");
+  assert.equal(stored?.telegramMessageId, 88);
+  assert.equal(stored?.isReference, true);
+
+  let telegramDeletes = 0;
+  const fileService = new FilesService(
+    {
+      findOneBy: async () => ({
+        id: "file",
+        status: FileStatus.Ready,
+        channelId: "source-channel",
+        telegramMessageId: 88,
+        isReference: true,
+      }),
+      delete: async () => ({ affected: 1 }),
+    } as unknown as Repository<FileEntity>,
+    foldersRepository,
+    { findOneBy: async () => null } as unknown as Repository<UploadSession>,
+    {
+      findOneBy: async () => ({ kind: TelegramChannelKind.Source }),
+    } as unknown as Repository<TelegramChannel>,
+    {
+      deleteMessage: async () => {
+        telegramDeletes++;
+      },
+    } as unknown as TelegramService,
+    {} as TransferQueue,
+  );
+  await fileService.delete("file");
+  assert.equal(telegramDeletes, 0);
+});
+
+function videoMessage(id: number): Api.Message {
+  return new Api.Message({
+    id,
+    peerId: new Api.PeerChat({ chatId: bigInt(100) }),
+    date: 1700000000,
+    message: "Existing caption",
+    media: new Api.MessageMediaDocument({
+      document: new Api.Document({
+        id: bigInt(500),
+        accessHash: bigInt(600),
+        fileReference: Buffer.alloc(0),
+        date: 1700000000,
+        mimeType: "video/mp4",
+        size: bigInt(123),
+        dcId: 1,
+        attributes: [
+          new Api.DocumentAttributeFilename({ fileName: "film.mp4" }),
+        ],
+      }),
+    }),
+  });
+}
+
+test("MTProto scan reports media without saving and import jobs copy or reference it", async () => {
+  const source = new Api.Chat({
+    id: bigInt(100),
+    title: "Existing media",
+  } as unknown as ConstructorParameters<typeof Api.Chat>[0]);
+  const saved: Array<{
+    channelId: string;
+    messageId: number;
+    originalMessageId?: number | null;
+  }> = [];
+  let forwards = 0;
+  let duplicate = false;
+  const client = {
+    getEntity: async () => source,
+    getMessages: async () => [videoMessage(8)],
+    iterMessages: async function* () {
+      yield videoMessage(8);
+    },
+    forwardMessages: async () => {
+      forwards++;
+      return [videoMessage(108)];
+    },
+  };
+  const telegram = {
+    getMtprotoClient: async () => client,
+    retry: <T>(operation: () => Promise<T>) => operation(),
+    pickChannel: async () => ({ id: "storage", telegramChannelId: "-100999" }),
+    resolveEntity: async () => source,
+    markSystemMessage: () => undefined,
+  } as unknown as TelegramService;
+  const index = {
+    alreadyImported: async () => duplicate,
+    saveMedia: async (args: {
+      channelId: string;
+      messageId: number;
+      originalMessageId?: number | null;
+    }) => {
+      saved.push(args);
+      return { duplicate: false, file: { id: "file" } };
+    },
+  } as unknown as MediaIndexService;
+  const imports = new TelegramImportService(
+    telegram,
+    index,
+    {
+      findOneBy: async () => null,
+      create: (value: unknown) => value,
+      save: async () => ({ id: "source-channel" }),
+    } as unknown as Repository<TelegramChannel>,
+    { existsBy: async () => true } as unknown as Repository<Folder>,
+  );
+  const scan = await imports.scan({ source: "existing", limit: 10 });
+  assert.equal(scan.items.length, 1);
+  assert.equal(scan.items[0]?.fileName, "film.mp4");
+  assert.equal(scan.items[0]?.alreadyImported, false);
+  assert.equal(saved.length, 0);
+
+  const queue = new TelegramImportQueue(
+    new ConfigService({ DATABASE_URL: "postgres://local/test" }),
+    telegram,
+    imports,
+    index,
+  );
+  const progress: unknown[] = [];
+  const makeJob = (mode: ImportMode) =>
+    ({
+      data: {
+        source: "existing",
+        messageIds: [8],
+        folderId: "folder",
+        mode,
+        userId: "user",
+      },
+      updateProgress: async (value: unknown) => {
+        progress.push(value);
+      },
+    }) as unknown as Parameters<TelegramImportQueue["process"]>[0];
+  const copied = await queue.process(makeJob(ImportMode.Copy));
+  assert.equal(copied.imported, 1);
+  assert.equal(forwards, 1);
+  assert.equal(saved[0]?.channelId, "storage");
+  assert.equal(saved[0]?.messageId, 108);
+  assert.equal(saved[0]?.originalMessageId, 8);
+
+  const referenced = await queue.process(makeJob(ImportMode.Reference));
+  assert.equal(referenced.imported, 1);
+  assert.equal(forwards, 1);
+  assert.equal(saved[1]?.channelId, "source-channel");
+  assert.equal(saved[1]?.messageId, 8);
+
+  duplicate = true;
+  const skipped = await queue.process(makeJob(ImportMode.Copy));
+  assert.equal(skipped.skipped, 1);
+  assert.equal(forwards, 1);
+  assert.equal(progress.length, 3);
+});

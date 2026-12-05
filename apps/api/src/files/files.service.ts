@@ -6,9 +6,10 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { FileStatus } from "@streamvault/shared";
+import { FileStatus, TelegramChannelKind } from "@streamvault/shared";
 import { Brackets, In, Repository } from "typeorm";
 import { TelegramService } from "../telegram/telegram.service";
+import { TelegramChannel } from "../telegram/telegram-channel.entity";
 import { FileEntity } from "./file.entity";
 import { FileQueryDto, UpdateFileDto } from "./files.dto";
 import { Folder } from "./folder.entity";
@@ -24,6 +25,8 @@ export class FilesService {
     @InjectRepository(Folder) private readonly folders: Repository<Folder>,
     @InjectRepository(UploadSession)
     private readonly uploads: Repository<UploadSession>,
+    @InjectRepository(TelegramChannel)
+    private readonly channels: Repository<TelegramChannel>,
     @Inject(TelegramService) private readonly telegram: TelegramService,
     @Inject(TransferQueue) private readonly transfers: TransferQueue,
   ) {}
@@ -115,7 +118,15 @@ export class FilesService {
       await this.uploads.update(session.id, { status: UploadStatus.Failed });
     }
     if (file.channelId && file.telegramMessageId !== null) {
-      await this.telegram.deleteMessage(file.channelId, file.telegramMessageId);
+      const channel = await this.channels.findOneBy({ id: file.channelId });
+      if (!file.isReference && channel?.kind !== TelegramChannelKind.Source) {
+        await this.telegram.deleteMessage(
+          file.channelId,
+          file.telegramMessageId,
+          file.telegramFileId,
+          Number(file.size),
+        );
+      }
     }
     if (session) {
       await this.uploads.delete(session.id);

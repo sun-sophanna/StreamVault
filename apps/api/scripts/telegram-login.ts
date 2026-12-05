@@ -1,7 +1,7 @@
 import "dotenv/config";
 import prompts from "prompts";
-import { TelegramClient } from "telegram";
-import { StringSession } from "telegram/sessions";
+import { TelegramClient } from "teleproto";
+import { StringSession } from "teleproto/sessions";
 
 async function main(): Promise<void> {
   const apiId = Number(process.env.TELEGRAM_API_ID);

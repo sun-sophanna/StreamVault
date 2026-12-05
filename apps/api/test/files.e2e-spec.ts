@@ -7,12 +7,13 @@ import { Readable } from "node:stream";
 import { after, before, test } from "node:test";
 import type { INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
-import { FileStatus, UserRole } from "@streamvault/shared";
+import { FileSource, FileStatus, UserRole } from "@streamvault/shared";
 import request from "supertest";
 import { DataSource } from "typeorm";
 import { configureApp } from "../src/configure-app";
 import { TelegramChannel } from "../src/telegram/telegram-channel.entity";
 import { TelegramService } from "../src/telegram/telegram.service";
+import { FileEntity } from "../src/files/file.entity";
 import { User } from "../src/users/user.entity";
 
 let app: INestApplication;
@@ -46,6 +47,7 @@ before(async () => {
     "files-e2e-refresh-secret-at-least-32-characters";
   process.env.JWT_ACCESS_TTL = "900";
   process.env.JWT_REFRESH_TTL = "604800";
+  process.env.NODE_ENV = "test";
   uploadDirectory = join(tmpdir(), databaseName);
   process.env.UPLOAD_TMP_DIR = uploadDirectory;
   const { AppModule } = await import("../src/app.module");
@@ -60,6 +62,13 @@ before(async () => {
     deleteMessage: async (_channel: string, messageId: number) => {
       deleted.push(messageId);
     },
+    downloadRange: async (
+      _channel: string,
+      _messageId: number,
+      start: number,
+      end: number,
+    ) => Readable.from([Buffer.from("hello world").subarray(start, end + 1)]),
+    downloadThumbnail: async () => Buffer.from([0xff, 0xd8, 0xff, 0xd9]),
   };
   const module = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(TelegramService)
@@ -223,6 +232,30 @@ test("folder, resumable upload, search, bulk actions, and role protection", asyn
     createHash("sha256").update("hello world").digest("hex"),
   );
   assert.deepEqual(uploaded[0], Buffer.from("hello world"));
+  const range = await request(server)
+    .get(`/files/${file.id}/stream`)
+    .set("Range", "bytes=2-6")
+    .expect(206);
+  assert.equal(range.headers["content-range"], "bytes 2-6/11");
+  assert.equal(range.body.toString(), "llo w");
+  await request(server).get(`/files/${file.id}/thumbnail`).expect(200);
+  const image = await app.get(DataSource).getRepository(FileEntity).save({
+    name: "poster.jpg",
+    size: "11",
+    mime: "image/jpeg",
+    folderId: null,
+    channelId,
+    telegramMessageId: 5252,
+    status: FileStatus.Ready,
+    source: FileSource.Import,
+    telegramUniqueId: "poster-unique",
+    originalChatId: "source",
+    originalMessageId: 33,
+  });
+  const imageResponse = await request(server)
+    .get(`/files/${image.id}/image`)
+    .expect(200);
+  assert.equal(imageResponse.body.toString(), "hello world");
 
   await request(server)
     .patch(`/files/${file.id}`)

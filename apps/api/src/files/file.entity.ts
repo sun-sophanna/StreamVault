@@ -1,12 +1,16 @@
-import { FileStatus } from "@streamvault/shared";
+import { FileSource, FileStatus } from "@streamvault/shared";
 import {
   Column,
   CreateDateColumn,
   Entity,
+  Index,
   PrimaryGeneratedColumn,
 } from "typeorm";
 
 @Entity("files")
+@Index("IDX_files_channel_unique", ["channelId", "telegramUniqueId"], {
+  unique: true,
+})
 export class FileEntity {
   @PrimaryGeneratedColumn("uuid")
   id!: string;
@@ -48,4 +52,36 @@ export class FileEntity {
 
   @CreateDateColumn({ name: "created_at", type: "timestamptz" })
   createdAt!: Date;
+
+  @Column({
+    type: "enum",
+    enum: FileSource,
+    enumName: "file_source",
+    default: FileSource.Upload,
+  })
+  source!: FileSource;
+
+  @Column({ name: "original_chat_id", type: "varchar", nullable: true })
+  originalChatId!: string | null;
+
+  @Column({ name: "original_message_id", type: "integer", nullable: true })
+  originalMessageId!: number | null;
+
+  @Column({ name: "telegram_unique_id", type: "varchar", nullable: true })
+  telegramUniqueId!: string | null;
+
+  @Column({ name: "telegram_file_id", type: "varchar", nullable: true })
+  telegramFileId!: string | null;
+
+  @Column({ name: "is_reference", type: "boolean", default: false })
+  isReference!: boolean;
+
+  @Column({ type: "text", nullable: true })
+  caption!: string | null;
+
+  @Column({ type: "integer", nullable: true })
+  width!: number | null;
+
+  @Column({ type: "integer", nullable: true })
+  height!: number | null;
 }

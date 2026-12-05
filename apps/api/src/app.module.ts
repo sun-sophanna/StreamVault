@@ -38,6 +38,10 @@ import { TelegramModule } from "./telegram/telegram.module";
         TELEGRAM_ALLOWED_CHAT_IDS: Joi.string().optional(),
         TELEGRAM_BOT_USERNAME: Joi.string().optional(),
         TELEGRAM_BOT_TOKEN: Joi.string().optional(),
+        TELEGRAM_WEBHOOK_URL: Joi.string()
+          .uri({ scheme: ["https"] })
+          .optional(),
+        TELEGRAM_WEBHOOK_SECRET: Joi.string().min(16).optional(),
       }),
     }),
     TypeOrmModule.forRootAsync({
