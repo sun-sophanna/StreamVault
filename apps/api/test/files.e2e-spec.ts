@@ -255,12 +255,33 @@ test("folder, resumable upload, search, bulk actions, and role protection", asyn
     createHash("sha256").update("hello world").digest("hex"),
   );
   assert.deepEqual(uploaded[0], Buffer.from("hello world"));
-  const range = await request(server)
-    .get(`/files/${file.id}/stream`)
+  const signed = await request(server)
+    .post(`/stream/${file.id}/token`)
+    .set(auth(admin.body.accessToken))
+    .expect(201);
+  assert.equal(signed.body.expiresIn, 600);
+  const streamUrl = `/stream/${file.id}?token=${encodeURIComponent(signed.body.token)}`;
+  const signedRange = await request(server)
+    .get(streamUrl)
     .set("Range", "bytes=2-6")
     .expect(206);
-  assert.equal(range.headers["content-range"], "bytes 2-6/11");
-  assert.equal(range.body.toString(), "llo w");
+  assert.equal(signedRange.headers["content-range"], "bytes 2-6/11");
+  assert.equal(signedRange.headers["accept-ranges"], "bytes");
+  assert.equal(signedRange.headers["content-length"], "5");
+  assert.equal(signedRange.headers["content-type"], "video/mp4");
+  assert.equal(signedRange.body.toString(), "llo w");
+  const openRange = await request(server)
+    .get(streamUrl)
+    .set("Range", "bytes=6-")
+    .expect(206);
+  assert.equal(openRange.headers["content-range"], "bytes 6-10/11");
+  assert.equal(openRange.body.toString(), "world");
+  const invalidRange = await request(server)
+    .get(streamUrl)
+    .set("Range", "bytes=11-")
+    .expect(416);
+  assert.equal(invalidRange.headers["content-range"], "bytes */11");
+  await request(server).get(`/stream/${file.id}`).expect(401);
   await request(server).get(`/files/${file.id}/thumbnail`).expect(200);
   const image = await app.get(DataSource).getRepository(FileEntity).save({
     name: "poster.jpg",

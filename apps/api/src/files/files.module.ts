@@ -15,6 +15,7 @@ import { TransferQueue } from "./transfer.queue";
 import { UploadSession } from "./upload-session.entity";
 import { UploadService } from "./upload.service";
 import { UploadsController } from "./uploads.controller";
+import { JobsModule } from "../jobs/jobs.module";
 
 @Module({
   imports: [
@@ -27,6 +28,7 @@ import { UploadsController } from "./uploads.controller";
     ]),
     JwtModule.register({}),
     TelegramModule,
+    JobsModule,
   ],
   controllers: [
     FoldersController,

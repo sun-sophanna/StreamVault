@@ -7,6 +7,8 @@ import { databaseOptions } from "./database/database-options";
 import { HealthModule } from "./health/health.module";
 import { FilesModule } from "./files/files.module";
 import { TelegramModule } from "./telegram/telegram.module";
+import { StreamingModule } from "./streaming/streaming.module";
+import { JobsModule } from "./jobs/jobs.module";
 
 @Module({
   imports: [
@@ -23,6 +25,8 @@ import { TelegramModule } from "./telegram/telegram.module";
           .uri({ scheme: ["redis", "rediss"] })
           .required(),
         UPLOAD_TMP_DIR: Joi.string().optional(),
+        STREAM_CACHE_GB: Joi.number().min(0).max(100).default(1),
+        STREAM_CACHE_DIR: Joi.string().optional(),
         JWT_ACCESS_SECRET: Joi.string().min(32).required(),
         JWT_REFRESH_SECRET: Joi.string().min(32).required(),
         JWT_ACCESS_TTL: Joi.number().integer().positive().required(),
@@ -53,6 +57,8 @@ import { TelegramModule } from "./telegram/telegram.module";
     AuthModule,
     TelegramModule,
     FilesModule,
+    StreamingModule,
+    JobsModule,
   ],
 })
 export class AppModule {}

@@ -8,7 +8,7 @@ import {
   ParseUUIDPipe,
   Res,
 } from "@nestjs/common";
-import { ApiHeader, ApiProduces, ApiTags } from "@nestjs/swagger";
+import { ApiProduces, ApiTags } from "@nestjs/swagger";
 import { FileStatus } from "@streamvault/shared";
 import type { ServerResponse } from "node:http";
 import { pipeline } from "node:stream/promises";
@@ -28,8 +28,6 @@ export class FileMediaController {
     @Inject(TelegramService) private readonly telegram: TelegramService,
   ) {}
 
-  @Get(":id/stream")
-  @ApiHeader({ name: "Range", required: false, description: "bytes=start-end" })
   async stream(
     @Param("id", ParseUUIDPipe) id: string,
     @Headers("range") range: string | undefined,
@@ -108,6 +106,24 @@ export class FileMediaController {
     @Res() response: MediaResponse,
   ): Promise<void> {
     const file = await this.files.get(id);
+    if (file.thumbnailFileId) {
+      const thumbnail = await this.files.get(file.thumbnailFileId);
+      if (!thumbnail.channelId || thumbnail.telegramMessageId === null)
+        throw new NotFoundException("Thumbnail is unavailable");
+      const size = Number(thumbnail.size);
+      const stream = await this.telegram.downloadRange(
+        thumbnail.channelId,
+        thumbnail.telegramMessageId,
+        0,
+        size - 1,
+        thumbnail.telegramFileId,
+        size,
+      );
+      response.setHeader("Content-Type", thumbnail.mime);
+      response.setHeader("Content-Length", String(size));
+      await pipeline(stream, response);
+      return;
+    }
     if (
       file.status !== FileStatus.Ready ||
       !file.channelId ||

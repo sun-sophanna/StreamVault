@@ -15,6 +15,7 @@
     "migration:revert": "node --import tsx node_modules/typeorm/cli.js migration:revert -d src/database/data-source.ts"
   },
   "dependencies": {
+    "@ffmpeg-installer/ffmpeg": "^1.1.0",
     "@nestjs/common": "^11.0.0",
     "@nestjs/config": "^4.0.0",
     "@nestjs/core": "^11.0.0",
@@ -29,6 +30,7 @@
     "class-transformer": "^0.5.0",
     "class-validator": "^0.14.0",
     "dotenv": "^17.0.0",
+    "ffprobe-static": "^3.1.0",
     "grammy": "^1.48.0",
     "ioredis": "^5.0.0",
     "joi": "^17.0.0",

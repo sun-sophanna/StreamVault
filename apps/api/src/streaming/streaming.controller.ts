@@ -1,0 +1,169 @@
+import {
+  Controller,
+  Get,
+  Headers,
+  Inject,
+  NotFoundException,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+  Req,
+  Res,
+  UnauthorizedException,
+  UseGuards,
+} from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
+import { JwtService } from "@nestjs/jwt";
+import { InjectRepository } from "@nestjs/typeorm";
+import { ApiBearerAuth, ApiHeader, ApiTags } from "@nestjs/swagger";
+import { FileStatus, UserRole } from "@streamvault/shared";
+import type { IncomingMessage, ServerResponse } from "node:http";
+import { pipeline } from "node:stream/promises";
+import { Repository } from "typeorm";
+import { JwtAuthGuard } from "../auth/jwt-auth.guard";
+import { AuthenticatedRequest } from "../auth/auth.types";
+import { Roles } from "../auth/roles.decorator";
+import { RolesGuard } from "../auth/roles.guard";
+import { FileEntity } from "../files/file.entity";
+import { User } from "../users/user.entity";
+import { TelegramService } from "../telegram/telegram.service";
+import { RangeCacheService } from "./range-cache.service";
+import { parseByteRange } from "./range";
+
+interface StreamClaims {
+  sub: string;
+  type: "stream";
+  fileId: string;
+}
+
+@ApiTags("stream")
+@Controller("stream")
+export class StreamingController {
+  constructor(
+    @InjectRepository(FileEntity)
+    private readonly files: Repository<FileEntity>,
+    @InjectRepository(User) private readonly users: Repository<User>,
+    @Inject(JwtService) private readonly jwt: JwtService,
+    @Inject(ConfigService) private readonly config: ConfigService,
+    @Inject(TelegramService) private readonly telegram: TelegramService,
+    @Inject(RangeCacheService) private readonly cache: RangeCacheService,
+  ) {}
+
+  @Post(":fileId/token")
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.Admin, UserRole.Editor, UserRole.Viewer)
+  @ApiBearerAuth()
+  async token(
+    @Param("fileId", ParseUUIDPipe) fileId: string,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    await this.readyFile(fileId);
+    const token = await this.jwt.signAsync(
+      { sub: request.user.id, type: "stream", fileId } satisfies StreamClaims,
+      {
+        secret: this.config.getOrThrow<string>("JWT_ACCESS_SECRET"),
+        expiresIn: 600,
+      },
+    );
+    return {
+      token,
+      expiresIn: 600,
+      url: `/stream/${fileId}?token=${encodeURIComponent(token)}`,
+    };
+  }
+
+  @Get(":fileId")
+  @ApiHeader({ name: "Range", required: false })
+  async stream(
+    @Param("fileId", ParseUUIDPipe) fileId: string,
+    @Query("token") token: string | undefined,
+    @Headers("range") rangeHeader: string | undefined,
+    @Req() request: IncomingMessage,
+    @Res() response: ServerResponse,
+  ): Promise<void> {
+    if (!token) throw new UnauthorizedException("Missing stream token");
+    let claims: StreamClaims;
+    try {
+      claims = await this.jwt.verifyAsync<StreamClaims>(token, {
+        secret: this.config.getOrThrow<string>("JWT_ACCESS_SECRET"),
+      });
+    } catch {
+      throw new UnauthorizedException("Invalid stream token");
+    }
+    if (claims.type !== "stream" || claims.fileId !== fileId || !claims.sub)
+      throw new UnauthorizedException("Invalid stream token");
+    const user = await this.users.findOneBy({ id: claims.sub });
+    if (
+      !user ||
+      ![UserRole.Admin, UserRole.Editor, UserRole.Viewer].includes(user.role)
+    )
+      throw new UnauthorizedException("Stream access revoked");
+    const file = await this.readyFile(fileId);
+    const size = Number(file.size);
+    const range = parseByteRange(rangeHeader, size);
+    response.setHeader("Accept-Ranges", "bytes");
+    if (!range) {
+      response.statusCode = 416;
+      response.setHeader("Content-Range", `bytes */${size}`);
+      response.setHeader("Content-Length", "0");
+      response.end();
+      return;
+    }
+    response.statusCode = range.partial ? 206 : 200;
+    response.setHeader("Content-Type", file.mime);
+    response.setHeader("Content-Length", String(range.end - range.start + 1));
+    if (range.partial)
+      response.setHeader(
+        "Content-Range",
+        `bytes ${range.start}-${range.end}/${size}`,
+      );
+    const abort = new AbortController();
+    const onClose = () => {
+      if (!response.writableFinished) abort.abort();
+    };
+    request.on("aborted", onClose);
+    response.on("close", onClose);
+    try {
+      const source = await this.cache.read(
+        `${file.id}:${file.channelId}:${file.telegramMessageId}:${range.start}:${range.end}`,
+        range.end - range.start + 1,
+        () =>
+          this.telegram.downloadRange(
+            file.channelId!,
+            file.telegramMessageId!,
+            range.start,
+            range.end,
+            file.telegramFileId,
+            size,
+          ),
+        abort.signal,
+      );
+      if (abort.signal.aborted) {
+        source.destroy();
+        return;
+      }
+      await pipeline(source, response, { signal: abort.signal });
+    } catch (error) {
+      if (!abort.signal.aborted) throw error;
+    } finally {
+      request.off("aborted", onClose);
+      response.off("close", onClose);
+    }
+  }
+
+  private async readyFile(id: string): Promise<FileEntity> {
+    const file = await this.files.findOneBy({ id });
+    if (
+      !file ||
+      file.status !== FileStatus.Ready ||
+      !file.channelId ||
+      file.telegramMessageId === null ||
+      !Number.isSafeInteger(Number(file.size)) ||
+      Number(file.size) <= 0
+    ) {
+      throw new NotFoundException("Media is not ready");
+    }
+    return file;
+  }
+}

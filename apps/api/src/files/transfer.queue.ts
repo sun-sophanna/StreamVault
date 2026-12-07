@@ -16,6 +16,7 @@ import { Job, Queue, Worker } from "bullmq";
 import IORedis from "ioredis";
 import { Repository } from "typeorm";
 import { TelegramService } from "../telegram/telegram.service";
+import { VideoJobsService } from "../jobs/video-jobs.service";
 import { FileEntity } from "./file.entity";
 import { UploadSession, UploadStatus } from "./upload-session.entity";
 
@@ -39,6 +40,7 @@ export class TransferQueue implements OnModuleInit, OnModuleDestroy {
     @InjectRepository(FileEntity)
     private readonly files: Repository<FileEntity>,
     @Inject(TelegramService) private readonly telegram: TelegramService,
+    @Inject(VideoJobsService) private readonly videoJobs: VideoJobsService,
   ) {
     this.queueName = `telegram-file-transfers-${createHash("sha256")
       .update(this.config.getOrThrow<string>("DATABASE_URL"))
@@ -130,6 +132,8 @@ export class TransferQueue implements OnModuleInit, OnModuleDestroy {
       session.status = UploadStatus.Complete;
       await this.sessions.save(session);
       await unlink(session.tempPath).catch(() => undefined);
+      if (file.mime.startsWith("video/"))
+        await this.videoJobs.enqueue(file.id).catch(() => undefined);
     } catch (error) {
       if (job.attemptsMade + 1 >= (job.opts.attempts ?? 1)) {
         file.status = FileStatus.Failed;

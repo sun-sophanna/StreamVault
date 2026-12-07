@@ -130,9 +130,16 @@ Teleproto account to stay in that chat. Poll `GET /telegram/import/jobs/:id`
 for progress. Import endpoints are rate limited. Admins can register a
 read-only source chat with `POST /telegram/channels` and `kind: "source"`.
 
-`GET /files/:id/stream` supports byte ranges. `GET /files/:id/image` serves an
-imported image, and `GET /files/:id/thumbnail` uses Telegram's existing small
-video thumbnail when present. The ffmpeg fallback belongs to Phase 7. Bot-only
+`POST /stream/:fileId/token` requires an access token and returns a signed
+stream URL valid for 10 minutes. `GET /stream/:fileId?token=...` supports HTTP
+byte ranges and seeking, including open-ended ranges. Recently requested ranges
+are cached on disk; set `STREAM_CACHE_GB` and optionally `STREAM_CACHE_DIR` in
+`apps/api/.env`. `GET /files/:id/image` serves an imported image, and
+`GET /files/:id/thumbnail` serves a generated 320px thumbnail or Telegram's
+existing thumbnail. A BullMQ worker probes ready videos and generates a poster
+at 10% of the duration plus a thumbnail. The job needs enough temporary disk
+space for the video and uses bundled ffprobe/ffmpeg binaries. Run the new
+TypeORM migration before starting the API. Bot-only
 credentials can copy media, but Telegram's hosted Bot API limits direct file
 downloads to 20 MB; large forwarded files need the Teleproto credentials for
 streaming.

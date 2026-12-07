@@ -50,6 +50,12 @@ export class FileEntity {
   @Column({ name: "thumbnail_file_id", type: "uuid", nullable: true })
   thumbnailFileId!: string | null;
 
+  @Column({ name: "poster_file_id", type: "uuid", nullable: true })
+  posterFileId!: string | null;
+
+  @Column({ name: "video_codec", type: "varchar", length: 100, nullable: true })
+  videoCodec!: string | null;
+
   @CreateDateColumn({ name: "created_at", type: "timestamptz" })
   createdAt!: Date;
 
