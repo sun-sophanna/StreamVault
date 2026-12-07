@@ -1,6 +1,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import "./i18n";
 import { AppShell } from "./components/AppShell";
@@ -26,6 +27,20 @@ const queryClient = new QueryClient({
     mutations: { retry: 0 },
   },
 });
+const MediaListPage = React.lazy(async () => ({
+  default: (await import("./features/admin/MediaListPage")).MediaListPage,
+}));
+const MediaEditorPage = React.lazy(async () => ({
+  default: (await import("./features/admin/MediaEditorPage")).MediaEditorPage,
+}));
+function MediaRouteLoading() {
+  const { t } = useTranslation("admin");
+  return (
+    <main className="mx-auto max-w-7xl px-6 py-14 text-zinc-400">
+      {t("media.loading")}
+    </main>
+  );
+}
 const root = document.getElementById("root");
 
 if (!root) {
@@ -63,6 +78,26 @@ ReactDOM.createRoot(root).render(
                 element={
                   <ProtectedRoute>
                     <LibraryPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="admin/media"
+                element={
+                  <ProtectedRoute>
+                    <React.Suspense fallback={<MediaRouteLoading />}>
+                      <MediaListPage />
+                    </React.Suspense>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="admin/media/:id"
+                element={
+                  <ProtectedRoute>
+                    <React.Suspense fallback={<MediaRouteLoading />}>
+                      <MediaEditorPage />
+                    </React.Suspense>
                   </ProtectedRoute>
                 }
               />

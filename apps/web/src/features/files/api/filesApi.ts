@@ -37,6 +37,8 @@ export interface FilesParams {
   page: number;
   limit: number;
   sort: "createdAt:desc" | "name:asc" | "size:desc";
+  all?: boolean;
+  type?: "video" | "image" | "audio" | "application";
 }
 
 export interface UploadSession {
@@ -53,13 +55,14 @@ export interface UploadSession {
 export const filesApi = {
   folders: async () =>
     (await api.get<Folder[]>("/folders", { params: { all: true } })).data,
-  files: async ({ folderId, q, page, limit, sort }: FilesParams) =>
+  files: async ({ folderId, q, page, limit, sort, all, type }: FilesParams) =>
     (
       await api.get<FilePage>("/files", {
         params: {
           folderId: folderId ?? undefined,
-          rootOnly: folderId ? undefined : true,
+          rootOnly: all || folderId ? undefined : true,
           q: q || undefined,
+          type: type || undefined,
           page,
           limit,
           sort,

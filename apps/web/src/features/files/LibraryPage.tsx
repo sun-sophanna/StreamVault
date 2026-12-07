@@ -285,6 +285,13 @@ export function LibraryPage() {
             <span aria-hidden="true">◎</span>
             {t("files.sidebarChannels")}
           </Link>
+          <Link
+            to="/admin/media"
+            className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-zinc-400 hover:bg-white/5 hover:text-white"
+          >
+            <span aria-hidden="true">▤</span>
+            {t("media.open")}
+          </Link>
           <span
             className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-zinc-600"
             title={t("files.comingSoon")}
@@ -317,6 +324,9 @@ export function LibraryPage() {
           </a>
           <Link to="/admin/import" className={pill}>
             {t("files.sidebarChannels")}
+          </Link>
+          <Link to="/admin/media" className={pill}>
+            {t("media.open")}
           </Link>
           <span
             className="shrink-0 rounded-full px-4 py-2 text-zinc-600"

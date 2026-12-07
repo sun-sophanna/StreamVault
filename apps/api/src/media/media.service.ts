@@ -280,10 +280,19 @@ export class MediaService {
   }
 
   async adminList() {
-    return this.media.find({
+    const items = await this.media.find({
       relations: { genres: true },
       order: { createdAt: "DESC" },
     });
+    const translations = items.length
+      ? await this.translations.findBy({
+          mediaId: In(items.map((item) => item.id)),
+        })
+      : [];
+    return items.map((item) => ({
+      ...item,
+      translations: translations.filter((row) => row.mediaId === item.id),
+    }));
   }
   async adminDetail(id: string) {
     const media = await this.media.findOne({
@@ -612,7 +621,16 @@ export class MediaService {
     });
   }
   async adminGenres() {
-    return this.genres.find({ order: { slug: "ASC" } });
+    const genres = await this.genres.find({ order: { slug: "ASC" } });
+    const translations = genres.length
+      ? await this.genreTranslations.findBy({
+          genreId: In(genres.map((genre) => genre.id)),
+        })
+      : [];
+    return genres.map((genre) => ({
+      ...genre,
+      translations: translations.filter((row) => row.genreId === genre.id),
+    }));
   }
 
   private async localizeMany(items: Media[], locale: UserLocale) {

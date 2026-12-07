@@ -11,6 +11,7 @@
   "dependencies": {
     "@fontsource/inter": "^5.0.0",
     "@fontsource/noto-sans-khmer": "^5.0.0",
+    "@hookform/resolvers": "^7.0.12",
     "@streamvault/shared": "workspace:*",
     "@tanstack/react-query": "^5.0.0",
     "axios": "^1.0.0",
@@ -18,8 +19,10 @@
     "i18next-browser-languagedetector": "^8.0.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "react-hook-form": "^7.93.0",
     "react-i18next": "^16.0.0",
-    "react-router-dom": "^7.0.0"
+    "react-router-dom": "^7.0.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.0.0",

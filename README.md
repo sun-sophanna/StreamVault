@@ -149,8 +149,8 @@ scan a joined source channel, select media, choose a destination and copy or
 reference mode, and watch job progress. The Inbox tab lists bot and storage
 channel arrivals and lets admins move or delete files. Set
 `VITE_TELEGRAM_BOT_USERNAME` in `apps/web/.env` to show a direct bot link.
-Creating a movie and choosing imported media in a movie editor require the
-Phase 9 catalog editor, which is not part of this repository yet.
+The media editor at `/admin/media` can create a movie directly from an Inbox
+video and pick imported videos and images from the library.
 
 The file manager is at `/admin/library`. It supports folder navigation,
 search, pagination, bulk actions, and an upload queue. Browser uploads use
