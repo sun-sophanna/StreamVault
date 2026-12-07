@@ -9,6 +9,7 @@ import { FilesModule } from "./files/files.module";
 import { TelegramModule } from "./telegram/telegram.module";
 import { StreamingModule } from "./streaming/streaming.module";
 import { JobsModule } from "./jobs/jobs.module";
+import { MediaModule } from "./media/media.module";
 
 @Module({
   imports: [
@@ -59,6 +60,7 @@ import { JobsModule } from "./jobs/jobs.module";
     FilesModule,
     StreamingModule,
     JobsModule,
+    MediaModule,
   ],
 })
 export class AppModule {}

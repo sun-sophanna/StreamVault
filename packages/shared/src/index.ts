@@ -34,3 +34,8 @@ export enum TelegramChannelKind {
   Storage = "storage",
   Source = "source",
 }
+
+export enum MediaType {
+  Movie = "movie",
+  Series = "series",
+}

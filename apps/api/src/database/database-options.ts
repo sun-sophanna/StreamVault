@@ -8,6 +8,18 @@ import { TelegramLinkCode } from "../telegram/telegram-link-code.entity";
 import { Folder } from "../files/folder.entity";
 import { FileEntity } from "../files/file.entity";
 import { UploadSession } from "../files/upload-session.entity";
+import {
+  Episode,
+  EpisodeTranslation,
+  Favorite,
+  Genre,
+  GenreTranslation,
+  Media,
+  MediaTranslation,
+  Season,
+  Subtitle,
+  WatchProgress,
+} from "../media/media.entities";
 
 export function databaseOptions(url: string): DataSourceOptions {
   return {
@@ -24,6 +36,16 @@ export function databaseOptions(url: string): DataSourceOptions {
       Folder,
       FileEntity,
       UploadSession,
+      Media,
+      MediaTranslation,
+      Genre,
+      GenreTranslation,
+      Season,
+      Episode,
+      EpisodeTranslation,
+      Subtitle,
+      Favorite,
+      WatchProgress,
     ],
     migrations: [join(__dirname, "migrations", "*.{ts,js}")],
     migrationsRun: false,

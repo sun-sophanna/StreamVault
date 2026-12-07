@@ -157,3 +157,17 @@ search, pagination, bulk actions, and an upload queue. Browser uploads use
 8 MB chunks. Pause and resume use the server's saved byte offset while the
 page remains open; files continue transferring to Telegram through the API
 worker after the browser upload completes.
+
+## Media catalog API
+
+Run `pnpm --filter @streamvault/api migration:run` after updating the API. Admins
+and editors manage drafts, translations, genres, seasons, episodes, subtitles,
+and publishing under `/admin/catalog` (see `/docs` for request schemas). A
+movie needs a ready video file and an English translation before publishing; a
+series needs an English translation and at least one episode with an English
+translation. Khmer
+translations are optional. `GET /catalog/home`, `/catalog/media`,
+`/catalog/media/:slug`, and `/catalog/media/:slug/episodes` show only published
+items. Pass `?lang=km` or `?lang=en`, or send `Accept-Language`; missing Khmer
+text falls back to English. Signed-in users can toggle `/favorites/:mediaId/toggle`,
+save `PUT /watch/progress`, and resume from `GET /watch/continue`.
