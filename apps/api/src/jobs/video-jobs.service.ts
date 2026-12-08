@@ -23,6 +23,7 @@ import IORedis from "ioredis";
 import { IsNull, Repository } from "typeorm";
 import { FileEntity } from "../files/file.entity";
 import { TelegramService } from "../telegram/telegram.service";
+import { HlsJobsService } from "./hls-jobs.service";
 
 const run = promisify(execFile);
 const ffprobe = createRequire(__filename)("ffprobe-static") as { path: string };
@@ -54,6 +55,7 @@ export class VideoJobsService implements OnModuleInit, OnModuleDestroy {
     @InjectRepository(FileEntity)
     private readonly files: Repository<FileEntity>,
     @Inject(TelegramService) private readonly telegram: TelegramService,
+    @Inject(HlsJobsService) private readonly hlsJobs: HlsJobsService,
   ) {
     this.queueName = `video-metadata-${createHash("sha256").update(config.getOrThrow<string>("DATABASE_URL")).digest("hex").slice(0, 16)}`;
   }
@@ -216,6 +218,7 @@ export class VideoJobsService implements OnModuleInit, OnModuleDestroy {
       file.height = video.height ?? null;
       file.videoCodec = video.codec_name ?? null;
       await this.files.save(file);
+      await this.hlsJobs.enqueue(file.id).catch(() => undefined);
     } finally {
       await rm(directory, { recursive: true, force: true });
     }

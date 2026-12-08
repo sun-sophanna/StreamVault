@@ -1,4 +1,4 @@
-import { FileSource, FileStatus } from "@streamvault/shared";
+import { FileSource, FileStatus, HlsStatus } from "@streamvault/shared";
 import {
   Column,
   CreateDateColumn,
@@ -40,6 +40,15 @@ export class FileEntity {
     default: FileStatus.Uploading,
   })
   status!: FileStatus;
+
+  @Column({
+    name: "hls_status",
+    type: "enum",
+    enum: HlsStatus,
+    enumName: "hls_status",
+    default: HlsStatus.None,
+  })
+  hlsStatus!: HlsStatus;
 
   @Column({ type: "char", length: 64, nullable: true })
   checksum!: string | null;

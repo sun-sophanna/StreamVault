@@ -24,6 +24,14 @@ export enum FileStatus {
   Failed = "failed",
 }
 
+export enum HlsStatus {
+  None = "none",
+  Queued = "queued",
+  Processing = "processing",
+  Ready = "ready",
+  Failed = "failed",
+}
+
 export enum FileSource {
   Upload = "upload",
   Forward = "forward",

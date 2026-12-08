@@ -17,7 +17,7 @@ import { ConfigService } from "@nestjs/config";
 import { JwtService } from "@nestjs/jwt";
 import { InjectRepository } from "@nestjs/typeorm";
 import { ApiBearerAuth, ApiHeader, ApiTags } from "@nestjs/swagger";
-import { FileStatus, UserRole } from "@streamvault/shared";
+import { FileStatus, HlsStatus, UserRole } from "@streamvault/shared";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { pipeline } from "node:stream/promises";
 import { Repository } from "typeorm";
@@ -58,7 +58,7 @@ export class StreamingController {
     @Param("fileId", ParseUUIDPipe) fileId: string,
     @Req() request: AuthenticatedRequest,
   ) {
-    await this.readyFile(fileId);
+    const file = await this.readyFile(fileId);
     const token = await this.jwt.signAsync(
       { sub: request.user.id, type: "stream", fileId } satisfies StreamClaims,
       {
@@ -70,6 +70,11 @@ export class StreamingController {
       token,
       expiresIn: 600,
       url: `/stream/${fileId}?token=${encodeURIComponent(token)}`,
+      ...(file.hlsStatus === HlsStatus.Ready
+        ? {
+            hlsUrl: `/hls/${fileId}/master.m3u8?token=${encodeURIComponent(token)}`,
+          }
+        : {}),
     };
   }
 

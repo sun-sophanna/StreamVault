@@ -15,6 +15,7 @@
     "migration:revert": "node --import tsx node_modules/typeorm/cli.js migration:revert -d src/database/data-source.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1186.0",
     "@ffmpeg-installer/ffmpeg": "^1.1.0",
     "@nestjs/common": "^11.0.0",
     "@nestjs/config": "^4.0.0",

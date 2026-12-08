@@ -66,6 +66,7 @@ export function VideoPlayer({
   const hls = useRef<Hls | null>(null);
   const retryCount = useRef(0);
   const sourceRequest = useRef(0);
+  const directFallback = useRef<string | null>(null);
   const restorePosition = useRef<number | null>(null);
   const initialResume = useRef(resumeAt);
   const currentTime = useRef(0);
@@ -98,6 +99,7 @@ export function VideoPlayer({
     try {
       const result = await tokenMutationRef.current(fileId);
       if (request !== sourceRequest.current) return;
+      directFallback.current = streamUrl(result.url);
       const path = result.hlsUrl ?? result.url;
       setSource((previous) => ({
         url: streamUrl(path),
@@ -123,13 +125,23 @@ export function VideoPlayer({
 
   const retrySource = useCallback(() => {
     if (retryCount.current >= 1) {
+      const fallback = directFallback.current;
+      if (source?.hls && fallback) {
+        restorePosition.current = currentTime.current;
+        setSource((previous) => ({
+          url: fallback,
+          hls: false,
+          version: (previous?.version ?? 0) + 1,
+        }));
+        return;
+      }
       setError(true);
       return;
     }
     retryCount.current += 1;
     restorePosition.current = currentTime.current;
     void issueSource();
-  }, [issueSource]);
+  }, [issueSource, source?.hls]);
 
   useEffect(() => {
     const element = video.current;
@@ -408,7 +420,8 @@ export function VideoPlayer({
             value={Math.min(time, duration || 1)}
             onChange={(event) => {
               currentTime.current = Number(event.target.value);
-              if (video.current) video.current.currentTime = currentTime.current;
+              if (video.current)
+                video.current.currentTime = currentTime.current;
               setTime(currentTime.current);
             }}
             aria-label={t("controls.seek")}

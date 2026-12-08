@@ -171,3 +171,33 @@ translations are optional. `GET /catalog/home`, `/catalog/media`,
 items. Pass `?lang=km` or `?lang=en`, or send `Accept-Language`; missing Khmer
 text falls back to English. Signed-in users can toggle `/favorites/:mediaId/toggle`,
 save `PUT /watch/progress`, and resume from `GET /watch/continue`.
+
+## HLS transcoding
+
+Run `pnpm --filter @streamvault/api migration:run` before starting this API
+version. Ready videos are queued for `transcode-hls` after metadata probing.
+The worker makes 480p, 720p, and 1080p HLS renditions only when the source is
+at least that tall. Videos below 480p keep direct signed streaming. Each job
+downloads its source to a temporary directory, writes six-second HLS segments,
+publishes them under a directory named for the file ID, and removes the
+temporary directory. Set `TRANSCODE_CONCURRENCY` to limit simultaneous jobs.
+Allow enough free space for the source plus its renditions.
+
+Local output uses `HLS_STORAGE_PATH` (default `./.data/hls`, relative to the
+API process working directory). To use S3-compatible storage instead, set
+`HLS_STORAGE_DRIVER=s3` and the `HLS_S3_*` variables shown in
+`apps/api/.env.example`. The S3 driver uses path-style requests for compatible
+services. `POST /admin/files/:fileId/hls/retry` lets an admin or editor rerun a
+failed or outdated rendition job. The file's `hlsStatus` reports `none`,
+`queued`, `processing`, `ready`, or `failed`.
+
+`POST /stream/:fileId/token` returns `hlsUrl` when HLS is ready; the watch page
+prefers it and falls back to the direct signed `url` otherwise. Every HLS
+playlist and segment request requires the signed token. The API rewrites
+playlist links to carry the token to each rendition and segment. For local
+storage behind Nginx, set `HLS_USE_X_ACCEL=true`, mount the same HLS directory
+in Nginx, and adapt [the Nginx example](docs/nginx-hls.conf.example). The API
+checks authorization, then Nginx serves segment bytes directly. Keep the
+`/_hls_internal/` location internal. This acceleration does not apply to S3
+storage. Disable query-string access logs for `/hls/` because URLs contain
+short-lived signed tokens.
