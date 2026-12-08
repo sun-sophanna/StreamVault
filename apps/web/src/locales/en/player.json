@@ -1,5 +1,45 @@
 {
   "title": "Player",
   "comingSoon": "Your viewing experience is coming soon.",
-  "unavailable": "This media is not available right now."
+  "unavailable": "This media is not available right now.",
+  "meta": {
+    "movie": "Movie",
+    "series": "Series"
+  },
+  "actions": {
+    "backToTitle": "Back to title",
+    "retry": "Try again",
+    "loading": "Preparing video…"
+  },
+  "errors": {
+    "playback": "Playback stopped. Please try again."
+  },
+  "controls": {
+    "play": "Play",
+    "pause": "Pause",
+    "seek": "Seek",
+    "mute": "Mute",
+    "unmute": "Unmute",
+    "volume": "Volume",
+    "speed": "Playback speed",
+    "subtitles": "Subtitles",
+    "subtitlesOff": "Subtitles off",
+    "quality": "Quality",
+    "auto": "Auto",
+    "nextEpisode": "Next episode",
+    "pictureInPicture": "Picture in picture",
+    "fullscreen": "Fullscreen"
+  },
+  "languages": {
+    "km": "Khmer",
+    "en": "English"
+  },
+  "upNext": {
+    "title": "Up Next",
+    "autoplay": "Autoplay",
+    "season": "Season {{number}}",
+    "episode": "Episode {{number}}",
+    "nowPlaying": "Now playing",
+    "movie": "Enjoy the movie."
+  }
 }

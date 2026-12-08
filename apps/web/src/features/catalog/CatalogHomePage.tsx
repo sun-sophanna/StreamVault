@@ -50,7 +50,7 @@ function HeroBanner({ item }: { item: CatalogMedia }) {
         </p>
         <div className="mt-8 flex flex-wrap gap-3">
           <Link
-            to={`/title/${encodeURIComponent(item.slug)}?play=1`}
+            to={`/watch/${encodeURIComponent(item.slug)}`}
             className="inline-flex items-center gap-2 rounded-full bg-[#6d4aff] px-6 py-3 font-semibold text-white shadow-lg shadow-[#6d4aff]/25 transition hover:-translate-y-0.5 hover:bg-[#8062ff]"
           >
             <span aria-hidden="true">▶</span>

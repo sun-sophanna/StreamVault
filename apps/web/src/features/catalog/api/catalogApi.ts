@@ -134,8 +134,11 @@ export const catalogApi = {
     (await api.put("/watch/progress", value)).data,
   streamToken: async (fileId: string) =>
     (
-      await api.post<{ token: string; expiresIn: number; url: string }>(
-        `/stream/${fileId}/token`,
-      )
+      await api.post<{
+        token: string;
+        expiresIn: number;
+        url: string;
+        hlsUrl?: string;
+      }>(`/stream/${fileId}/token`)
     ).data,
 };

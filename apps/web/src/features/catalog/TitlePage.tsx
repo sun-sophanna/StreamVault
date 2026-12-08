@@ -1,4 +1,3 @@
-import { useEffect, useRef, useState } from "react";
 import { MediaType } from "@streamvault/shared";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
@@ -7,101 +6,16 @@ import { formatNumber } from "../../lib/formatters";
 import {
   useCatalogDetail,
   useCatalogEpisodes,
-  useContinueWatching,
   useFavorites,
-  useSaveProgress,
-  useStreamToken,
   useToggleFavorite,
 } from "./api/hooks";
-import type { CatalogEpisode } from "./api/catalogApi";
-import { catalogLanguage, imageUrl, streamUrl } from "./catalogUtils";
+import { catalogLanguage, imageUrl } from "./catalogUtils";
 import { CatalogError } from "./CatalogStates";
-
-function Playback({
-  fileId,
-  mediaId,
-  episodeId,
-  onClose,
-}: {
-  fileId: string;
-  mediaId: string;
-  episodeId?: string;
-  onClose: () => void;
-}) {
-  const { t, i18n } = useTranslation("catalog");
-  const token = useStreamToken();
-  const save = useSaveProgress();
-  const video = useRef<HTMLVideoElement>(null);
-  const lastSaved = useRef(0);
-  const lang = catalogLanguage(i18n.language);
-  const progress = useContinueWatching(lang, true);
-  const resumeAt =
-    progress.data?.find(
-      (item) => item.id === mediaId && item.episodeId === (episodeId ?? null),
-    )?.positionSec ?? 0;
-  useEffect(() => {
-    void token.mutateAsync(fileId).catch(() => undefined);
-  }, [fileId]);
-  const record = () => {
-    const positionSec = Math.floor(video.current?.currentTime ?? 0);
-    if (positionSec === lastSaved.current) return;
-    lastSaved.current = positionSec;
-    save.mutate({ mediaId, episodeId, positionSec });
-  };
-  return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={t("player.title")}
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/95 p-3 sm:p-8"
-    >
-      <button
-        type="button"
-        onClick={() => {
-          record();
-          onClose();
-        }}
-        className="absolute right-4 top-4 rounded-full bg-white/15 px-5 py-2 text-sm font-semibold hover:bg-white/25"
-      >
-        {t("actions.close")}
-      </button>
-      {token.isPending && (
-        <div className="text-zinc-300">{t("player.loading")}</div>
-      )}
-      {token.isError && (
-        <CatalogError retry={() => void token.mutateAsync(fileId)} />
-      )}
-      {token.data && (
-        <video
-          ref={video}
-          autoPlay
-          controls
-          playsInline
-          className="max-h-[85vh] w-full max-w-6xl rounded-2xl bg-black"
-          src={streamUrl(token.data.url)}
-          onLoadedMetadata={(event) => {
-            if (resumeAt > 0 && resumeAt < event.currentTarget.duration - 10)
-              event.currentTarget.currentTime = resumeAt;
-          }}
-          onTimeUpdate={(event) => {
-            if (
-              Math.floor(event.currentTarget.currentTime) - lastSaved.current >=
-              10
-            )
-              record();
-          }}
-          onPause={record}
-          onEnded={record}
-        />
-      )}
-    </div>
-  );
-}
 
 export function TitlePage() {
   const { slug = "" } = useParams();
   const { t, i18n } = useTranslation("catalog");
-  const { user, status } = useAuth();
+  const { user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const lang = catalogLanguage(i18n.language);
@@ -113,31 +27,11 @@ export function TitlePage() {
   );
   const favorites = useFavorites(lang, Boolean(user));
   const toggle = useToggleFavorite();
-  const [selected, setSelected] = useState<CatalogEpisode | null>(null);
-  const [playing, setPlaying] = useState(false);
   const item = detail.data;
   const firstEpisode = episodes.data?.flatMap((season) => season.episodes)[0];
   const playFile =
-    item?.type === MediaType.Series
-      ? (selected ?? firstEpisode)?.fileId
-      : item?.fileId;
-  const playEpisodeId =
-    item?.type === MediaType.Series
-      ? (selected ?? firstEpisode)?.id
-      : undefined;
-  useEffect(() => {
-    if (
-      !item ||
-      !playFile ||
-      new URLSearchParams(location.search).get("play") !== "1"
-    )
-      return;
-    if (status === "authenticated") setPlaying(true);
-    else if (status === "anonymous")
-      navigate("/login", {
-        state: { from: location.pathname + location.search },
-      });
-  }, [item, playFile, location.pathname, location.search, navigate, status]);
+    item?.type === MediaType.Series ? firstEpisode?.fileId : item?.fileId;
+  const watchPath = `/watch/${encodeURIComponent(slug)}`;
   if (detail.isPending)
     return (
       <main className="mx-auto max-w-7xl animate-pulse px-5 py-8 sm:px-8 lg:px-12">
@@ -153,14 +47,12 @@ export function TitlePage() {
     );
   const isFavorite =
     favorites.data?.some((favorite) => favorite.id === item.id) ?? false;
-  const play = () => {
+  const play = (path = watchPath) => {
     if (!user) {
-      navigate("/login", {
-        state: { from: location.pathname + location.search },
-      });
+      navigate("/login", { state: { from: path } });
       return;
     }
-    if (playFile) setPlaying(true);
+    navigate(path);
   };
   return (
     <main className="mx-auto max-w-7xl px-5 pb-16 pt-6 sm:px-8 lg:px-12">
@@ -207,7 +99,7 @@ export function TitlePage() {
           <div className="mt-7 flex flex-wrap gap-3">
             <button
               type="button"
-              onClick={play}
+              onClick={() => play()}
               disabled={!playFile}
               className="rounded-full bg-[#6d4aff] px-6 py-3 font-semibold hover:bg-[#8062ff] disabled:opacity-50"
             >
@@ -252,14 +144,9 @@ export function TitlePage() {
                         key={episode.id}
                         type="button"
                         onClick={() => {
-                          setSelected(episode);
-                          if (!user) {
-                            navigate("/login", {
-                              state: { from: location.pathname },
-                            });
-                            return;
-                          }
-                          setPlaying(true);
+                          play(
+                            `/watch/${encodeURIComponent(slug)}?episode=${encodeURIComponent(episode.id)}`,
+                          );
                         }}
                         className="flex w-full items-center gap-4 rounded-2xl border border-white/10 bg-white/[0.04] p-4 text-left transition hover:border-[#6d4aff]/60 hover:bg-white/[0.08]"
                       >
@@ -297,18 +184,6 @@ export function TitlePage() {
             <p className="mt-5 text-zinc-400">{t("detail.noEpisodes")}</p>
           )}
         </section>
-      )}
-      {playing && playFile && (
-        <Playback
-          key={playFile}
-          fileId={playFile}
-          mediaId={item.id}
-          episodeId={playEpisodeId}
-          onClose={() => {
-            setPlaying(false);
-            navigate(location.pathname, { replace: true });
-          }}
-        />
       )}
     </main>
   );

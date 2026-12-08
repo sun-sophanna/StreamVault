@@ -51,7 +51,11 @@ export function PosterCard({
     : 0;
   return (
     <Link
-      to={`/title/${encodeURIComponent(item.slug)}`}
+      to={
+        progress
+          ? `/watch/${encodeURIComponent(item.slug)}${progress.episodeId ? `?episode=${encodeURIComponent(progress.episodeId)}` : ""}`
+          : `/title/${encodeURIComponent(item.slug)}`
+      }
       className="group block w-36 shrink-0 snap-start sm:w-44 lg:w-48"
       aria-label={item.title}
     >

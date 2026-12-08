@@ -18,6 +18,7 @@ import {
 } from "./features/catalog/BrowsePages";
 import { TitlePage } from "./features/catalog/TitlePage";
 import { MyListPage } from "./features/catalog/MyListPage";
+import { WatchPage } from "./features/player/WatchPage";
 import { MediaType } from "@streamvault/shared";
 import { ImportPage } from "./features/import/ImportPage";
 import { LibraryPage } from "./features/files/LibraryPage";
@@ -72,6 +73,7 @@ ReactDOM.createRoot(root).render(
               />
               <Route path="search" element={<CatalogSearchPage />} />
               <Route path="title/:slug" element={<TitlePage />} />
+              <Route path="watch/:slug" element={<WatchPage />} />
               <Route path="my-list" element={<MyListPage />} />
               <Route path="login" element={<LoginPage />} />
               <Route path="register" element={<RegisterPage />} />
