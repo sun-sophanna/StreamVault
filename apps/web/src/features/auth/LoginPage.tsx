@@ -28,10 +28,18 @@ export function LoginPage() {
   const [errors, setErrors] = useState<FieldErrors>({});
   const [requestError, setRequestError] = useState<AuthErrorKey | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const requestedPath = (location.state as { from?: string } | null)?.from;
+  const safePath =
+    requestedPath?.startsWith("/") && !requestedPath.startsWith("//")
+      ? requestedPath
+      : null;
 
   if (status === "authenticated" && user) {
     return (
-      <Navigate to={user.role === UserRole.Viewer ? "/" : "/admin"} replace />
+      <Navigate
+        to={safePath ?? (user.role === UserRole.Viewer ? "/" : "/admin")}
+        replace
+      />
     );
   }
 
@@ -48,10 +56,10 @@ export function LoginPage() {
     setSubmitting(true);
     try {
       const signedIn = await login({ email: email.trim(), password });
-      const requestedPath = (location.state as { from?: string } | null)?.from;
-      const canAdmin =
-        signedIn.role === UserRole.Admin || signedIn.role === UserRole.Editor;
-      navigate(canAdmin ? (requestedPath ?? "/admin") : "/", { replace: true });
+      navigate(
+        safePath ?? (signedIn.role === UserRole.Viewer ? "/" : "/admin"),
+        { replace: true },
+      );
     } catch (error) {
       setRequestError(authErrorKey(error, "login"));
     } finally {

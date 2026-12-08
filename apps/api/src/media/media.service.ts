@@ -264,14 +264,43 @@ export class MediaService {
         })
       : [];
     const localized = await this.localizeMany(media, locale);
+    const episodeIds = rows.flatMap((row) =>
+      row.episodeId ? [row.episodeId] : [],
+    );
+    const episodes = episodeIds.length
+      ? await this.episodes.findBy({ id: In(episodeIds) })
+      : [];
+    const fileIds = [
+      ...media.flatMap((item) => (item.fileId ? [item.fileId] : [])),
+      ...episodes.map((episode) => episode.fileId),
+    ];
+    const files = fileIds.length
+      ? await this.files.findBy({ id: In(fileIds) })
+      : [];
+    const episodeById = new Map(
+      episodes.map((episode) => [episode.id, episode]),
+    );
+    const fileById = new Map(files.map((file) => [file.id, file]));
     return rows.flatMap((row) => {
       const item = localized.find((entry) => entry.id === row.mediaId);
+      const episode = row.episodeId
+        ? episodeById.get(row.episodeId)
+        : undefined;
+      const durationSec =
+        episode?.durationSec ??
+        (episode
+          ? fileById.get(episode.fileId)?.durationSec
+          : item?.fileId
+            ? fileById.get(item.fileId)?.durationSec
+            : null) ??
+        null;
       return item
         ? [
             {
               ...item,
               episodeId: row.episodeId,
               positionSec: row.positionSec,
+              durationSec,
               updatedAt: row.updatedAt,
             },
           ]

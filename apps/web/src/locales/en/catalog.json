@@ -1,18 +1,80 @@
 {
   "hero": {
-    "eyebrow": "YOUR PERSONAL CINEMA",
-    "title": "Everything you love, all in one place.",
-    "description": "A beautiful home for your movies and media, with Telegram-powered storage behind the scenes.",
-    "featured": "Featured collection",
-    "featuredTitle": "Your library starts here",
-    "featuredDescription": "Organize, discover, and enjoy your media in one seamless space."
+    "featured": "Featured"
   },
-  "library": {
-    "title": "Your library",
-    "count": "{{formattedCount}} titles",
-    "today": "Today · {{date}}",
-    "emptyTitle": "A great story is coming",
-    "emptyDescription": "Your library is ready. Add media from the admin area to fill this space.",
-    "apiStatus": "Service status"
+  "meta": {
+    "movie": "Movie",
+    "series": "Series",
+    "yearUnknown": "Year unknown"
+  },
+  "actions": {
+    "play": "Play",
+    "moreInfo": "More Info",
+    "seeAll": "See all",
+    "addMedia": "Add media",
+    "loadMore": "Load more",
+    "search": "Search",
+    "close": "Close",
+    "addList": "Add to My List",
+    "removeList": "Remove from My List"
+  },
+  "rows": {
+    "trending": "Trending Now",
+    "new": "New",
+    "continueWatching": "Continue Watching"
+  },
+  "poster": {
+    "fallback": "No poster"
+  },
+  "progress": {
+    "percent": "{{percent}}% watched"
+  },
+  "states": {
+    "error": "Something went wrong loading the catalog.",
+    "retry": "Try again",
+    "emptyCatalog": "Your cinema is ready",
+    "emptyCatalogHelp": "Published titles will appear here.",
+    "noMatches": "No titles found",
+    "tryFilters": "Try a different search or filter.",
+    "loadingMore": "Loading…"
+  },
+  "browse": {
+    "eyebrow": "Explore",
+    "movies": "Movies",
+    "series": "Series",
+    "moviesHelp": "Find your next favorite movie.",
+    "seriesHelp": "Stories worth coming back to."
+  },
+  "search": {
+    "eyebrow": "Discover",
+    "title": "Search titles",
+    "description": "Explore movies and series in your library.",
+    "placeholder": "Search by title…",
+    "label": "Search titles"
+  },
+  "filters": {
+    "genre": "Genre",
+    "allGenres": "All genres",
+    "type": "Type",
+    "allTypes": "All types"
+  },
+  "detail": {
+    "episodes": "Episodes",
+    "season": "Season {{number}}",
+    "minutes": "{{number}} min",
+    "noEpisodes": "Episodes are coming soon."
+  },
+  "list": {
+    "eyebrow": "Saved for later",
+    "title": "My List",
+    "description": "The movies and series you want to watch.",
+    "signIn": "Sign in to save and view your favorites.",
+    "signInAction": "Log in",
+    "empty": "Your list is empty",
+    "emptyHelp": "Add a title from its detail page to find it here."
+  },
+  "player": {
+    "title": "Video player",
+    "loading": "Preparing video…"
   }
 }

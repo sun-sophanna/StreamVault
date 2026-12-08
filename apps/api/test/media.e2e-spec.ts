@@ -76,6 +76,7 @@ test("Khmer fallback, catalog publishing, favorites, and watch progress", async 
     name: "film.mp4",
     size: "100",
     mime: "video/mp4",
+    durationSec: 90,
     folderId: null,
     channelId: null,
     telegramMessageId: null,
@@ -168,6 +169,7 @@ test("Khmer fallback, catalog publishing, favorites, and watch progress", async 
     .set(viewerAuth)
     .expect(200);
   assert.equal(continued.body[0].positionSec, 45);
+  assert.equal(continued.body[0].durationSec, 90);
   const home = await request(server)
     .get("/catalog/home?lang=km")
     .set(viewerAuth)

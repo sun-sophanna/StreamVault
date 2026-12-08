@@ -2,6 +2,12 @@
   "brand": "StreamVault",
   "nav": {
     "home": "Home",
+    "main": "Main navigation",
+    "movies": "Movies",
+    "series": "Series",
+    "myList": "My List",
+    "search": "Search",
+    "profile": "Profile",
     "catalog": "Catalog",
     "admin": "Admin",
     "login": "Log in",

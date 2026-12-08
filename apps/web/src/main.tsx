@@ -11,7 +11,14 @@ import { AuthProvider } from "./features/auth/AuthProvider";
 import { LoginPage } from "./features/auth/LoginPage";
 import { ProtectedRoute } from "./features/auth/ProtectedRoute";
 import { RegisterPage } from "./features/auth/RegisterPage";
-import { HomePage } from "./features/home/HomePage";
+import { CatalogHomePage } from "./features/catalog/CatalogHomePage";
+import {
+  CatalogBrowsePage,
+  CatalogSearchPage,
+} from "./features/catalog/BrowsePages";
+import { TitlePage } from "./features/catalog/TitlePage";
+import { MyListPage } from "./features/catalog/MyListPage";
+import { MediaType } from "@streamvault/shared";
 import { ImportPage } from "./features/import/ImportPage";
 import { LibraryPage } from "./features/files/LibraryPage";
 import "./styles.css";
@@ -54,7 +61,18 @@ ReactDOM.createRoot(root).render(
         <AuthProvider>
           <Routes>
             <Route element={<AppShell />}>
-              <Route index element={<HomePage />} />
+              <Route index element={<CatalogHomePage />} />
+              <Route
+                path="movies"
+                element={<CatalogBrowsePage type={MediaType.Movie} />}
+              />
+              <Route
+                path="series"
+                element={<CatalogBrowsePage type={MediaType.Series} />}
+              />
+              <Route path="search" element={<CatalogSearchPage />} />
+              <Route path="title/:slug" element={<TitlePage />} />
+              <Route path="my-list" element={<MyListPage />} />
               <Route path="login" element={<LoginPage />} />
               <Route path="register" element={<RegisterPage />} />
               <Route
