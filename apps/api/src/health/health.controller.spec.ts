@@ -3,8 +3,13 @@ import test from "node:test";
 import { HealthStatus } from "@streamvault/shared";
 import { HealthController } from "./health.controller";
 
-test("health endpoint reports a healthy status", () => {
-  assert.deepEqual(new HealthController().getHealth(), {
-    status: HealthStatus.Healthy,
-  });
+test("liveness endpoint reports a healthy status", () => {
+  assert.deepEqual(
+    new HealthController({
+      readiness: async () => ({ status: "healthy", checks: {} }),
+    } as never).live(),
+    {
+      status: HealthStatus.Healthy,
+    },
+  );
 });

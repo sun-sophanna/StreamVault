@@ -133,6 +133,12 @@ test("Khmer fallback, catalog publishing, favorites, and watch progress", async 
     .expect(200);
   assert.equal(search.body.total, 1);
   assert.equal(search.body.items[0].title, "ខ្សែភាពយន្តខ្មែរ");
+  const collection = await request(server)
+    .get(`/catalog/collection?ids=${media.body.id}&lang=km`)
+    .expect(200);
+  assert.equal(collection.body.length, 1);
+  assert.equal(collection.body[0].title, "ខ្សែភាពយន្តខ្មែរ");
+  await request(server).get("/catalog/collection?ids=invalid").expect(400);
   await request(server)
     .post(`/admin/catalog/genres`)
     .set(viewerAuth)

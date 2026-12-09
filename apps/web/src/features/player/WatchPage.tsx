@@ -17,6 +17,7 @@ import {
 import { catalogLanguage, imageUrl } from "../catalog/catalogUtils";
 import { CatalogError } from "../catalog/CatalogStates";
 import { VideoPlayer } from "./VideoPlayer";
+import { useSiteSettings } from "../settings/SiteConfigProvider";
 
 export function WatchPage() {
   const { slug = "" } = useParams();
@@ -25,12 +26,14 @@ export function WatchPage() {
   const navigate = useNavigate();
   const { user, status } = useAuth();
   const { t, i18n } = useTranslation("player");
+  const { player } = useSiteSettings();
   const lang = catalogLanguage(i18n.language);
   const detail = useCatalogDetail(slug, lang);
   const series = detail.data?.type === MediaType.Series;
   const seasons = useCatalogEpisodes(slug, lang, series);
   const progress = useContinueWatching(lang, Boolean(user));
-  const [autoplayNext, setAutoplayNext] = useState(true);
+  const [autoplayNext, setAutoplayNext] = useState(player.autoplayNext);
+  useEffect(() => setAutoplayNext(player.autoplayNext), [player.autoplayNext]);
   const item = detail.data;
   const allEpisodes = seasons.data?.flatMap((season) => season.episodes) ?? [];
   const requested = params.get("episode");
@@ -121,6 +124,8 @@ export function WatchPage() {
             resumeAt={savedPosition}
             nextEpisode={next ? () => openEpisode(next.id) : undefined}
             autoplayNext={autoplayNext}
+            defaultQuality={player.defaultQuality}
+            watermarkText={player.watermarkText}
           />
           <div className="mt-7">
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#ad9bff]">

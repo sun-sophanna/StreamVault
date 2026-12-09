@@ -169,7 +169,7 @@ export function MediaListPage() {
                         ? t("media.movie")
                         : t("media.series")}
                     </p>
-                    <h2 className="mt-1 truncate text-lg font-semibold">
+                    <h2 className="mt-1 break-words text-lg font-semibold">
                       {titleOf(item)}
                     </h2>
                     <p className="text-xs text-zinc-500">

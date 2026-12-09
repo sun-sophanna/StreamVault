@@ -1,8 +1,10 @@
 import { useTranslation } from "react-i18next";
 import { languageStorageKey, type SupportedLanguage } from "../i18n";
+import { useSiteSettings } from "../features/settings/SiteConfigProvider";
 
 export function LanguageSwitcher() {
   const { t, i18n } = useTranslation("common");
+  const { languages } = useSiteSettings();
   const active: SupportedLanguage = i18n.resolvedLanguage?.startsWith("en")
     ? "en"
     : "km";
@@ -22,30 +24,34 @@ export function LanguageSwitcher() {
       role="group"
       aria-label={t("language.label")}
     >
-      <button
-        type="button"
-        aria-pressed={active === "km"}
-        onClick={() => choose("km")}
-        className={`rounded-full px-3 py-1.5 text-xs font-semibold transition sm:text-sm ${
-          active === "km"
-            ? "bg-white text-[#09090d] shadow-sm"
-            : "text-zinc-400 hover:text-white"
-        }`}
-      >
-        {t("language.khmer")}
-      </button>
-      <button
-        type="button"
-        aria-pressed={active === "en"}
-        onClick={() => choose("en")}
-        className={`rounded-full px-3 py-1.5 text-xs font-semibold transition sm:text-sm ${
-          active === "en"
-            ? "bg-white text-[#09090d] shadow-sm"
-            : "text-zinc-400 hover:text-white"
-        }`}
-      >
-        {t("language.english")}
-      </button>
+      {languages.enabled.includes("km") && (
+        <button
+          type="button"
+          aria-pressed={active === "km"}
+          onClick={() => choose("km")}
+          className={`rounded-full px-3 py-1.5 text-xs font-semibold transition sm:text-sm ${
+            active === "km"
+              ? "bg-white text-[#09090d] shadow-sm"
+              : "text-zinc-400 hover:text-white"
+          }`}
+        >
+          {t("language.khmer")}
+        </button>
+      )}
+      {languages.enabled.includes("en") && (
+        <button
+          type="button"
+          aria-pressed={active === "en"}
+          onClick={() => choose("en")}
+          className={`rounded-full px-3 py-1.5 text-xs font-semibold transition sm:text-sm ${
+            active === "en"
+              ? "bg-white text-[#09090d] shadow-sm"
+              : "text-zinc-400 hover:text-white"
+          }`}
+        >
+          {t("language.english")}
+        </button>
+      )}
     </div>
   );
 }

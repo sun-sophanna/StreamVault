@@ -10,6 +10,7 @@ import {
 } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import { UserRole } from "@streamvault/shared";
+import { Throttle } from "@nestjs/throttler";
 import { AuthService } from "./auth.service";
 import { AuthenticatedRequest } from "./auth.types";
 import { LoginDto } from "./dto/login.dto";
@@ -25,17 +26,20 @@ export class AuthController {
   constructor(@Inject(AuthService) private readonly auth: AuthService) {}
 
   @Post("register")
+  @Throttle({ default: { limit: 5, ttl: 15 * 60_000 } })
   register(@Body() dto: RegisterDto) {
     return this.auth.register(dto);
   }
 
   @Post("login")
+  @Throttle({ default: { limit: 10, ttl: 5 * 60_000 } })
   @HttpCode(200)
   login(@Body() dto: LoginDto) {
     return this.auth.login(dto);
   }
 
   @Post("refresh")
+  @Throttle({ default: { limit: 20, ttl: 5 * 60_000 } })
   @HttpCode(200)
   refresh(@Body() dto: RefreshDto) {
     return this.auth.refresh(dto.refreshToken);

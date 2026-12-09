@@ -17,6 +17,8 @@ interface PlayerProps {
   resumeAt: number;
   nextEpisode?: () => void;
   autoplayNext: boolean;
+  defaultQuality: "auto" | "480p" | "720p" | "1080p";
+  watermarkText: string;
 }
 interface Source {
   url: string;
@@ -58,6 +60,8 @@ export function VideoPlayer({
   resumeAt,
   nextEpisode,
   autoplayNext,
+  defaultQuality,
+  watermarkText,
 }: PlayerProps) {
   const { t, i18n } = useTranslation("player");
   const locale = catalogLanguage(i18n.language);
@@ -160,12 +164,24 @@ export function VideoPlayer({
           hls.current = instance;
           instance.on(HlsClass.Events.MANIFEST_PARSED, () => {
             if (cancelled || !instance) return;
-            setQualities(
-              instance.levels.map((level, index) => ({
-                index,
-                height: level.height,
-              })),
-            );
+            const levels = instance.levels.map((level, index) => ({
+              index,
+              height: level.height,
+            }));
+            setQualities(levels);
+            const target =
+              defaultQuality === "auto"
+                ? 0
+                : Number.parseInt(defaultQuality, 10);
+            const selected = target
+              ? [...levels]
+                  .filter((level) => level.height <= target)
+                  .sort((a, b) => b.height - a.height)[0]
+              : undefined;
+            if (selected) {
+              instance.currentLevel = selected.index;
+              setQuality(selected.index);
+            }
           });
           instance.on(HlsClass.Events.ERROR, (_event, data) => {
             if (data.fatal && !cancelled) retrySource();
@@ -191,7 +207,7 @@ export function VideoPlayer({
       element.removeAttribute("src");
       element.load();
     };
-  }, [source, retrySource]);
+  }, [source, retrySource, defaultQuality]);
 
   useEffect(() => {
     const choice = subtitles.find((item) => item.id === subtitle);
@@ -315,7 +331,7 @@ export function VideoPlayer({
   return (
     <div
       ref={frame}
-      className="group relative overflow-hidden rounded-2xl border border-white/10 bg-black shadow-2xl shadow-black/50"
+      className="video-player group relative overflow-hidden rounded-2xl border border-white/10 bg-black shadow-2xl shadow-black/50"
     >
       <video
         ref={video}
@@ -372,6 +388,11 @@ export function VideoPlayer({
           />
         )}
       </video>
+      {watermarkText && (
+        <span className="pointer-events-none absolute right-4 top-4 rounded-lg bg-black/45 px-3 py-1 text-xs font-semibold text-white/80">
+          {watermarkText}
+        </span>
+      )}
       {error && (
         <div
           role="alert"

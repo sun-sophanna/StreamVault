@@ -17,6 +17,7 @@ import { ConfigService } from "@nestjs/config";
 import { JwtService } from "@nestjs/jwt";
 import { InjectRepository } from "@nestjs/typeorm";
 import { ApiBearerAuth, ApiHeader, ApiTags } from "@nestjs/swagger";
+import { SkipThrottle } from "@nestjs/throttler";
 import { FileStatus, HlsStatus, UserRole } from "@streamvault/shared";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { pipeline } from "node:stream/promises";
@@ -79,6 +80,7 @@ export class StreamingController {
   }
 
   @Get(":fileId")
+  @SkipThrottle()
   @ApiHeader({ name: "Range", required: false })
   async stream(
     @Param("fileId", ParseUUIDPipe) fileId: string,

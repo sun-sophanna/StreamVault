@@ -2,9 +2,18 @@ import { INestApplication, ValidationPipe } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { ApiExceptionFilter } from "./common/api-exception.filter";
+import helmet from "helmet";
 
 export function configureApp(app: INestApplication): void {
   const config = app.get(ConfigService);
+  if (config.get<boolean>("TRUST_PROXY"))
+    app.getHttpAdapter().getInstance().set("trust proxy", 1);
+  app.use(
+    helmet({
+      crossOriginResourcePolicy: { policy: "cross-origin" },
+      referrerPolicy: { policy: "no-referrer" },
+    }),
+  );
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,

@@ -8,6 +8,8 @@ import { TelegramLinkCode } from "../telegram/telegram-link-code.entity";
 import { Folder } from "../files/folder.entity";
 import { FileEntity } from "../files/file.entity";
 import { UploadSession } from "../files/upload-session.entity";
+import { AuditLog } from "../audit/audit-log.entity";
+import { SiteSetting } from "../settings/site-setting.entity";
 import {
   Episode,
   EpisodeTranslation,
@@ -36,6 +38,8 @@ export function databaseOptions(url: string): DataSourceOptions {
       Folder,
       FileEntity,
       UploadSession,
+      AuditLog,
+      SiteSetting,
       Media,
       MediaTranslation,
       Genre,

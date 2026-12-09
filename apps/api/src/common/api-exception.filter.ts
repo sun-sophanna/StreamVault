@@ -12,6 +12,7 @@ const errorCodes: Record<number, string> = {
   403: "FORBIDDEN",
   404: "NOT_FOUND",
   409: "CONFLICT",
+  429: "RATE_LIMITED",
 };
 
 @Catch()
@@ -43,6 +44,10 @@ export class ApiExceptionFilter implements ExceptionFilter {
       rawMessage.every((item) => typeof item === "string")
         ? rawMessage
         : undefined;
+    const checks =
+      payload && typeof payload === "object" && "checks" in payload
+        ? payload.checks
+        : undefined;
     response.status(status).json({
       statusCode: status,
       error: {
@@ -51,8 +56,9 @@ export class ApiExceptionFilter implements ExceptionFilter {
           (status >= 500 ? "INTERNAL_ERROR" : `HTTP_${status}`),
         message,
         ...(details ? { details } : {}),
+        ...(checks ? { checks } : {}),
       },
-      path: request.url,
+      path: request.url.split("?")[0],
     });
   }
 }

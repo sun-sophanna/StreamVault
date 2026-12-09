@@ -1,0 +1,940 @@
+import { useEffect, useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
+import {
+  UserRole,
+  type LocalizedText,
+  type SiteSettingsGroup,
+  type SiteSettingsGroups,
+} from "@streamvault/shared";
+import { useAuth } from "../auth/AuthProvider";
+import { FilePicker } from "../admin/FilePicker";
+import { useAdminMedia } from "../admin/api/hooks";
+import { useSettingsGroup, useUpdateSettingsGroup } from "./api/hooks";
+import { useSiteSettings } from "./SiteConfigProvider";
+
+const groups: SiteSettingsGroup[] = [
+  "branding",
+  "theme",
+  "home",
+  "menu",
+  "seo",
+  "socialFooter",
+  "languages",
+  "access",
+  "player",
+];
+const field =
+  "w-full rounded-xl border border-[var(--sv-border)] bg-surface px-3 py-2 text-foreground outline-none focus:border-accent";
+const panel = "rounded-2xl border border-[var(--sv-border)] bg-surface p-5";
+const button =
+  "rounded-full border border-[var(--sv-border)] px-4 py-2 text-sm font-semibold hover:bg-[var(--sv-surface-raised)] disabled:opacity-50";
+
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <label className="block space-y-2 text-sm font-semibold">
+      <span>{label}</span>
+      {children}
+    </label>
+  );
+}
+function Toggle({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (value: boolean) => void;
+}) {
+  return (
+    <label className="flex items-center gap-3 text-sm font-semibold">
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(event) => onChange(event.target.checked)}
+        className="size-4 accent-accent"
+      />
+      {label}
+    </label>
+  );
+}
+function LocalizedEditor({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: LocalizedText;
+  onChange: (value: LocalizedText) => void;
+}) {
+  const { t } = useTranslation("admin");
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      <Field label={`${label} · ${t("settings.km")}`}>
+        <input
+          className={field}
+          value={value.km}
+          onChange={(event) => onChange({ ...value, km: event.target.value })}
+        />
+      </Field>
+      <Field label={`${label} · ${t("settings.en")}`}>
+        <input
+          className={field}
+          value={value.en}
+          onChange={(event) => onChange({ ...value, en: event.target.value })}
+        />
+      </Field>
+    </div>
+  );
+}
+
+export function SettingsPage() {
+  const { t } = useTranslation("admin");
+  const { user } = useAuth();
+  const live = useSiteSettings();
+  const [group, setGroup] = useState<SiteSettingsGroup>("branding");
+  const current = useSettingsGroup(group);
+  const catalogMedia = useAdminMedia();
+  const update = useUpdateSettingsGroup(group);
+  const [draft, setDraft] = useState<SiteSettingsGroups>(live);
+  const [saved, setSaved] = useState(false);
+  useEffect(() => {
+    if (current.data)
+      setDraft((old) => ({ ...old, [group]: current.data.value }));
+  }, [current.data, group]);
+  const set = <G extends SiteSettingsGroup>(
+    key: G,
+    value: SiteSettingsGroups[G],
+  ) => {
+    setSaved(false);
+    setDraft((old) => ({ ...old, [key]: value }));
+  };
+  const save = async () => {
+    if (!current.data) return;
+    try {
+      await update.mutateAsync({
+        version: current.data.version,
+        value: draft[group],
+      });
+      setSaved(true);
+    } catch {
+      setSaved(false);
+    }
+  };
+  if (user?.role !== UserRole.Admin)
+    return (
+      <main className="mx-auto max-w-3xl px-6 py-16">
+        <h1 className="text-2xl font-semibold">{t("accessDeniedTitle")}</h1>
+        <p className="mt-3 text-muted">{t("accessDeniedBody")}</p>
+      </main>
+    );
+  return (
+    <main className="mx-auto max-w-7xl px-5 py-10 sm:px-8 lg:px-12">
+      <Link
+        to="/admin"
+        className="text-sm text-[var(--sv-accent-ink)] hover:underline"
+      >
+        {t("import.back")}
+      </Link>
+      <h1 className="mt-4 text-3xl font-semibold">{t("settings.title")}</h1>
+      <p className="mt-2 text-muted">{t("settings.description")}</p>
+      <div className="mt-8 grid gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
+        <nav
+          aria-label={t("settings.groupsLabel")}
+          className="flex gap-2 overflow-x-auto lg:flex-col"
+        >
+          {groups.map((item) => (
+            <button
+              key={item}
+              type="button"
+              onClick={() => {
+                setGroup(item);
+                setSaved(false);
+              }}
+              className={`rounded-xl px-4 py-2 text-left text-sm font-semibold ${group === item ? "bg-accent text-[var(--sv-on-accent)]" : "bg-surface text-muted hover:text-foreground"}`}
+            >
+              {t(`settings.groups.${item}`)}
+            </button>
+          ))}
+        </nav>
+        <section className={`${panel} min-w-0 space-y-6`}>
+          <div>
+            <h2 className="text-xl font-semibold">
+              {t(`settings.groups.${group}`)}
+            </h2>
+            {current.data && (
+              <p className="text-xs text-muted">
+                {t("settings.version", { version: current.data.version })}
+              </p>
+            )}
+          </div>
+          {current.isPending ? (
+            <p className="text-muted">{t("settings.loading")}</p>
+          ) : current.isError ? (
+            <button
+              type="button"
+              className={button}
+              onClick={() => void current.refetch()}
+            >
+              {t("settings.loadError")}
+            </button>
+          ) : (
+            <>
+              {group === "branding" && (
+                <div className="space-y-5">
+                  <Field label={t("settings.siteName")}>
+                    <input
+                      className={field}
+                      value={draft.branding.siteName}
+                      onChange={(event) =>
+                        set("branding", {
+                          ...draft.branding,
+                          siteName: event.target.value,
+                        })
+                      }
+                    />
+                  </Field>
+                  <LocalizedEditor
+                    label={t("settings.tagline")}
+                    value={draft.branding.tagline}
+                    onChange={(value) =>
+                      set("branding", { ...draft.branding, tagline: value })
+                    }
+                  />
+                  {(
+                    ["logoLight", "logoDark", "favicon", "ogImage"] as const
+                  ).map((key) => (
+                    <FilePicker
+                      key={key}
+                      label={t(`settings.${key}`)}
+                      kind="image"
+                      value={draft.branding[key]}
+                      onChange={(value) =>
+                        set("branding", { ...draft.branding, [key]: value })
+                      }
+                    />
+                  ))}
+                </div>
+              )}
+              {group === "theme" && (
+                <div className="grid gap-5 sm:grid-cols-2">
+                  <Field label={t("settings.accentColor")}>
+                    <input
+                      type="color"
+                      className="h-11 w-full rounded-xl border border-[var(--sv-border)] bg-surface"
+                      value={draft.theme.accentColor}
+                      onChange={(event) =>
+                        set("theme", {
+                          ...draft.theme,
+                          accentColor: event.target.value,
+                        })
+                      }
+                    />
+                  </Field>
+                  <Field label={t("settings.defaultTheme")}>
+                    <select
+                      className={field}
+                      value={draft.theme.defaultTheme}
+                      onChange={(event) =>
+                        set("theme", {
+                          ...draft.theme,
+                          defaultTheme: event.target
+                            .value as SiteSettingsGroups["theme"]["defaultTheme"],
+                        })
+                      }
+                    >
+                      {(["dark", "light", "system"] as const).map((value) => (
+                        <option key={value} value={value}>
+                          {t(`settings.themeModes.${value}`)}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                  <Field label={t("settings.cornerRadius")}>
+                    <select
+                      className={field}
+                      value={draft.theme.cornerRadius}
+                      onChange={(event) =>
+                        set("theme", {
+                          ...draft.theme,
+                          cornerRadius: event.target
+                            .value as SiteSettingsGroups["theme"]["cornerRadius"],
+                        })
+                      }
+                    >
+                      {(["small", "medium", "large"] as const).map((value) => (
+                        <option key={value} value={value}>
+                          {t(`settings.radius.${value}`)}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                  <Field label={t("settings.fontChoice")}>
+                    <select
+                      className={field}
+                      value={draft.theme.fontChoice}
+                      onChange={(event) =>
+                        set("theme", {
+                          ...draft.theme,
+                          fontChoice: event.target
+                            .value as SiteSettingsGroups["theme"]["fontChoice"],
+                        })
+                      }
+                    >
+                      <option value="inter">Inter</option>
+                      <option value="noto-sans-khmer">Noto Sans Khmer</option>
+                    </select>
+                  </Field>
+                </div>
+              )}
+              {group === "home" && (
+                <div className="space-y-4">
+                  {draft.home.sections.map((section, index) => (
+                    <div key={section.id} className={panel}>
+                      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                        <strong>
+                          {t(`settings.sectionTypes.${section.type}`)}
+                        </strong>
+                        <div className="flex gap-2">
+                          <button
+                            className={button}
+                            disabled={index === 0}
+                            onClick={() => {
+                              const sections = [...draft.home.sections];
+                              [sections[index - 1], sections[index]] = [
+                                sections[index]!,
+                                sections[index - 1]!,
+                              ];
+                              set("home", { sections });
+                            }}
+                            type="button"
+                          >
+                            ↑
+                          </button>
+                          <button
+                            className={button}
+                            disabled={index === draft.home.sections.length - 1}
+                            onClick={() => {
+                              const sections = [...draft.home.sections];
+                              [sections[index], sections[index + 1]] = [
+                                sections[index + 1]!,
+                                sections[index]!,
+                              ];
+                              set("home", { sections });
+                            }}
+                            type="button"
+                          >
+                            ↓
+                          </button>
+                          <button
+                            className={button}
+                            onClick={() =>
+                              set("home", {
+                                sections: draft.home.sections.filter(
+                                  (item) => item.id !== section.id,
+                                ),
+                              })
+                            }
+                            type="button"
+                          >
+                            {t("settings.remove")}
+                          </button>
+                        </div>
+                      </div>
+                      <div className="space-y-4">
+                        <Toggle
+                          label={t("settings.enabled")}
+                          checked={section.enabled}
+                          onChange={(enabled) =>
+                            set("home", {
+                              sections: draft.home.sections.map((item) =>
+                                item.id === section.id
+                                  ? { ...item, enabled }
+                                  : item,
+                              ),
+                            })
+                          }
+                        />
+                        <LocalizedEditor
+                          label={t("settings.sectionTitle")}
+                          value={section.title}
+                          onChange={(title) =>
+                            set("home", {
+                              sections: draft.home.sections.map((item) =>
+                                item.id === section.id
+                                  ? { ...item, title }
+                                  : item,
+                              ),
+                            })
+                          }
+                        />
+                        {section.type === "genre" && (
+                          <Field label={t("settings.genreSlug")}>
+                            <input
+                              className={field}
+                              value={section.genreSlug ?? ""}
+                              onChange={(event) =>
+                                set("home", {
+                                  sections: draft.home.sections.map((item) =>
+                                    item.id === section.id
+                                      ? {
+                                          ...item,
+                                          genreSlug: event.target.value || null,
+                                        }
+                                      : item,
+                                  ),
+                                })
+                              }
+                            />
+                          </Field>
+                        )}
+                        {section.type === "collection" && (
+                          <div className="space-y-2">
+                            <span className="text-sm font-semibold">
+                              {t("settings.collectionMedia")}
+                            </span>
+                            <div className="max-h-52 space-y-2 overflow-y-auto rounded-xl border border-[var(--sv-border)] p-3">
+                              {catalogMedia.data?.map((media) => (
+                                <label
+                                  key={media.id}
+                                  className="flex items-center gap-3 text-sm"
+                                >
+                                  <input
+                                    type="checkbox"
+                                    className="size-4 accent-accent"
+                                    checked={
+                                      section.mediaIds?.includes(media.id) ??
+                                      false
+                                    }
+                                    onChange={(event) =>
+                                      set("home", {
+                                        sections: draft.home.sections.map(
+                                          (item) =>
+                                            item.id === section.id
+                                              ? {
+                                                  ...item,
+                                                  mediaIds: event.target.checked
+                                                    ? [
+                                                        ...(item.mediaIds ??
+                                                          []),
+                                                        media.id,
+                                                      ]
+                                                    : (
+                                                        item.mediaIds ?? []
+                                                      ).filter(
+                                                        (id) => id !== media.id,
+                                                      ),
+                                                }
+                                              : item,
+                                        ),
+                                      })
+                                    }
+                                  />
+                                  {media.translations.find(
+                                    (row) => row.locale === "en",
+                                  )?.title ?? media.slug}
+                                </label>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                  <div className="flex flex-wrap gap-2">
+                    {(
+                      [
+                        "hero",
+                        "genre",
+                        "collection",
+                        "trending",
+                        "new",
+                        "continue",
+                      ] as const
+                    ).map((type) => (
+                      <button
+                        key={type}
+                        type="button"
+                        className={button}
+                        onClick={() =>
+                          set("home", {
+                            sections: [
+                              ...draft.home.sections,
+                              {
+                                id: crypto.randomUUID(),
+                                type,
+                                enabled: true,
+                                title: { km: "", en: "" },
+                                genreSlug: null,
+                                collectionSlug: null,
+                                mediaIds: [],
+                              },
+                            ],
+                          })
+                        }
+                      >
+                        + {t(`settings.sectionTypes.${type}`)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {group === "menu" && (
+                <div className="space-y-4">
+                  <Toggle
+                    label={t("settings.showGenreMegaMenu")}
+                    checked={draft.menu.showGenreMegaMenu}
+                    onChange={(showGenreMegaMenu) =>
+                      set("menu", { ...draft.menu, showGenreMegaMenu })
+                    }
+                  />
+                  {draft.menu.links.map((link, index) => (
+                    <div key={link.id} className={`${panel} space-y-4`}>
+                      <div className="flex justify-end gap-2">
+                        <button
+                          className={button}
+                          type="button"
+                          disabled={index === 0}
+                          onClick={() => {
+                            const links = [...draft.menu.links];
+                            [links[index - 1], links[index]] = [
+                              links[index]!,
+                              links[index - 1]!,
+                            ];
+                            set("menu", { ...draft.menu, links });
+                          }}
+                        >
+                          ↑
+                        </button>
+                        <button
+                          className={button}
+                          type="button"
+                          disabled={index === draft.menu.links.length - 1}
+                          onClick={() => {
+                            const links = [...draft.menu.links];
+                            [links[index], links[index + 1]] = [
+                              links[index + 1]!,
+                              links[index]!,
+                            ];
+                            set("menu", { ...draft.menu, links });
+                          }}
+                        >
+                          ↓
+                        </button>
+                        <button
+                          className={button}
+                          type="button"
+                          onClick={() =>
+                            set("menu", {
+                              ...draft.menu,
+                              links: draft.menu.links.filter(
+                                (item) => item.id !== link.id,
+                              ),
+                            })
+                          }
+                        >
+                          {t("settings.remove")}
+                        </button>
+                      </div>
+                      <LocalizedEditor
+                        label={t("settings.menuLabel")}
+                        value={link.label}
+                        onChange={(label) =>
+                          set("menu", {
+                            ...draft.menu,
+                            links: draft.menu.links.map((item) =>
+                              item.id === link.id ? { ...item, label } : item,
+                            ),
+                          })
+                        }
+                      />
+                      <Field label={t("settings.href")}>
+                        <input
+                          className={field}
+                          value={link.href}
+                          onChange={(event) =>
+                            set("menu", {
+                              ...draft.menu,
+                              links: draft.menu.links.map((item) =>
+                                item.id === link.id
+                                  ? {
+                                      ...item,
+                                      href: event.target.value,
+                                      external:
+                                        event.target.value.startsWith(
+                                          "https://",
+                                        ),
+                                    }
+                                  : item,
+                              ),
+                            })
+                          }
+                        />
+                      </Field>
+                      <Toggle
+                        label={t("settings.enabled")}
+                        checked={link.enabled}
+                        onChange={(enabled) =>
+                          set("menu", {
+                            ...draft.menu,
+                            links: draft.menu.links.map((item) =>
+                              item.id === link.id ? { ...item, enabled } : item,
+                            ),
+                          })
+                        }
+                      />
+                    </div>
+                  ))}
+                  <button
+                    type="button"
+                    className={button}
+                    onClick={() =>
+                      set("menu", {
+                        ...draft.menu,
+                        links: [
+                          ...draft.menu.links,
+                          {
+                            id: crypto.randomUUID(),
+                            label: { km: "", en: "" },
+                            href: "/",
+                            external: false,
+                            enabled: true,
+                          },
+                        ],
+                      })
+                    }
+                  >
+                    + {t("settings.addLink")}
+                  </button>
+                </div>
+              )}
+              {group === "seo" && (
+                <div className="space-y-5">
+                  <LocalizedEditor
+                    label={t("settings.titleTemplate")}
+                    value={draft.seo.titleTemplate}
+                    onChange={(titleTemplate) =>
+                      set("seo", { ...draft.seo, titleTemplate })
+                    }
+                  />
+                  <LocalizedEditor
+                    label={t("settings.seoDescription")}
+                    value={draft.seo.description}
+                    onChange={(description) =>
+                      set("seo", { ...draft.seo, description })
+                    }
+                  />
+                  {(["km", "en"] as const).map((lang) => (
+                    <Field
+                      key={lang}
+                      label={`${t("settings.keywords")} · ${t(`settings.${lang}`)}`}
+                    >
+                      <input
+                        className={field}
+                        value={draft.seo.keywords[lang].join(", ")}
+                        onChange={(event) =>
+                          set("seo", {
+                            ...draft.seo,
+                            keywords: {
+                              ...draft.seo.keywords,
+                              [lang]: event.target.value
+                                .split(",")
+                                .map((word) => word.trim())
+                                .filter(Boolean),
+                            },
+                          })
+                        }
+                      />
+                    </Field>
+                  ))}
+                </div>
+              )}
+              {group === "socialFooter" && (
+                <div className="space-y-5">
+                  <LocalizedEditor
+                    label={t("settings.footerText")}
+                    value={draft.socialFooter.footerText}
+                    onChange={(footerText) =>
+                      set("socialFooter", { ...draft.socialFooter, footerText })
+                    }
+                  />
+                  <LocalizedEditor
+                    label={t("settings.copyrightText")}
+                    value={draft.socialFooter.copyrightText}
+                    onChange={(copyrightText) =>
+                      set("socialFooter", {
+                        ...draft.socialFooter,
+                        copyrightText,
+                      })
+                    }
+                  />
+                  <Field label={t("settings.contactEmail")}>
+                    <input
+                      type="email"
+                      className={field}
+                      value={draft.socialFooter.contactEmail ?? ""}
+                      onChange={(event) =>
+                        set("socialFooter", {
+                          ...draft.socialFooter,
+                          contactEmail: event.target.value || null,
+                        })
+                      }
+                    />
+                  </Field>
+                  {draft.socialFooter.socialLinks.map((link, index) => (
+                    <div
+                      key={index}
+                      className="grid gap-2 sm:grid-cols-[1fr_2fr_auto]"
+                    >
+                      <input
+                        aria-label={t("settings.platform")}
+                        placeholder={t("settings.platform")}
+                        className={field}
+                        value={link.platform}
+                        onChange={(event) =>
+                          set("socialFooter", {
+                            ...draft.socialFooter,
+                            socialLinks: draft.socialFooter.socialLinks.map(
+                              (item, i) =>
+                                i === index
+                                  ? { ...item, platform: event.target.value }
+                                  : item,
+                            ),
+                          })
+                        }
+                      />
+                      <input
+                        aria-label={t("settings.socialUrl")}
+                        placeholder="https://"
+                        className={field}
+                        value={link.url}
+                        onChange={(event) =>
+                          set("socialFooter", {
+                            ...draft.socialFooter,
+                            socialLinks: draft.socialFooter.socialLinks.map(
+                              (item, i) =>
+                                i === index
+                                  ? { ...item, url: event.target.value }
+                                  : item,
+                            ),
+                          })
+                        }
+                      />
+                      <button
+                        type="button"
+                        className={button}
+                        onClick={() =>
+                          set("socialFooter", {
+                            ...draft.socialFooter,
+                            socialLinks: draft.socialFooter.socialLinks.filter(
+                              (_item, i) => i !== index,
+                            ),
+                          })
+                        }
+                      >
+                        {t("settings.remove")}
+                      </button>
+                    </div>
+                  ))}
+                  <button
+                    type="button"
+                    className={button}
+                    onClick={() =>
+                      set("socialFooter", {
+                        ...draft.socialFooter,
+                        socialLinks: [
+                          ...draft.socialFooter.socialLinks,
+                          { platform: "", url: "https://" },
+                        ],
+                      })
+                    }
+                  >
+                    + {t("settings.addSocial")}
+                  </button>
+                </div>
+              )}
+              {group === "languages" && (
+                <div className="space-y-5">
+                  {(["km", "en"] as const).map((lang) => (
+                    <Toggle
+                      key={lang}
+                      label={t(`settings.${lang}`)}
+                      checked={draft.languages.enabled.includes(lang)}
+                      onChange={(checked) =>
+                        set("languages", {
+                          ...draft.languages,
+                          enabled: checked
+                            ? [...draft.languages.enabled, lang]
+                            : draft.languages.enabled.filter(
+                                (item) => item !== lang,
+                              ),
+                        })
+                      }
+                    />
+                  ))}
+                  <Field label={t("settings.defaultLanguage")}>
+                    <select
+                      className={field}
+                      value={draft.languages.defaultLanguage}
+                      onChange={(event) =>
+                        set("languages", {
+                          ...draft.languages,
+                          defaultLanguage: event.target.value as "km" | "en",
+                        })
+                      }
+                    >
+                      {draft.languages.enabled.map((lang) => (
+                        <option key={lang} value={lang}>
+                          {t(`settings.${lang}`)}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                </div>
+              )}
+              {group === "access" && (
+                <div className="space-y-5">
+                  <Toggle
+                    label={t("settings.maintenanceMode")}
+                    checked={draft.access.maintenanceMode}
+                    onChange={(maintenanceMode) =>
+                      set("access", { ...draft.access, maintenanceMode })
+                    }
+                  />
+                  <LocalizedEditor
+                    label={t("settings.maintenanceMessage")}
+                    value={draft.access.maintenanceMessage}
+                    onChange={(maintenanceMessage) =>
+                      set("access", { ...draft.access, maintenanceMessage })
+                    }
+                  />
+                  <Toggle
+                    label={t("settings.registrationOpen")}
+                    checked={draft.access.registrationOpen}
+                    onChange={(registrationOpen) =>
+                      set("access", { ...draft.access, registrationOpen })
+                    }
+                  />
+                  <div className={`${panel} space-y-4`}>
+                    <Toggle
+                      label={t("settings.announcementEnabled")}
+                      checked={draft.access.announcement.enabled}
+                      onChange={(enabled) =>
+                        set("access", {
+                          ...draft.access,
+                          announcement: {
+                            ...draft.access.announcement,
+                            enabled,
+                          },
+                        })
+                      }
+                    />
+                    <LocalizedEditor
+                      label={t("settings.announcementText")}
+                      value={draft.access.announcement.text}
+                      onChange={(text) =>
+                        set("access", {
+                          ...draft.access,
+                          announcement: { ...draft.access.announcement, text },
+                        })
+                      }
+                    />
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {(["startsAt", "endsAt"] as const).map((key) => (
+                        <Field key={key} label={t(`settings.${key}`)}>
+                          <input
+                            type="datetime-local"
+                            className={field}
+                            value={
+                              draft.access.announcement[key]?.slice(0, 16) ?? ""
+                            }
+                            onChange={(event) =>
+                              set("access", {
+                                ...draft.access,
+                                announcement: {
+                                  ...draft.access.announcement,
+                                  [key]: event.target.value
+                                    ? new Date(event.target.value).toISOString()
+                                    : null,
+                                },
+                              })
+                            }
+                          />
+                        </Field>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+              {group === "player" && (
+                <div className="space-y-5">
+                  <Field label={t("settings.defaultQuality")}>
+                    <select
+                      className={field}
+                      value={draft.player.defaultQuality}
+                      onChange={(event) =>
+                        set("player", {
+                          ...draft.player,
+                          defaultQuality: event.target
+                            .value as SiteSettingsGroups["player"]["defaultQuality"],
+                        })
+                      }
+                    >
+                      {(["auto", "480p", "720p", "1080p"] as const).map(
+                        (quality) => (
+                          <option key={quality} value={quality}>
+                            {quality === "auto" ? t("settings.auto") : quality}
+                          </option>
+                        ),
+                      )}
+                    </select>
+                  </Field>
+                  <Toggle
+                    label={t("settings.autoplayNext")}
+                    checked={draft.player.autoplayNext}
+                    onChange={(autoplayNext) =>
+                      set("player", { ...draft.player, autoplayNext })
+                    }
+                  />
+                  <Field label={t("settings.watermarkText")}>
+                    <input
+                      className={field}
+                      value={draft.player.watermarkText}
+                      onChange={(event) =>
+                        set("player", {
+                          ...draft.player,
+                          watermarkText: event.target.value,
+                        })
+                      }
+                    />
+                  </Field>
+                </div>
+              )}
+              <div className="flex flex-wrap items-center gap-4 border-t border-[var(--sv-border)] pt-5">
+                <button
+                  type="button"
+                  disabled={update.isPending}
+                  onClick={() => void save()}
+                  className="rounded-full bg-accent px-6 py-2.5 font-semibold text-[var(--sv-on-accent)] disabled:opacity-50"
+                >
+                  {update.isPending ? t("settings.saving") : t("settings.save")}
+                </button>
+                {saved && (
+                  <span className="text-sm text-emerald-500">
+                    {t("settings.saved")}
+                  </span>
+                )}
+                {update.isError && (
+                  <span role="alert" className="text-sm text-red-500">
+                    {t("settings.saveError")}
+                  </span>
+                )}
+              </div>
+            </>
+          )}
+        </section>
+      </div>
+    </main>
+  );
+}

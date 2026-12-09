@@ -15,6 +15,7 @@ import { ConfigService } from "@nestjs/config";
 import { JwtService } from "@nestjs/jwt";
 import { InjectRepository } from "@nestjs/typeorm";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
+import { SkipThrottle } from "@nestjs/throttler";
 import { FileStatus, HlsStatus, UserRole } from "@streamvault/shared";
 import type { ServerResponse } from "node:http";
 import { pipeline } from "node:stream/promises";
@@ -37,6 +38,7 @@ interface StreamClaims {
 
 @ApiTags("hls")
 @Controller("hls")
+@SkipThrottle()
 export class HlsController {
   constructor(
     @InjectRepository(FileEntity)

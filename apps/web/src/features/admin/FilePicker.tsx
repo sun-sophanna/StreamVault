@@ -112,7 +112,7 @@ export function FilePicker({
                     </span>
                   )}
                   <span className="min-w-0">
-                    <span className="block truncate text-sm font-medium">
+                    <span className="block break-words text-sm font-medium">
                       {file.name}
                     </span>
                     <span className="text-xs text-zinc-500">{file.mime}</span>

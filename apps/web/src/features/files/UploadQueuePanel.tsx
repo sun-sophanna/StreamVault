@@ -42,7 +42,7 @@ function UploadRow({
           ↑
         </div>
         <div className="min-w-0 flex-1">
-          <p className="truncate font-semibold" title={item.file.name}>
+          <p className="break-words font-semibold" title={item.file.name}>
             {item.file.name}
           </p>
           <p className="text-sm text-zinc-400">

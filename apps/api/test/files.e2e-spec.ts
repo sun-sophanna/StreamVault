@@ -250,6 +250,22 @@ test("folder, resumable upload, search, bulk actions, and role protection", asyn
     .expect(200);
   assert.equal(detail.body.id, file.id);
   assert.equal(file.telegramMessageId, 4242);
+  const audit = await request(server)
+    .get("/admin/audit")
+    .set(auth(admin.body.accessToken))
+    .expect(200);
+  assert.ok(
+    audit.body.some(
+      (entry: { action: string; actorId: string; targetId: string }) =>
+        entry.action === "file.upload" &&
+        entry.actorId === editor.body.user.id &&
+        entry.targetId === file!.id,
+    ),
+  );
+  await request(server)
+    .get("/admin/audit")
+    .set(auth(viewer.body.accessToken))
+    .expect(403);
   assert.equal(
     file.checksum,
     createHash("sha256").update("hello world").digest("hex"),

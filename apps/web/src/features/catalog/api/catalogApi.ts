@@ -83,6 +83,12 @@ export interface ProgressInput {
 }
 
 export const catalogApi = {
+  collection: async (ids: string[], lang: UserLocale) =>
+    (
+      await api.get<CatalogMedia[]>("/catalog/collection", {
+        params: { ids: ids.join(","), lang },
+      })
+    ).data,
   home: async (lang: UserLocale) =>
     (await api.get<CatalogHome>("/catalog/home", { params: { lang } })).data,
   page: async ({

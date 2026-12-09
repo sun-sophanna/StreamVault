@@ -1,5 +1,7 @@
 # StreamVault
 
+Production deployment, backups, restore, and security settings are documented in [DEPLOY.md](DEPLOY.md).
+
 StreamVault is a media library that uses Telegram channels as file storage. It will provide an administrator file manager for organizing media and a movie-style website where viewers can browse and stream it.
 
 ## Planned monorepo
@@ -201,3 +203,14 @@ checks authorization, then Nginx serves segment bytes directly. Keep the
 `/_hls_internal/` location internal. This acceleration does not apply to S3
 storage. Disable query-string access logs for `/hls/` because URLs contain
 short-lived signed tokens.
+
+## Site settings and appearance
+
+Run the latest API migration, then open `/admin/settings` as an admin. The page
+controls branding images from the file library, dark/light/system theme and
+accent color, ordered home sections and curated media rows, menu links, SEO,
+footer, languages, maintenance and registration switches, announcements, and
+player defaults. Settings are saved by group with version checks and an audit
+entry. `GET /site/config` exposes the public configuration and caches it for
+60 seconds; changes invalidate the API cache immediately. Visitors can switch
+theme and language in the navbar; their choices are stored in local storage.

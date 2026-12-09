@@ -19,6 +19,7 @@ import {
 } from "./media.entities";
 import { MediaService } from "./media.service";
 import { WatchController } from "./watch.controller";
+import { AuditModule } from "../audit/audit.module";
 
 @Module({
   imports: [
@@ -37,6 +38,7 @@ import { WatchController } from "./watch.controller";
     ]),
     JwtModule.register({}),
     AuthModule,
+    AuditModule,
   ],
   controllers: [CatalogController, WatchController, AdminMediaController],
   providers: [MediaService],

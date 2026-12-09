@@ -21,6 +21,7 @@ import {
   ApiTags,
 } from "@nestjs/swagger";
 import { UserRole } from "@streamvault/shared";
+import { SkipThrottle } from "@nestjs/throttler";
 import { Readable } from "node:stream";
 import { AuthenticatedRequest } from "../auth/auth.types";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
@@ -54,6 +55,7 @@ export class UploadsController {
   }
 
   @Patch(":id")
+  @SkipThrottle()
   @ApiConsumes("application/octet-stream")
   @ApiHeader({ name: "Content-Range", description: "bytes start-end/total" })
   @ApiBody({ schema: { type: "string", format: "binary" } })

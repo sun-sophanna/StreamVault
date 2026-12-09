@@ -7,13 +7,38 @@
 @import "tailwindcss";
 
 @theme {
-  --color-background: #09090d;
-  --color-accent: #6d4aff;
+  --color-background: var(--sv-bg);
+  --color-foreground: var(--sv-text);
+  --color-muted: var(--sv-muted);
+  --color-surface: var(--sv-surface);
+  --color-accent: var(--sv-accent);
 }
 
 :root {
   color-scheme: dark;
   font-synthesis: none;
+  --sv-bg: #09090d;
+  --sv-surface: #17151f;
+  --sv-surface-raised: #242033;
+  --sv-text: #ffffff;
+  --sv-muted: #a1a1aa;
+  --sv-border: rgb(255 255 255 / 0.14);
+  --sv-accent: #6d4aff;
+  --sv-accent-ink: #c3b5ff;
+  --sv-on-accent: #ffffff;
+  --sv-radius: 1.5rem;
+  --sv-font: "Inter", "Noto Sans Khmer", sans-serif;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --sv-bg: #f8f8fb;
+  --sv-surface: #ffffff;
+  --sv-surface-raised: #eeedf4;
+  --sv-text: #17151f;
+  --sv-muted: #525260;
+  --sv-border: #d8d7e2;
+  --sv-accent-ink: color-mix(in srgb, var(--sv-accent) 58%, #17151f);
 }
 
 html {
@@ -22,15 +47,101 @@ html {
 
 body {
   margin: 0;
-  background: #09090d;
-  color: white;
-  font-family: "Inter", "Noto Sans Khmer", sans-serif;
+  background: var(--sv-bg);
+  color: var(--sv-text);
+  font-family: var(--sv-font);
   line-height: 1.6;
 }
 
 html[lang="km"] body {
-  font-family: "Noto Sans Khmer", "Inter", sans-serif;
+  font-family: "Noto Sans Khmer", var(--sv-font);
   line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+
+.rounded-2xl {
+  border-radius: var(--sv-radius);
+}
+
+/* Preserve existing layouts while mapping their established colors to theme tokens. */
+:root[data-theme="light"] [class~="bg-[#09090d]"],
+:root[data-theme="light"] [class~="bg-[#09090d]/80"] {
+  background-color: var(--sv-bg) !important;
+}
+:root[data-theme="light"] [class~="bg-[#17151f]"],
+:root[data-theme="light"] [class~="bg-[#171720]/80"],
+:root[data-theme="light"] [class~="bg-[#1a1724]"],
+:root[data-theme="light"] [class~="bg-[#1b1826]"],
+:root[data-theme="light"] [class~="bg-[#191722]"],
+:root[data-theme="light"] [class~="bg-[#191622]"],
+:root[data-theme="light"] [class~="bg-[#15141d]"],
+:root[data-theme="light"] [class~="bg-[#111018]"],
+:root[data-theme="light"] [class~="bg-white/5"],
+:root[data-theme="light"] [class~="bg-white/[0.06]"] {
+  background-color: var(--sv-surface) !important;
+}
+:root[data-theme="light"] [class~="bg-[#242033]"],
+:root[data-theme="light"] [class~="bg-[#211b35]"],
+:root[data-theme="light"] [class~="bg-white/10"] {
+  background-color: var(--sv-surface-raised) !important;
+}
+:root[data-theme="light"] [class*="border-white/"] {
+  border-color: var(--sv-border) !important;
+}
+:root[data-theme="light"] .text-white {
+  color: var(--sv-text) !important;
+}
+:root[data-theme="light"] [class*="text-zinc-100"],
+:root[data-theme="light"] [class*="text-zinc-200"] {
+  color: var(--sv-text) !important;
+}
+:root[data-theme="light"] [class*="text-zinc-300"],
+:root[data-theme="light"] [class*="text-zinc-400"],
+:root[data-theme="light"] [class*="text-zinc-500"] {
+  color: var(--sv-muted) !important;
+}
+:root[data-theme="light"] [class*="text-[#a"],
+:root[data-theme="light"] [class*="text-[#b"],
+:root[data-theme="light"] [class*="text-[#c"] {
+  color: var(--sv-accent-ink) !important;
+}
+:root [class~="bg-[#6d4aff]"],
+:root [class~="bg-[#8062ff]"] {
+  background-color: var(--sv-accent) !important;
+  color: var(--sv-on-accent) !important;
+}
+:root [class~="bg-accent"] {
+  color: var(--sv-on-accent) !important;
+}
+[class*="hover:bg-[#8062ff]"]:hover {
+  background-color: color-mix(in srgb, var(--sv-accent) 82%, white) !important;
+}
+:root[data-theme="light"] .hero-banner,
+:root[data-theme="light"] .title-backdrop,
+:root[data-theme="light"] .video-player {
+  color: #fff !important;
+}
+:root[data-theme="light"] .hero-banner .text-white,
+:root[data-theme="light"] .title-backdrop .text-white,
+:root[data-theme="light"] .video-player .text-white {
+  color: #fff !important;
+}
+:root[data-theme="light"] .hero-banner [class*="text-zinc"],
+:root[data-theme="light"] .title-backdrop [class*="text-zinc"],
+:root[data-theme="light"] .video-player [class*="text-zinc"] {
+  color: #e4e4e7 !important;
+}
+:root[data-theme="light"] .title-backdrop [class*="text-[#c"] {
+  color: #c3b5ff !important;
+}
+:root[data-theme="light"] .hero-banner [class*="border-white/"],
+:root[data-theme="light"] .title-backdrop [class*="border-white/"],
+:root[data-theme="light"] .video-player [class*="border-white/"] {
+  border-color: rgb(255 255 255 / 0.2) !important;
+}
+:root[data-theme="light"] .hero-banner [class~="bg-white/10"],
+:root[data-theme="light"] .title-backdrop [class~="bg-white/10"] {
+  background-color: rgb(255 255 255 / 0.1) !important;
 }
 
 button,

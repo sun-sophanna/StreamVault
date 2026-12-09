@@ -12,6 +12,7 @@ import {
   Post,
   Put,
   UseGuards,
+  UseInterceptors,
 } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import { UserLocale, UserRole } from "@streamvault/shared";
@@ -32,11 +33,13 @@ import {
   UpdateMediaDto,
 } from "./media.dto";
 import { MediaService } from "./media.service";
+import { AuditInterceptor } from "../audit/audit.interceptor";
 
 @ApiTags("admin catalog")
 @ApiBearerAuth()
 @Roles(UserRole.Admin, UserRole.Editor)
 @UseGuards(JwtAuthGuard, RolesGuard)
+@UseInterceptors(AuditInterceptor)
 @Controller("admin/catalog")
 export class AdminMediaController {
   constructor(@Inject(MediaService) private readonly media: MediaService) {}

@@ -380,7 +380,10 @@ function ScanTab() {
                     onChange={() => toggle(item.messageId)}
                   />
                   <div className="min-w-0">
-                    <p className="truncate font-semibold" title={item.fileName}>
+                    <p
+                      className="break-words font-semibold"
+                      title={item.fileName}
+                    >
                       {item.fileName}
                     </p>
                     <p className="text-sm text-zinc-400">
@@ -526,7 +529,7 @@ function InboxTab() {
             )}
           </div>
           <div className="min-w-0 flex-1">
-            <p className="truncate font-semibold">{file.name}</p>
+            <p className="break-words font-semibold">{file.name}</p>
             <p className="text-sm text-zinc-400">
               {sizeOf(Number(file.size), languageOf(i18n.language))} ·{" "}
               {formatDate(new Date(file.createdAt), languageOf(i18n.language))}

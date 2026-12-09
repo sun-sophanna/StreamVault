@@ -1,6 +1,9 @@
 import { Module } from "@nestjs/common";
 import { ConfigModule, ConfigService } from "@nestjs/config";
 import { TypeOrmModule } from "@nestjs/typeorm";
+import { APP_GUARD } from "@nestjs/core";
+import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
+import { LoggerModule } from "nestjs-pino";
 import Joi from "joi";
 import { AuthModule } from "./auth/auth.module";
 import { databaseOptions } from "./database/database-options";
@@ -10,6 +13,8 @@ import { TelegramModule } from "./telegram/telegram.module";
 import { StreamingModule } from "./streaming/streaming.module";
 import { JobsModule } from "./jobs/jobs.module";
 import { MediaModule } from "./media/media.module";
+import { AuditModule } from "./audit/audit.module";
+import { SettingsModule } from "./settings/settings.module";
 
 @Module({
   imports: [
@@ -18,6 +23,7 @@ import { MediaModule } from "./media/media.module";
       envFilePath: [".env", "apps/api/.env"],
       validationSchema: Joi.object({
         PORT: Joi.number().port().default(3000),
+        TRUST_PROXY: Joi.boolean().default(false),
         CORS_ORIGIN: Joi.string().uri().default("http://localhost:5173"),
         DATABASE_URL: Joi.string()
           .uri({ scheme: ["postgres", "postgresql"] })
@@ -79,12 +85,35 @@ import { MediaModule } from "./media/media.module";
         TELEGRAM_WEBHOOK_SECRET: Joi.string().min(16).optional(),
       }),
     }),
+    LoggerModule.forRoot({
+      pinoHttp: {
+        level: process.env.NODE_ENV === "test" ? "silent" : "info",
+        redact: [
+          "req.headers.authorization",
+          "req.headers.cookie",
+          "res.headers.set-cookie",
+        ],
+        serializers: {
+          req: (request) => ({
+            method: request.method,
+            path: request.url?.split("?")[0],
+            id: request.id,
+          }),
+        },
+        autoLogging: {
+          ignore: (request) => request.url?.startsWith("/health") ?? false,
+        },
+      },
+    }),
+    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]),
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) =>
         databaseOptions(config.getOrThrow<string>("DATABASE_URL")),
     }),
     HealthModule,
+    AuditModule,
+    SettingsModule,
     AuthModule,
     TelegramModule,
     FilesModule,
@@ -92,5 +121,6 @@ import { MediaModule } from "./media/media.module";
     JobsModule,
     MediaModule,
   ],
+  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 export class AppModule {}

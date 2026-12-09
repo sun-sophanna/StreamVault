@@ -8,6 +8,7 @@
     "lint": "eslint .",
     "typecheck": "pnpm --filter @streamvault/shared build && pnpm --filter @streamvault/api typecheck && pnpm --filter @streamvault/web typecheck",
     "test": "pnpm --filter @streamvault/shared build && pnpm --filter @streamvault/api test",
+    "i18n:check": "node scripts/check-translations.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },

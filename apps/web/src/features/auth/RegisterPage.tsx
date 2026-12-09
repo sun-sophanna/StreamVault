@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { useAuth } from "./AuthProvider";
 import { AuthCard } from "./AuthCard";
 import { AuthField } from "./AuthField";
+import { useSiteSettings } from "../settings/SiteConfigProvider";
 import {
   authErrorKey,
   validateEmail,
@@ -22,6 +23,7 @@ interface FieldErrors {
 export function RegisterPage() {
   const { t, i18n } = useTranslation("auth");
   const { user, status, register } = useAuth();
+  const { access } = useSiteSettings();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -35,6 +37,25 @@ export function RegisterPage() {
       <Navigate to={user.role === UserRole.Viewer ? "/" : "/admin"} replace />
     );
   }
+
+  if (!access.registrationOpen)
+    return (
+      <AuthCard
+        eyebrow={t("register.eyebrow")}
+        title={t("register.closedTitle")}
+        description={t("register.closedDescription")}
+        footer={
+          <Link
+            to="/login"
+            className="font-semibold text-[var(--sv-accent-ink)]"
+          >
+            {t("register.loginLink")}
+          </Link>
+        }
+      >
+        {null}
+      </AuthCard>
+    );
 
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();

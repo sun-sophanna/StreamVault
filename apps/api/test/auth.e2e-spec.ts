@@ -198,4 +198,68 @@ test("register, login, refresh, logout, and admin role protection", async () => 
     .post("/auth/refresh")
     .send({ refreshToken: refresh.body.refreshToken })
     .expect(401);
+
+  const publicConfig = await request(server).get("/site/config").expect(200);
+  assert.equal(publicConfig.body.version, 1);
+  assert.equal(publicConfig.body.groups.theme.defaultTheme, "dark");
+  await request(server)
+    .get("/admin/settings/theme")
+    .set("Authorization", `Bearer ${viewerRegistration.body.accessToken}`)
+    .expect(403);
+  const theme = await request(server)
+    .get("/admin/settings/theme")
+    .set("Authorization", `Bearer ${adminRegistration.body.accessToken}`)
+    .expect(200);
+  await request(server)
+    .put("/admin/settings/theme")
+    .set("Authorization", `Bearer ${adminRegistration.body.accessToken}`)
+    .send({
+      version: theme.body.version,
+      value: { ...theme.body.value, accentColor: "not-a-color" },
+    })
+    .expect(400);
+  const updatedTheme = await request(server)
+    .put("/admin/settings/theme")
+    .set("Authorization", `Bearer ${adminRegistration.body.accessToken}`)
+    .send({
+      version: theme.body.version,
+      value: {
+        ...theme.body.value,
+        accentColor: "#123456",
+        defaultTheme: "light",
+      },
+    })
+    .expect(200);
+  assert.equal(updatedTheme.body.version, 2);
+  assert.equal(
+    (await request(server).get("/site/config").expect(200)).body.groups.theme
+      .accentColor,
+    "#123456",
+  );
+  await request(server)
+    .put("/admin/settings/theme")
+    .set("Authorization", `Bearer ${adminRegistration.body.accessToken}`)
+    .send({ version: 1, value: updatedTheme.body.value })
+    .expect(409);
+  const audit = await request(server)
+    .get("/admin/audit")
+    .set("Authorization", `Bearer ${adminRegistration.body.accessToken}`)
+    .expect(200);
+  assert.ok(
+    audit.body.some(
+      (entry: { action: string; details: { group?: string } }) =>
+        entry.action === "settings.update" && entry.details.group === "theme",
+    ),
+  );
+
+  const access = publicConfig.body.groups.access;
+  await request(server)
+    .put("/admin/settings/access")
+    .set("Authorization", `Bearer ${adminRegistration.body.accessToken}`)
+    .send({ version: 2, value: { ...access, registrationOpen: false } })
+    .expect(200);
+  await request(server)
+    .post("/auth/register")
+    .send({ email: "closed@example.com", password: "password-789" })
+    .expect(403);
 });

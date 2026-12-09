@@ -56,7 +56,7 @@ export function TitlePage() {
   };
   return (
     <main className="mx-auto max-w-7xl px-5 pb-16 pt-6 sm:px-8 lg:px-12">
-      <div className="relative isolate flex min-h-[440px] items-end overflow-hidden rounded-[2rem] border border-white/10 bg-gradient-to-br from-[#362663] to-[#0b0a11] p-7 sm:p-12 lg:p-16">
+      <div className="title-backdrop relative isolate flex min-h-[440px] items-end overflow-hidden rounded-[2rem] border border-white/10 bg-gradient-to-br from-[#362663] to-[#0b0a11] p-7 sm:p-12 lg:p-16">
         {(item.backdropFileId ?? item.posterFileId) && (
           <img
             src={imageUrl(

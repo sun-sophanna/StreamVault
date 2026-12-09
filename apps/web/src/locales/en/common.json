@@ -33,5 +33,16 @@
     "notFoundTitle": "Page not found",
     "notFoundBody": "The page you requested is not here."
   },
-  "footer": "A new home for your media."
+  "footer": "A new home for your media.",
+  "theme": {
+    "dark": "Dark",
+    "light": "Light",
+    "system": "System",
+    "change": "Switch theme to {{mode}}"
+  },
+  "site": {
+    "maintenance": "The site is under maintenance.",
+    "announcementClose": "Dismiss announcement",
+    "genres": "Genres"
+  }
 }

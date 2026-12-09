@@ -16,6 +16,7 @@ import { UploadSession } from "./upload-session.entity";
 import { UploadService } from "./upload.service";
 import { UploadsController } from "./uploads.controller";
 import { JobsModule } from "../jobs/jobs.module";
+import { AuditModule } from "../audit/audit.module";
 
 @Module({
   imports: [
@@ -29,6 +30,7 @@ import { JobsModule } from "../jobs/jobs.module";
     JwtModule.register({}),
     TelegramModule,
     JobsModule,
+    AuditModule,
   ],
   controllers: [
     FoldersController,

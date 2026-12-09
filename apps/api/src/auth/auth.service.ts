@@ -22,6 +22,8 @@ import {
 } from "./auth.types";
 import { LoginDto } from "./dto/login.dto";
 import { RegisterDto } from "./dto/register.dto";
+import { SettingsService } from "../settings/settings.service";
+import { ForbiddenException } from "@nestjs/common";
 
 @Injectable()
 export class AuthService {
@@ -30,9 +32,12 @@ export class AuthService {
     @Inject(DataSource) private readonly dataSource: DataSource,
     @Inject(JwtService) private readonly jwt: JwtService,
     @Inject(ConfigService) private readonly config: ConfigService,
+    @Inject(SettingsService) private readonly settings: SettingsService,
   ) {}
 
   async register(dto: RegisterDto): Promise<AuthResult> {
+    if (!(await this.settings.registrationOpen()))
+      throw new ForbiddenException("Registration is closed");
     const email = dto.email.trim().toLowerCase();
     const passwordHash = await argon2.hash(dto.password);
     let user: User;

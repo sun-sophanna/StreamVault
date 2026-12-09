@@ -12,6 +12,12 @@ export const useCatalogHome = (lang: UserLocale, userId: string | null) =>
     queryKey: ["catalog-home", lang, userId],
     queryFn: () => catalogApi.home(lang),
   });
+export const useCatalogCollection = (ids: string[], lang: UserLocale) =>
+  useQuery({
+    queryKey: ["catalog-collection", ids, lang],
+    queryFn: () => catalogApi.collection(ids, lang),
+    enabled: ids.length > 0,
+  });
 export const useCatalogPages = (params: BrowseParams) =>
   useInfiniteQuery({
     queryKey: ["catalog-pages", params],

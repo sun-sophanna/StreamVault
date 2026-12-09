@@ -1,4 +1,12 @@
-import { Controller, Get, Headers, Inject, Param, Query } from "@nestjs/common";
+import {
+  Controller,
+  Get,
+  Headers,
+  Inject,
+  Param,
+  Query,
+  BadRequestException,
+} from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { JwtService } from "@nestjs/jwt";
 import { InjectRepository } from "@nestjs/typeorm";
@@ -39,6 +47,25 @@ export class CatalogController {
     @Headers("accept-language") header?: string,
   ) {
     return this.media.catalog(query, resolveLocale(lang, header));
+  }
+  @Get("collection")
+  collection(
+    @Query("ids") rawIds: string,
+    @Query("lang") lang?: UserLocale,
+    @Headers("accept-language") header?: string,
+  ) {
+    const ids = rawIds?.split(",").filter(Boolean) ?? [];
+    if (
+      ids.length > 30 ||
+      ids.some(
+        (id) =>
+          !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+            id,
+          ),
+      )
+    )
+      throw new BadRequestException("Invalid collection media IDs");
+    return this.media.collection(ids, resolveLocale(lang, header));
   }
   @Get("media/:slug/episodes")
   episodes(

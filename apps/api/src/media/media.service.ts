@@ -100,6 +100,17 @@ export class MediaService {
     };
   }
 
+  async collection(ids: string[], locale: UserLocale) {
+    if (!ids.length) return [];
+    const media = await this.media.findBy({ id: In(ids), isPublished: true });
+    const localized = await this.localizeMany(media, locale);
+    const byId = new Map(localized.map((item) => [item.id, item]));
+    return ids.flatMap((id) => {
+      const item = byId.get(id);
+      return item ? [item] : [];
+    });
+  }
+
   async home(locale: UserLocale, userId?: string) {
     const recent = await this.media.find({
       where: { isPublished: true },

@@ -11,6 +11,7 @@ import {
   Post,
   Query,
   UseGuards,
+  UseInterceptors,
 } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import { UserRole } from "@streamvault/shared";
@@ -24,12 +25,14 @@ import {
   UpdateFileDto,
 } from "./files.dto";
 import { FilesService } from "./files.service";
+import { AuditInterceptor } from "../audit/audit.interceptor";
 
 @ApiTags("files")
 @ApiBearerAuth()
 @Controller("files")
 @Roles(UserRole.Admin, UserRole.Editor)
 @UseGuards(JwtAuthGuard, RolesGuard)
+@UseInterceptors(AuditInterceptor)
 export class FilesController {
   constructor(@Inject(FilesService) private readonly files: FilesService) {}
 

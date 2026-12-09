@@ -51,7 +51,7 @@ void i18n
     detection: {
       order: ["localStorage", "navigator"],
       lookupLocalStorage: languageStorageKey,
-      caches: ["localStorage"],
+      caches: [],
     },
     interpolation: { escapeValue: false },
   })

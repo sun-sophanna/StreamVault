@@ -1,6 +1,8 @@
 {
   "hero": {
-    "featured": "មេឌៀពិសេស"
+    "featured": "មេឌៀពិសេស",
+    "previous": "ចំណងជើងពិសេសមុន",
+    "next": "ចំណងជើងពិសេសបន្ទាប់"
   },
   "meta": {
     "movie": "ភាពយន្ត",
@@ -21,6 +23,7 @@
   "rows": {
     "trending": "កំពុងពេញនិយម",
     "new": "ទើបបន្ថែម",
+    "collection": "បណ្ដុំ",
     "continueWatching": "បន្តមើល"
   },
   "poster": {

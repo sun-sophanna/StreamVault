@@ -582,7 +582,7 @@ export function LibraryPage() {
                           {file.mime.startsWith("image/") ? "▧" : "▷"}
                         </span>
                         <span
-                          className="truncate font-medium"
+                          className="min-w-0 break-words font-medium"
                           title={file.name}
                         >
                           {file.name}

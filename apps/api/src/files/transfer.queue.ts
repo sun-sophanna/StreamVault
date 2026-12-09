@@ -19,6 +19,7 @@ import { TelegramService } from "../telegram/telegram.service";
 import { VideoJobsService } from "../jobs/video-jobs.service";
 import { FileEntity } from "./file.entity";
 import { UploadSession, UploadStatus } from "./upload-session.entity";
+import { AuditService } from "../audit/audit.service";
 
 interface TransferJob {
   sessionId: string;
@@ -41,6 +42,7 @@ export class TransferQueue implements OnModuleInit, OnModuleDestroy {
     private readonly files: Repository<FileEntity>,
     @Inject(TelegramService) private readonly telegram: TelegramService,
     @Inject(VideoJobsService) private readonly videoJobs: VideoJobsService,
+    @Inject(AuditService) private readonly audit: AuditService,
   ) {
     this.queueName = `telegram-file-transfers-${createHash("sha256")
       .update(this.config.getOrThrow<string>("DATABASE_URL"))
@@ -129,6 +131,18 @@ export class TransferQueue implements OnModuleInit, OnModuleDestroy {
       file.checksum = checksum.digest("hex");
       file.status = FileStatus.Ready;
       await this.files.save(file);
+      await this.audit.record(
+        session.ownerId,
+        "file.upload",
+        "files",
+        file.id,
+        {
+          name: file.name,
+          size: file.size,
+          telegramMessageId: messageId,
+          channelId: channel.id,
+        },
+      );
       session.status = UploadStatus.Complete;
       await this.sessions.save(session);
       await unlink(session.tempPath).catch(() => undefined);

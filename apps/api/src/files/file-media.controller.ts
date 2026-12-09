@@ -9,6 +9,7 @@ import {
   Res,
 } from "@nestjs/common";
 import { ApiProduces, ApiTags } from "@nestjs/swagger";
+import { SkipThrottle } from "@nestjs/throttler";
 import { FileStatus } from "@streamvault/shared";
 import type { ServerResponse } from "node:http";
 import { pipeline } from "node:stream/promises";
@@ -22,6 +23,7 @@ interface MediaResponse extends ServerResponse {
 
 @ApiTags("media")
 @Controller("files")
+@SkipThrottle()
 export class FileMediaController {
   constructor(
     @Inject(FilesService) private readonly files: FilesService,

@@ -1,6 +1,8 @@
 {
   "hero": {
-    "featured": "Featured"
+    "featured": "Featured",
+    "previous": "Previous featured title",
+    "next": "Next featured title"
   },
   "meta": {
     "movie": "Movie",
@@ -21,6 +23,7 @@
   "rows": {
     "trending": "Trending Now",
     "new": "New",
+    "collection": "Collection",
     "continueWatching": "Continue Watching"
   },
   "poster": {

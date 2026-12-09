@@ -47,3 +47,5 @@ export enum MediaType {
   Movie = "movie",
   Series = "series",
 }
+
+export * from "./site-settings";
