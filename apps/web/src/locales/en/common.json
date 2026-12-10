@@ -12,7 +12,9 @@
     "admin": "Admin",
     "login": "Log in",
     "register": "Get started",
-    "logout": "Log out"
+    "logout": "Log out",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu"
   },
   "language": {
     "label": "Language",

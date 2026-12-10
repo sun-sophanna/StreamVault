@@ -1,196 +1,231 @@
-import { useState, type FormEvent } from "react";
-import { Link, NavLink, useNavigate } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { NavLink, Link, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { UserRole } from "@streamvault/shared";
 import { useAuth } from "../features/auth/AuthProvider";
-import { LanguageSwitcher } from "./LanguageSwitcher";
-import { ThemeSwitcher } from "./ThemeSwitcher";
 import { useSiteSettings } from "../features/settings/SiteConfigProvider";
 import { useTheme } from "../features/settings/ThemeProvider";
 import { imageUrl } from "../features/catalog/catalogUtils";
-import { useCatalogGenres } from "../features/catalog/api/hooks";
-import { catalogLanguage } from "../features/catalog/catalogUtils";
-
-const navClass = ({ isActive }: { isActive: boolean }) =>
-  isActive ? "text-foreground" : "text-muted transition hover:text-foreground";
+import { LanguageSwitcher } from "./LanguageSwitcher";
+import { ThemeSwitcher } from "./ThemeSwitcher";
+import { GenresMenu } from "./GenresMenu";
+import { SearchOverlay } from "./SearchOverlay";
 
 export function Navbar() {
   const { t, i18n } = useTranslation("common");
   const { branding, menu } = useSiteSettings();
   const { resolved } = useTheme();
-  const language = i18n.resolvedLanguage?.startsWith("en") ? "en" : "km";
-  const logoId = resolved === "light" ? branding.logoLight : branding.logoDark;
-  const genres = useCatalogGenres(catalogLanguage(language));
   const { user, status, logout } = useAuth();
-  const navigate = useNavigate();
-  const [search, setSearch] = useState("");
-  const [menuOpen, setMenuOpen] = useState(false);
+  const lang = i18n.resolvedLanguage?.startsWith("en") ? "en" : "km";
+  const logo = resolved === "light" ? branding.logoLight : branding.logoDark;
+  const [scrolled, setScrolled] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const profile = useRef<HTMLDivElement>(null);
+  const location = useLocation();
+  const reduce = useReducedMotion();
   const canAdmin =
     user?.role === UserRole.Admin || user?.role === UserRole.Editor;
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    navigate(
-      search.trim()
-        ? `/search?q=${encodeURIComponent(search.trim())}`
-        : "/search",
+  useEffect(() => {
+    const update = () => setScrolled(window.scrollY > 16);
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => window.removeEventListener("scroll", update);
+  }, []);
+  useEffect(() => {
+    setDrawerOpen(false);
+    setProfileOpen(false);
+    setSearchOpen(false);
+  }, [location.pathname]);
+  useEffect(() => {
+    if (!profileOpen && !drawerOpen) return;
+    const outside = (event: PointerEvent) => {
+      if (profileOpen && !profile.current?.contains(event.target as Node))
+        setProfileOpen(false);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setProfileOpen(false);
+        setDrawerOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [profileOpen, drawerOpen]);
+  const links = menu.links.filter((link) => link.enabled);
+  const renderLink = (link: (typeof links)[number], mobile: boolean) =>
+    link.external ? (
+      <a
+        key={link.id}
+        href={link.href}
+        target="_blank"
+        rel="noreferrer"
+        className="sv-nav-link"
+        onClick={() => mobile && setDrawerOpen(false)}
+      >
+        {link.label[lang]}
+      </a>
+    ) : (
+      <NavLink
+        key={link.id}
+        to={link.href}
+        end={link.href === "/"}
+        className={({ isActive }) =>
+          `sv-nav-link ${isActive ? "sv-nav-active" : ""}`
+        }
+        onClick={() => mobile && setDrawerOpen(false)}
+      >
+        {link.label[lang]}
+      </NavLink>
     );
-    setMenuOpen(false);
-  };
   return (
-    <header className="sticky top-0 z-50 border-b border-[var(--sv-border)] bg-[var(--sv-bg)]/80 shadow-[0_8px_32px_rgba(0,0,0,.18)] backdrop-blur-xl">
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-3 px-5 py-3 sm:px-8 lg:px-12">
-        <Link to="/" className="group flex shrink-0 items-center gap-2.5">
-          {logoId ? (
-            <img
-              src={imageUrl(logoId, "image")}
-              alt=""
-              className="size-9 rounded-xl object-contain"
-            />
-          ) : (
-            <span className="grid size-9 place-items-center rounded-xl bg-accent text-[var(--sv-on-accent)] shadow-[0_0_24px_rgba(109,74,255,.4)]">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                aria-hidden="true"
-                className="size-5"
-              >
-                <path d="m8 5 11 7-11 7V5Z" fill="currentColor" />
-              </svg>
-            </span>
-          )}
-          <span className="text-lg font-bold tracking-tight text-foreground">
-            {branding.siteName || t("brand")}
-          </span>
-        </Link>
-        <nav
-          className="order-3 flex w-full items-center gap-5 overflow-x-auto text-sm font-medium sm:gap-6 lg:order-none lg:w-auto"
-          aria-label={t("nav.main")}
-        >
-          {menu.links
-            .filter((link) => link.enabled)
-            .map((link) =>
-              link.external ? (
-                <a
-                  key={link.id}
-                  href={link.href}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-muted transition hover:text-foreground"
-                >
-                  {link.label[language]}
-                </a>
-              ) : (
-                <NavLink
-                  key={link.id}
-                  to={link.href}
-                  end={link.href === "/"}
-                  className={navClass}
-                >
-                  {link.label[language]}
-                </NavLink>
-              ),
-            )}
-          {menu.showGenreMegaMenu && (
-            <details className="group relative">
-              <summary className="cursor-pointer text-muted hover:text-foreground">
-                {t("site.genres")}
-              </summary>
-              <div className="absolute left-0 top-8 z-20 grid max-h-80 min-w-48 gap-1 overflow-y-auto rounded-2xl border border-[var(--sv-border)] bg-surface p-3 shadow-xl">
-                {genres.data?.map((genre) => (
-                  <Link
-                    key={genre.id}
-                    to={`/search?genre=${encodeURIComponent(genre.slug)}`}
-                    className="rounded-lg px-3 py-2 text-sm hover:bg-[var(--sv-surface-raised)]"
-                  >
-                    {genre.name}
-                  </Link>
-                ))}
-              </div>
-            </details>
-          )}
-          {canAdmin && (
-            <NavLink to="/admin" className={navClass}>
-              {t("nav.admin")}
-            </NavLink>
-          )}
-        </nav>
-        <div className="ml-auto flex items-center gap-2 sm:gap-3">
-          <form
-            onSubmit={submit}
-            className="hidden items-center rounded-full border border-white/15 bg-white/5 px-3 py-1.5 focus-within:border-[#6d4aff] sm:flex"
-          >
-            <button
-              type="submit"
-              aria-label={t("nav.search")}
-              className="text-zinc-400 hover:text-white"
-            >
-              ⌕
-            </button>
-            <input
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              aria-label={t("nav.search")}
-              placeholder={t("nav.search")}
-              className="w-24 bg-transparent px-2 text-sm outline-none placeholder:text-zinc-500 lg:w-36"
-            />
-          </form>
+    <>
+      <header className={`sv-navbar ${scrolled ? "sv-navbar-scrolled" : ""}`}>
+        <div className="sv-navbar-inner">
           <Link
-            to="/search"
-            aria-label={t("nav.search")}
-            className="text-xl sm:hidden"
+            to="/"
+            className="sv-brand"
+            aria-label={branding.siteName || t("brand")}
           >
-            ⌕
+            {logo ? (
+              <img src={imageUrl(logo, "image")} alt="" />
+            ) : (
+              <span className="sv-brand-mark" aria-hidden="true">
+                ▶
+              </span>
+            )}
+            <span>{branding.siteName || t("brand")}</span>
           </Link>
-          <LanguageSwitcher />
-          <ThemeSwitcher />
-          {status === "authenticated" ? (
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setMenuOpen(!menuOpen)}
-                aria-label={t("nav.profile")}
-                aria-expanded={menuOpen}
-                className="grid size-9 place-items-center rounded-full bg-[#6d4aff]/25 font-semibold text-[#d0c5ff] ring-1 ring-[#6d4aff]/45"
-              >
-                {user?.email.charAt(0).toUpperCase()}
-              </button>
-              {menuOpen && (
-                <div className="absolute right-0 top-11 z-10 min-w-44 rounded-2xl border border-white/15 bg-[#1b1826] p-2 shadow-2xl">
-                  <p className="truncate px-3 py-2 text-xs text-zinc-400">
-                    {user?.email}
-                  </p>
-                  {canAdmin && (
-                    <Link
-                      to="/admin"
-                      onClick={() => setMenuOpen(false)}
-                      className="block rounded-xl px-3 py-2 text-sm hover:bg-white/10"
-                    >
-                      {t("nav.admin")}
-                    </Link>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      void logout();
-                    }}
-                    className="w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-white/10"
-                  >
-                    {t("nav.logout")}
-                  </button>
-                </div>
-              )}
-            </div>
-          ) : status === "anonymous" ? (
-            <Link
-              to="/login"
-              className="rounded-full bg-[#6d4aff] px-4 py-2 text-xs font-semibold hover:bg-[#8062ff] sm:text-sm"
+          <nav className="sv-desktop-nav" aria-label={t("nav.main")}>
+            {links.map((link) => renderLink(link, false))}
+            {menu.showGenreMegaMenu && <GenresMenu />}
+          </nav>
+          <div className="sv-nav-actions">
+            <button
+              type="button"
+              className="sv-icon-button"
+              onClick={() => setSearchOpen(true)}
+              aria-label={t("nav.search")}
             >
-              {t("nav.login")}
-            </Link>
-          ) : null}
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="10.8" cy="10.8" r="6.6" />
+                <path d="m16 16 5 5" />
+              </svg>
+            </button>
+            <div className="sv-desktop-control">
+              <LanguageSwitcher />
+            </div>
+            <div className="sv-desktop-control">
+              <ThemeSwitcher />
+            </div>
+            {status === "authenticated" ? (
+              <div ref={profile} className="sv-profile-anchor">
+                <button
+                  type="button"
+                  className="sv-avatar"
+                  onClick={() => setProfileOpen((value) => !value)}
+                  aria-label={t("nav.profile")}
+                  aria-expanded={profileOpen}
+                >
+                  {user?.email.charAt(0).toUpperCase()}
+                </button>
+                <AnimatePresence>
+                  {profileOpen && (
+                    <motion.div
+                      className="sv-profile-menu"
+                      initial={reduce ? false : { opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={reduce ? undefined : { opacity: 0, y: 6 }}
+                    >
+                      <p>{user?.email}</p>
+                      <Link to="/my-list" onClick={() => setProfileOpen(false)}>
+                        {t("nav.myList")}
+                      </Link>
+                      {canAdmin && (
+                        <Link to="/admin" onClick={() => setProfileOpen(false)}>
+                          {t("nav.admin")}
+                        </Link>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setProfileOpen(false);
+                          void logout();
+                        }}
+                      >
+                        {t("nav.logout")}
+                      </button>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            ) : status === "anonymous" ? (
+              <Link
+                to="/login"
+                className="sv-pill sv-pill-accent sv-login-link"
+              >
+                {t("nav.login")}
+              </Link>
+            ) : null}
+            <button
+              type="button"
+              className="sv-icon-button sv-mobile-trigger"
+              onClick={() => setDrawerOpen((value) => !value)}
+              aria-label={drawerOpen ? t("nav.closeMenu") : t("nav.openMenu")}
+              aria-expanded={drawerOpen}
+              aria-controls="sv-mobile-drawer"
+            >
+              {drawerOpen ? "×" : "☰"}
+            </button>
+          </div>
         </div>
-      </div>
-    </header>
+        <AnimatePresence>
+          {drawerOpen && (
+            <motion.nav
+              id="sv-mobile-drawer"
+              className="sv-mobile-drawer"
+              aria-label={t("nav.main")}
+              initial={reduce ? false : { height: 0, opacity: 0 }}
+              animate={{ height: "auto", opacity: 1 }}
+              exit={reduce ? undefined : { height: 0, opacity: 0 }}
+            >
+              {links.map((link) => renderLink(link, true))}
+              {menu.showGenreMegaMenu && (
+                <GenresMenu mobile onNavigate={() => setDrawerOpen(false)} />
+              )}
+              {status === "anonymous" && (
+                <Link
+                  to="/login"
+                  className="sv-nav-link"
+                  onClick={() => setDrawerOpen(false)}
+                >
+                  {t("nav.login")}
+                </Link>
+              )}
+              {canAdmin && (
+                <Link
+                  to="/admin"
+                  className="sv-nav-link"
+                  onClick={() => setDrawerOpen(false)}
+                >
+                  {t("nav.admin")}
+                </Link>
+              )}
+              <div className="sv-mobile-controls">
+                <LanguageSwitcher />
+                <ThemeSwitcher />
+              </div>
+            </motion.nav>
+          )}
+        </AnimatePresence>
+      </header>
+      <SearchOverlay open={searchOpen} onClose={() => setSearchOpen(false)} />
+    </>
   );
 }

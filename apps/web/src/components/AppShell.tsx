@@ -1,4 +1,5 @@
-import { Outlet } from "react-router-dom";
+import { useLocation, useOutlet } from "react-router-dom";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useTranslation } from "react-i18next";
 import { Navbar } from "./Navbar";
 import { useSiteSettings } from "../features/settings/SiteConfigProvider";
@@ -9,6 +10,9 @@ export function AppShell() {
   const { i18n } = useTranslation();
   const { access, branding, socialFooter } = useSiteSettings();
   const [dismissed, setDismissed] = useState(false);
+  const location = useLocation();
+  const outlet = useOutlet();
+  const reduce = useReducedMotion();
   const lang = i18n.resolvedLanguage?.startsWith("en") ? "en" : "km";
   const now = Date.now();
   const announcement = access.announcement;
@@ -32,7 +36,17 @@ export function AppShell() {
           </button>
         </aside>
       )}
-      <Outlet />
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          key={location.pathname}
+          initial={reduce ? false : { opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={reduce ? undefined : { opacity: 0, y: -8 }}
+          transition={{ duration: 0.22 }}
+        >
+          {outlet}
+        </motion.div>
+      </AnimatePresence>
       <footer className="border-t border-[var(--sv-border)] px-5 py-8 text-center text-sm text-muted">
         <p>
           {socialFooter.footerText[lang] ||

@@ -16,32 +16,66 @@ import { catalogLanguage, imageUrl } from "./catalogUtils";
 import { CatalogEmpty, CatalogError } from "./CatalogStates";
 import { PosterRow, PosterSkeleton } from "./CatalogCards";
 import { useSiteSettings } from "../settings/SiteConfigProvider";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import {
+  motion,
+  useReducedMotion,
+  useScroll,
+  useTransform,
+} from "framer-motion";
+import { useCatalogDetail } from "./api/hooks";
 
 function HeroBanner({ item, title }: { item: CatalogMedia; title?: string }) {
   const { t, i18n } = useTranslation("catalog");
   const lang: SupportedLanguage = i18n.language.startsWith("en") ? "en" : "km";
   const image = item.backdropFileId ?? item.posterFileId;
+  const detail = useCatalogDetail(item.slug, catalogLanguage(i18n.language));
+  const logo = detail.data?.gallery.find((entry) => entry.kind === "logo");
+  const reduce = useReducedMotion();
+  const target = useRef<HTMLElement>(null);
+  const { scrollYProgress } = useScroll({
+    target,
+    offset: ["start end", "end start"],
+  });
+  const offset = useTransform(scrollYProgress, [0, 1], [-28, 28]);
   return (
-    <section className="hero-banner relative isolate min-h-[470px] overflow-hidden rounded-[2rem] border border-white/10 bg-gradient-to-br from-[#392965] via-[#171322] to-[#09090d] shadow-[0_22px_70px_rgba(0,0,0,.35)] sm:min-h-[520px]">
+    <section
+      ref={target}
+      className="hero-banner relative isolate min-h-[470px] overflow-hidden rounded-[2rem] border border-white/10 bg-gradient-to-br from-[#392965] via-[#171322] to-[#09090d] shadow-[0_22px_70px_rgba(0,0,0,.35)] sm:min-h-[520px]"
+      aria-roledescription={t("hero.carousel")}
+    >
       {image && (
-        <img
+        <motion.img
           src={imageUrl(image, item.backdropFileId ? "image" : "thumbnail")}
           alt=""
-          className="absolute inset-0 -z-20 h-full w-full object-cover opacity-70"
+          style={{ y: reduce ? 0 : offset }}
+          className="absolute inset-0 -z-20 h-[112%] w-full object-cover opacity-70"
         />
       )}
       <div
         aria-hidden="true"
         className="absolute inset-0 -z-10 bg-gradient-to-r from-[#09090d] via-[#09090d]/85 to-[#09090d]/20"
       />
-      <div className="flex min-h-[470px] max-w-2xl flex-col justify-end p-7 pb-10 sm:min-h-[520px] sm:p-12 lg:p-16">
+      <motion.div
+        initial={reduce ? false : { opacity: 0, y: 18 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4 }}
+        className="flex min-h-[470px] max-w-2xl flex-col justify-end p-7 pb-10 sm:min-h-[520px] sm:p-12 lg:p-16"
+      >
         <span className="mb-4 w-fit rounded-full border border-white/20 bg-white/10 px-4 py-1.5 text-xs font-semibold tracking-wide text-[#d1c7ff] backdrop-blur">
           {title || t("hero.featured")}
         </span>
-        <h1 className="max-w-xl text-4xl font-bold leading-[1.35] tracking-tight break-words sm:text-5xl lg:text-6xl">
-          {item.title}
-        </h1>
+        {logo ? (
+          <img
+            src={imageUrl(logo.fileId, "image")}
+            alt={item.title}
+            className="mb-3 max-h-28 max-w-80 object-contain object-left"
+          />
+        ) : (
+          <h1 className="max-w-xl text-4xl font-bold leading-[1.35] tracking-tight break-words sm:text-5xl lg:text-6xl">
+            {item.title}
+          </h1>
+        )}
         <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-semibold text-zinc-200">
           {item.year && <span>{formatNumber(item.year, lang)}</span>}
           <span>
@@ -53,6 +87,19 @@ function HeroBanner({ item, title }: { item: CatalogMedia; title?: string }) {
             </span>
           )}
         </div>
+        {detail.data?.genres.length ? (
+          <div className="mt-3 flex flex-wrap gap-2">
+            {detail.data.genres.slice(0, 3).map((genre) => (
+              <Link
+                key={genre.id}
+                to={`/genre/${encodeURIComponent(genre.slug)}`}
+                className="rounded-full border border-white/20 bg-black/30 px-3 py-1 text-xs text-white backdrop-blur"
+              >
+                {genre.name}
+              </Link>
+            ))}
+          </div>
+        ) : null}
         <p className="mt-5 line-clamp-3 max-w-lg text-sm leading-relaxed text-zinc-200 sm:text-base">
           {item.description}
         </p>
@@ -71,7 +118,7 @@ function HeroBanner({ item, title }: { item: CatalogMedia; title?: string }) {
             {t("actions.moreInfo")}
           </Link>
         </div>
-      </div>
+      </motion.div>
     </section>
   );
 }
@@ -92,7 +139,7 @@ function GenreRow({
     <PosterRow
       title={title || genre.name}
       items={items}
-      moreTo={`/search?genre=${encodeURIComponent(genre.slug)}`}
+      moreTo={`/genre/${encodeURIComponent(genre.slug)}`}
     />
   );
 }
@@ -128,6 +175,7 @@ function CuratedCollectionRow({
     <PosterRow
       title={title || collection.data.title}
       items={collection.data.media}
+      moreTo={`/collection/${encodeURIComponent(slug)}`}
     />
   );
 }
@@ -141,25 +189,71 @@ function HeroCarousel({
 }) {
   const { t } = useTranslation("catalog");
   const [index, setIndex] = useState(0);
+  const [progress, setProgress] = useState(0);
+  const progressRef = useRef(0);
+  const [paused, setPaused] = useState(false);
+  const reduce = useReducedMotion();
   useEffect(() => {
-    if (items.length < 2) return;
-    const timer = window.setInterval(
-      () => setIndex((current) => (current + 1) % items.length),
-      8000,
-    );
+    if (items.length < 2 || reduce || paused) return;
+    const timer = window.setInterval(() => {
+      if (document.hidden) return;
+      progressRef.current += 0.0125;
+      if (progressRef.current >= 1) {
+        progressRef.current = 0;
+        setIndex((value) => (value + 1) % items.length);
+      }
+      setProgress(progressRef.current);
+    }, 100);
     return () => window.clearInterval(timer);
-  }, [items.length]);
+  }, [items.length, paused, reduce]);
   if (!items.length) return null;
   return (
-    <div className="relative">
+    <div
+      className="relative"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocusCapture={() => setPaused(true)}
+      onBlurCapture={() => setPaused(false)}
+    >
       <HeroBanner item={items[index % items.length]!} title={title} />
       {items.length > 1 && (
-        <div className="absolute bottom-5 right-5 z-10 flex gap-2">
+        <div className="absolute bottom-5 right-5 z-10 flex items-center gap-2">
+          <div className="flex gap-1.5" aria-label={t("hero.slides")}>
+            {items.map((slide, position) => (
+              <button
+                key={slide.id}
+                type="button"
+                className="sv-hero-dot"
+                onClick={() => {
+                  setIndex(position);
+                  progressRef.current = 0;
+                  setProgress(0);
+                }}
+                aria-label={t("hero.slide", { number: position + 1 })}
+                aria-current={position === index ? "true" : undefined}
+              >
+                <span
+                  style={{
+                    width:
+                      position === index
+                        ? `${Math.max(8, progress * 100)}%`
+                        : position < index
+                          ? "100%"
+                          : "0%",
+                  }}
+                />
+              </button>
+            ))}
+          </div>
           <button
             type="button"
-            onClick={() =>
-              setIndex((current) => (current - 1 + items.length) % items.length)
-            }
+            onClick={() => {
+              progressRef.current = 0;
+              setProgress(0);
+              setIndex(
+                (current) => (current - 1 + items.length) % items.length,
+              );
+            }}
             aria-label={t("hero.previous")}
             className="grid size-9 place-items-center rounded-full bg-black/60 text-white"
           >
@@ -167,7 +261,11 @@ function HeroCarousel({
           </button>
           <button
             type="button"
-            onClick={() => setIndex((current) => (current + 1) % items.length)}
+            onClick={() => {
+              progressRef.current = 0;
+              setProgress(0);
+              setIndex((current) => (current + 1) % items.length);
+            }}
             aria-label={t("hero.next")}
             className="grid size-9 place-items-center rounded-full bg-black/60 text-white"
           >

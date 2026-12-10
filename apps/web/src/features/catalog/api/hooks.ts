@@ -5,7 +5,56 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { UserLocale } from "@streamvault/shared";
-import { catalogApi, type BrowseParams } from "./catalogApi";
+import {
+  catalogApi,
+  type BrowseParams,
+  type CatalogSearchParams,
+} from "./catalogApi";
+
+export const useCatalogSearch = (params: CatalogSearchParams) =>
+  useInfiniteQuery({
+    queryKey: ["catalog-search", params],
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) =>
+      catalogApi.search({ ...params, page: pageParam }),
+    getNextPageParam: (last) =>
+      last.page * last.limit < last.total ? last.page + 1 : undefined,
+  });
+export const useCatalogSuggest = (q: string, lang: UserLocale) =>
+  useQuery({
+    queryKey: ["catalog-suggest", q, lang],
+    queryFn: () => catalogApi.suggest(q, lang),
+    enabled: q.trim().length >= 2,
+    staleTime: 30_000,
+  });
+export const useCatalogSearchHistory = (enabled: boolean) =>
+  useQuery({
+    queryKey: ["catalog-search-history"],
+    queryFn: catalogApi.searchHistory,
+    enabled,
+    staleTime: 0,
+  });
+export const useClearCatalogSearchHistory = () => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: catalogApi.clearSearchHistory,
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ["catalog-search-history"] });
+    },
+  });
+};
+export const useCatalogTrendingSearches = () =>
+  useQuery({
+    queryKey: ["catalog-trending-searches"],
+    queryFn: catalogApi.trendingSearches,
+    staleTime: 60_000,
+  });
+export const useCatalogGenreTree = (lang: UserLocale) =>
+  useQuery({
+    queryKey: ["catalog-genre-tree", lang],
+    queryFn: () => catalogApi.genreTree(lang),
+    staleTime: 60_000,
+  });
 
 export const useCatalogHome = (lang: UserLocale, userId: string | null) =>
   useQuery({

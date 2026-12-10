@@ -1,4 +1,9 @@
-import { MediaType, UserLocale } from "@streamvault/shared";
+import {
+  AgeRating,
+  MediaType,
+  QualityBadge,
+  UserLocale,
+} from "@streamvault/shared";
 import { api } from "../../../lib/apiClient";
 
 export interface CatalogMedia {
@@ -14,6 +19,16 @@ export interface CatalogMedia {
   title: string;
   description: string;
   locale: UserLocale | null;
+  originalTitle?: string | null;
+  runtimeMinutes?: number | null;
+  country?: string | null;
+  originalLanguage?: string | null;
+  audioLanguages?: string[];
+  subtitleLanguages?: string[];
+  qualityBadges?: QualityBadge[];
+  ageRating?: AgeRating | null;
+  trailerUrl?: string | null;
+  trailerFileId?: string | null;
 }
 
 export interface ContinueItem extends CatalogMedia {
@@ -58,6 +73,19 @@ export interface CatalogSubtitle {
 export interface CatalogDetail extends CatalogMedia {
   genres: CatalogGenre[];
   subtitles: CatalogSubtitle[];
+  gallery: Array<{
+    id: string;
+    fileId: string;
+    kind: string;
+    caption: string;
+    sortOrder: number;
+  }>;
+  people: Array<{
+    person: { id: string; name: string; photoFileId: string | null };
+    role: string;
+    characterName: string | null;
+  }>;
+  tags: Array<{ id: string; slug: string; name: string }>;
 }
 export interface CatalogEpisode {
   id: string;
@@ -69,6 +97,7 @@ export interface CatalogEpisode {
   description: string;
   locale: UserLocale | null;
   subtitles: CatalogSubtitle[];
+  gallery?: CatalogDetail["gallery"];
 }
 export interface CatalogSeason {
   id: string;
@@ -84,6 +113,56 @@ export interface BrowseParams {
   q?: string;
   limit?: number;
 }
+export interface CatalogSearchParams {
+  lang: UserLocale;
+  q?: string;
+  type?: MediaType;
+  genreIds?: string[];
+  subgenreIds?: string[];
+  tagIds?: string[];
+  yearFrom?: number;
+  yearTo?: number;
+  ratingMin?: number;
+  country?: string;
+  language?: string;
+  audioLanguage?: string;
+  subtitleLanguage?: string;
+  quality?: QualityBadge;
+  ageRating?: AgeRating;
+  sort?: "relevance" | "newest" | "rating" | "popular" | "title";
+  limit?: number;
+}
+export interface CatalogFacet {
+  count: number;
+  id?: string;
+  slug?: string;
+  year?: number;
+  country?: string;
+  quality?: string;
+}
+export interface CatalogSearchPage extends CatalogPage {
+  facets: {
+    genres: CatalogFacet[];
+    years: CatalogFacet[];
+    countries: CatalogFacet[];
+    qualities: CatalogFacet[];
+  };
+}
+export interface CatalogGenreNode extends CatalogGenre {
+  parentId: string | null;
+  count: number;
+  subgenres: CatalogGenreNode[];
+}
+export interface CatalogSuggestion {
+  kind: "title" | "person";
+  id: string;
+  slug: string | null;
+  label: string;
+}
+export interface CatalogSearchHistory {
+  query: string;
+  createdAt: string;
+}
 export interface ProgressInput {
   mediaId: string;
   episodeId?: string | null;
@@ -91,6 +170,39 @@ export interface ProgressInput {
 }
 
 export const catalogApi = {
+  search: async (params: CatalogSearchParams & { page: number }) =>
+    (
+      await api.get<CatalogSearchPage>("/catalog/search", {
+        params: {
+          ...params,
+          genreIds: params.genreIds?.join(","),
+          subgenreIds: params.subgenreIds?.join(","),
+          tagIds: params.tagIds?.join(","),
+        },
+      })
+    ).data,
+  suggest: async (q: string, lang: UserLocale) =>
+    (
+      await api.get<CatalogSuggestion[]>("/catalog/suggest", {
+        params: { q, lang },
+      })
+    ).data,
+  searchHistory: async () =>
+    (await api.get<CatalogSearchHistory[]>("/catalog/search/history")).data,
+  clearSearchHistory: async () =>
+    (await api.delete<void>("/catalog/search/history")).data,
+  trendingSearches: async () =>
+    (
+      await api.get<Array<{ query: string; count: number }>>(
+        "/catalog/search/trending",
+      )
+    ).data,
+  genreTree: async (lang: UserLocale) =>
+    (
+      await api.get<CatalogGenreNode[]>("/catalog/genres/tree", {
+        params: { lang },
+      })
+    ).data,
   collectionBySlug: async (slug: string, lang: UserLocale) =>
     (
       await api.get<CatalogCollection>(

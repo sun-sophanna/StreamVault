@@ -12,7 +12,9 @@
     "admin": "គ្រប់គ្រង",
     "login": "ចូលគណនី",
     "register": "ចាប់ផ្តើម",
-    "logout": "ចាកចេញ"
+    "logout": "ចាកចេញ",
+    "openMenu": "បើកម៉ឺនុយ",
+    "closeMenu": "បិទម៉ឺនុយ"
   },
   "language": {
     "label": "ភាសា",

@@ -6,28 +6,15 @@ import { BrowserRouter, Route, Routes } from "react-router-dom";
 import "./i18n";
 import { AppShell } from "./components/AppShell";
 import { NotFoundPage } from "./components/NotFoundPage";
-import { AdminPage } from "./features/admin/AdminPage";
 import { AuthProvider } from "./features/auth/AuthProvider";
-import { LoginPage } from "./features/auth/LoginPage";
 import { ProtectedRoute } from "./features/auth/ProtectedRoute";
-import { RegisterPage } from "./features/auth/RegisterPage";
-import { CatalogHomePage } from "./features/catalog/CatalogHomePage";
-import {
-  CatalogBrowsePage,
-  CatalogSearchPage,
-} from "./features/catalog/BrowsePages";
-import { TitlePage } from "./features/catalog/TitlePage";
-import { MyListPage } from "./features/catalog/MyListPage";
-import { WatchPage } from "./features/player/WatchPage";
 import { MediaType } from "@streamvault/shared";
-import { ImportPage } from "./features/import/ImportPage";
-import { LibraryPage } from "./features/files/LibraryPage";
 import "./styles.css";
 import { SiteConfigProvider } from "./features/settings/SiteConfigProvider";
 import { siteConfigApi } from "./features/settings/api/siteConfigApi";
 import { siteConfigKey } from "./features/settings/api/hooks";
 import { applyTheme } from "./features/settings/ThemeProvider";
-import { SettingsPage } from "./features/settings/SettingsPage";
+import { MotionConfig } from "framer-motion";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -40,9 +27,64 @@ const queryClient = new QueryClient({
     mutations: { retry: 0 },
   },
 });
+const LoginPage = React.lazy(async () => ({
+  default: (await import("./features/auth/LoginPage")).LoginPage,
+}));
+const RegisterPage = React.lazy(async () => ({
+  default: (await import("./features/auth/RegisterPage")).RegisterPage,
+}));
+const AdminPage = React.lazy(async () => ({
+  default: (await import("./features/admin/AdminPage")).AdminPage,
+}));
+const ImportPage = React.lazy(async () => ({
+  default: (await import("./features/import/ImportPage")).ImportPage,
+}));
+const LibraryPage = React.lazy(async () => ({
+  default: (await import("./features/files/LibraryPage")).LibraryPage,
+}));
+const SettingsPage = React.lazy(async () => ({
+  default: (await import("./features/settings/SettingsPage")).SettingsPage,
+}));
 const MediaListPage = React.lazy(async () => ({
   default: (await import("./features/admin/MediaListPage")).MediaListPage,
 }));
+const CatalogHomePage = React.lazy(async () => ({
+  default: (await import("./features/catalog/CatalogHomePage")).CatalogHomePage,
+}));
+const CatalogBrowsePage = React.lazy(async () => ({
+  default: (await import("./features/catalog/BrowsePages")).CatalogBrowsePage,
+}));
+const CatalogSearchPage = React.lazy(async () => ({
+  default: (await import("./features/catalog/SearchPage")).CatalogSearchPage,
+}));
+const GenrePage = React.lazy(async () => ({
+  default: (await import("./features/catalog/ExtraBrowsePages")).GenrePage,
+}));
+const CollectionPage = React.lazy(async () => ({
+  default: (await import("./features/catalog/ExtraBrowsePages")).CollectionPage,
+}));
+const TitlePage = React.lazy(async () => ({
+  default: (await import("./features/catalog/TitlePage")).TitlePage,
+}));
+const MyListPage = React.lazy(async () => ({
+  default: (await import("./features/catalog/MyListPage")).MyListPage,
+}));
+const WatchPage = React.lazy(async () => ({
+  default: (await import("./features/player/WatchPage")).WatchPage,
+}));
+function PublicRouteLoading() {
+  const { t } = useTranslation("catalog");
+  return (
+    <main
+      className="sv-page"
+      role="status"
+      aria-label={t("states.loadingMore")}
+    >
+      <div className="sv-skeleton sv-route-skeleton" />
+      <div className="sv-skeleton sv-route-skeleton-small" />
+    </main>
+  );
+}
 const MediaEditorPage = React.lazy(async () => ({
   default: (await import("./features/admin/MediaEditorPage")).MediaEditorPage,
 }));
@@ -80,86 +122,169 @@ async function renderApp(): Promise<void> {
   }
   ReactDOM.createRoot(root!).render(
     <React.StrictMode>
-      <QueryClientProvider client={queryClient}>
-        <BrowserRouter>
-          <AuthProvider>
-            <SiteConfigProvider>
-              <Routes>
-                <Route element={<AppShell />}>
-                  <Route index element={<CatalogHomePage />} />
-                  <Route
-                    path="movies"
-                    element={<CatalogBrowsePage type={MediaType.Movie} />}
-                  />
-                  <Route
-                    path="series"
-                    element={<CatalogBrowsePage type={MediaType.Series} />}
-                  />
-                  <Route path="search" element={<CatalogSearchPage />} />
-                  <Route path="title/:slug" element={<TitlePage />} />
-                  <Route path="watch/:slug" element={<WatchPage />} />
-                  <Route path="my-list" element={<MyListPage />} />
-                  <Route path="login" element={<LoginPage />} />
-                  <Route path="register" element={<RegisterPage />} />
-                  <Route
-                    path="admin/*"
-                    element={
-                      <ProtectedRoute>
-                        <AdminPage />
-                      </ProtectedRoute>
-                    }
-                  />
-                  <Route
-                    path="admin/import"
-                    element={
-                      <ProtectedRoute>
-                        <ImportPage />
-                      </ProtectedRoute>
-                    }
-                  />
-                  <Route
-                    path="admin/library"
-                    element={
-                      <ProtectedRoute>
-                        <LibraryPage />
-                      </ProtectedRoute>
-                    }
-                  />
-                  <Route
-                    path="admin/settings"
-                    element={
-                      <ProtectedRoute>
-                        <SettingsPage />
-                      </ProtectedRoute>
-                    }
-                  />
-                  <Route
-                    path="admin/media"
-                    element={
-                      <ProtectedRoute>
-                        <React.Suspense fallback={<MediaRouteLoading />}>
-                          <MediaListPage />
+      <MotionConfig reducedMotion="user">
+        <QueryClientProvider client={queryClient}>
+          <BrowserRouter>
+            <AuthProvider>
+              <SiteConfigProvider>
+                <Routes>
+                  <Route element={<AppShell />}>
+                    <Route
+                      index
+                      element={
+                        <React.Suspense fallback={<PublicRouteLoading />}>
+                          <CatalogHomePage />
                         </React.Suspense>
-                      </ProtectedRoute>
-                    }
-                  />
-                  <Route
-                    path="admin/media/:id"
-                    element={
-                      <ProtectedRoute>
-                        <React.Suspense fallback={<MediaRouteLoading />}>
-                          <MediaEditorPage />
+                      }
+                    />
+                    <Route
+                      path="movies"
+                      element={
+                        <React.Suspense fallback={<PublicRouteLoading />}>
+                          <CatalogBrowsePage type={MediaType.Movie} />
                         </React.Suspense>
-                      </ProtectedRoute>
-                    }
-                  />
-                  <Route path="*" element={<NotFoundPage />} />
-                </Route>
-              </Routes>
-            </SiteConfigProvider>
-          </AuthProvider>
-        </BrowserRouter>
-      </QueryClientProvider>
+                      }
+                    />
+                    <Route
+                      path="series"
+                      element={
+                        <React.Suspense fallback={<PublicRouteLoading />}>
+                          <CatalogBrowsePage type={MediaType.Series} />
+                        </React.Suspense>
+                      }
+                    />
+                    <Route
+                      path="search"
+                      element={
+                        <React.Suspense fallback={<PublicRouteLoading />}>
+                          <CatalogSearchPage />
+                        </React.Suspense>
+                      }
+                    />
+                    <Route
+                      path="genre/:slug"
+                      element={
+                        <React.Suspense fallback={<PublicRouteLoading />}>
+                          <GenrePage />
+                        </React.Suspense>
+                      }
+                    />
+                    <Route
+                      path="collection/:slug"
+                      element={
+                        <React.Suspense fallback={<PublicRouteLoading />}>
+                          <CollectionPage />
+                        </React.Suspense>
+                      }
+                    />
+                    <Route
+                      path="title/:slug"
+                      element={
+                        <React.Suspense fallback={<PublicRouteLoading />}>
+                          <TitlePage />
+                        </React.Suspense>
+                      }
+                    />
+                    <Route
+                      path="watch/:slug"
+                      element={
+                        <React.Suspense fallback={<PublicRouteLoading />}>
+                          <WatchPage />
+                        </React.Suspense>
+                      }
+                    />
+                    <Route
+                      path="my-list"
+                      element={
+                        <React.Suspense fallback={<PublicRouteLoading />}>
+                          <MyListPage />
+                        </React.Suspense>
+                      }
+                    />
+                    <Route
+                      path="login"
+                      element={
+                        <React.Suspense fallback={<PublicRouteLoading />}>
+                          <LoginPage />
+                        </React.Suspense>
+                      }
+                    />
+                    <Route
+                      path="register"
+                      element={
+                        <React.Suspense fallback={<PublicRouteLoading />}>
+                          <RegisterPage />
+                        </React.Suspense>
+                      }
+                    />
+                    <Route
+                      path="admin/*"
+                      element={
+                        <ProtectedRoute>
+                          <React.Suspense fallback={<MediaRouteLoading />}>
+                            <AdminPage />
+                          </React.Suspense>
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path="admin/import"
+                      element={
+                        <ProtectedRoute>
+                          <React.Suspense fallback={<MediaRouteLoading />}>
+                            <ImportPage />
+                          </React.Suspense>
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path="admin/library"
+                      element={
+                        <ProtectedRoute>
+                          <React.Suspense fallback={<MediaRouteLoading />}>
+                            <LibraryPage />
+                          </React.Suspense>
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path="admin/settings"
+                      element={
+                        <ProtectedRoute>
+                          <React.Suspense fallback={<MediaRouteLoading />}>
+                            <SettingsPage />
+                          </React.Suspense>
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path="admin/media"
+                      element={
+                        <ProtectedRoute>
+                          <React.Suspense fallback={<MediaRouteLoading />}>
+                            <MediaListPage />
+                          </React.Suspense>
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path="admin/media/:id"
+                      element={
+                        <ProtectedRoute>
+                          <React.Suspense fallback={<MediaRouteLoading />}>
+                            <MediaEditorPage />
+                          </React.Suspense>
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route path="*" element={<NotFoundPage />} />
+                  </Route>
+                </Routes>
+              </SiteConfigProvider>
+            </AuthProvider>
+          </BrowserRouter>
+        </QueryClientProvider>
+      </MotionConfig>
     </React.StrictMode>,
   );
 }

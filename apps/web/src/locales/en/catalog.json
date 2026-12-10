@@ -2,7 +2,10 @@
   "hero": {
     "featured": "Featured",
     "previous": "Previous featured title",
-    "next": "Next featured title"
+    "next": "Next featured title",
+    "carousel": "Featured titles carousel",
+    "slides": "Choose a featured title",
+    "slide": "Show slide {{number}}"
   },
   "meta": {
     "movie": "Movie",
@@ -24,7 +27,9 @@
     "trending": "Trending Now",
     "new": "New",
     "collection": "Collection",
-    "continueWatching": "Continue Watching"
+    "continueWatching": "Continue Watching",
+    "scrollBack": "Scroll posters backward",
+    "scrollForward": "Scroll posters forward"
   },
   "poster": {
     "fallback": "No poster"
@@ -53,19 +58,61 @@
     "title": "Search titles",
     "description": "Explore movies and series in your library.",
     "placeholder": "Search by title…",
-    "label": "Search titles"
+    "label": "Search titles",
+    "suggestions": "Suggestions",
+    "recent": "Recent searches",
+    "clearRecent": "Clear history",
+    "trending": "Trending searches",
+    "resultCount": "{{formatted}} results"
   },
   "filters": {
     "genre": "Genre",
     "allGenres": "All genres",
     "type": "Type",
-    "allTypes": "All types"
+    "allTypes": "All types",
+    "title": "Filters",
+    "clearAll": "Clear all",
+    "q": "Search",
+    "yearFrom": "From year",
+    "yearTo": "To year",
+    "yearRange": "Release year",
+    "from": "From",
+    "to": "To",
+    "ratingMin": "Minimum rating",
+    "country": "Country",
+    "countryHint": "Country code, e.g. KH",
+    "language": "Original language",
+    "languageHint": "Language code, e.g. km",
+    "audioLanguage": "Audio language",
+    "audioLanguageHint": "Language code, e.g. en",
+    "subtitleLanguage": "Subtitle language",
+    "subtitleLanguageHint": "Language code, e.g. en",
+    "quality": "Quality",
+    "ageRating": "Age rating",
+    "any": "Any",
+    "sort": "Sort by",
+    "sortOptions": {
+      "relevance": "Relevance",
+      "newest": "Newest",
+      "rating": "Rating",
+      "popular": "Popular",
+      "title": "Title"
+    }
   },
   "detail": {
     "episodes": "Episodes",
     "season": "Season {{number}}",
     "minutes": "{{number}} min",
-    "noEpisodes": "Episodes are coming soon."
+    "noEpisodes": "Episodes are coming soon.",
+    "gallery": "Screenshots",
+    "openGallery": "Open fullscreen gallery",
+    "screenshot": "Screenshot",
+    "galleryImage": "Show screenshot {{number}}",
+    "castCrew": "Cast & crew",
+    "chooseSeason": "Choose season",
+    "moreLikeThis": "More like this",
+    "trailer": "Watch trailer",
+    "roles": { "actor": "Actor", "director": "Director", "writer": "Writer" }
   },
   "list": {
     "eyebrow": "Saved for later",
