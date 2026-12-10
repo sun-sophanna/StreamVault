@@ -8,7 +8,8 @@ import request from "supertest";
 import { DataSource } from "typeorm";
 import { configureApp } from "../src/configure-app";
 import { FileEntity } from "../src/files/file.entity";
-import { WatchProgress } from "../src/media/media.entities";
+import { Media, WatchProgress } from "../src/media/media.entities";
+import { MediaService } from "../src/media/media.service";
 import { TelegramService } from "../src/telegram/telegram.service";
 
 let app: INestApplication;
@@ -305,4 +306,178 @@ test("series episodes and genre translations resolve with English fallback", asy
         item.slug === "test-series" && item.episodeId === episode.body.id,
     ),
   );
+});
+
+test("genre hierarchy, ordered gallery, curated collections, and scheduled publishing", async () => {
+  const server = app.getHttpServer();
+  const login = await request(server)
+    .post("/auth/login")
+    .send({ email: "catalog-admin@example.com", password: "password-123" })
+    .expect(200);
+  const auth = { Authorization: `Bearer ${login.body.accessToken}` };
+  const db = app.get(DataSource);
+  const video = await db.getRepository(FileEntity).save({
+    name: "feature.mp4",
+    size: "100",
+    mime: "video/mp4",
+    folderId: null,
+    channelId: null,
+    telegramMessageId: null,
+    status: FileStatus.Ready,
+  });
+  const imageFile = await db.getRepository(FileEntity).save({
+    name: "still.jpg",
+    size: "100",
+    mime: "image/jpeg",
+    folderId: null,
+    channelId: null,
+    telegramMessageId: null,
+    status: FileStatus.Ready,
+  });
+  const parent = await request(server)
+    .post("/admin/catalog/genres")
+    .set(auth)
+    .send({ slug: "cinema", sortOrder: 1, icon: "film" })
+    .expect(201);
+  const child = await request(server)
+    .post("/admin/catalog/genres")
+    .set(auth)
+    .send({ slug: "cinema-drama", parentId: parent.body.id, sortOrder: 2 })
+    .expect(201);
+  await request(server)
+    .post("/admin/catalog/genres")
+    .set(auth)
+    .send({ slug: "too-deep", parentId: child.body.id })
+    .expect(400);
+  const media = await request(server)
+    .post("/admin/catalog/media")
+    .set(auth)
+    .send({
+      type: "movie",
+      slug: "tree-film",
+      fileId: video.id,
+      originalTitle: "Original Film",
+      qualityBadges: ["HD", "FHD"],
+      ageRating: "PG-13",
+    })
+    .expect(201);
+  await request(server)
+    .put(`/admin/catalog/media/${media.body.id}/translations/en`)
+    .set(auth)
+    .send({ title: "Tree Film", description: "English description" })
+    .expect(200);
+  await request(server)
+    .put(`/admin/catalog/media/${media.body.id}/genres`)
+    .set(auth)
+    .send({ genreIds: [child.body.id] })
+    .expect(200);
+  await request(server)
+    .put(`/admin/catalog/media/${media.body.id}/publish`)
+    .set(auth)
+    .send({ isPublished: true })
+    .expect(200);
+  const filtered = await request(server)
+    .get("/catalog/media?genre=cinema&lang=km")
+    .expect(200);
+  assert.ok(
+    filtered.body.items.some(
+      (item: { id: string }) => item.id === media.body.id,
+    ),
+  );
+  const first = await request(server)
+    .post(`/admin/catalog/media/${media.body.id}/images`)
+    .set(auth)
+    .send({ fileId: imageFile.id, kind: "screenshot" })
+    .expect(201);
+  const second = await request(server)
+    .post(`/admin/catalog/media/${media.body.id}/images`)
+    .set(auth)
+    .send({ fileId: imageFile.id, kind: "backdrop" })
+    .expect(201);
+  await request(server)
+    .put(`/admin/catalog/images/${first.body.id}/captions/en`)
+    .set(auth)
+    .send({ caption: "English still" })
+    .expect(200);
+  await request(server)
+    .put(`/admin/catalog/media/${media.body.id}/images/order`)
+    .set(auth)
+    .send({ ids: [second.body.id, first.body.id] })
+    .expect(200);
+  await request(server)
+    .put(`/admin/catalog/media/${media.body.id}/images/order`)
+    .set(auth)
+    .send({ ids: [first.body.id] })
+    .expect(400);
+  const detail = await request(server)
+    .get("/catalog/media/tree-film?lang=km")
+    .expect(200);
+  assert.deepEqual(
+    detail.body.gallery.map((row: { id: string }) => row.id),
+    [second.body.id, first.body.id],
+  );
+  assert.equal(detail.body.gallery[1].caption, "English still");
+  assert.equal(detail.body.originalTitle, "Original Film");
+  const tag = await request(server).post("/admin/catalog/tags").set(auth)
+    .send({ slug: "award-winner" }).expect(201);
+  await request(server).put(`/admin/catalog/tags/${tag.body.id}/translations/en`).set(auth)
+    .send({ name: "Award Winner" }).expect(200);
+  await request(server).put(`/admin/catalog/media/${media.body.id}/tags`).set(auth)
+    .send({ ids: [tag.body.id] }).expect(200);
+  const person = await request(server).post("/admin/catalog/people").set(auth)
+    .send({ photoFileId: imageFile.id }).expect(201);
+  await request(server).put(`/admin/catalog/people/${person.body.id}/translations/en`).set(auth)
+    .send({ name: "Example Director" }).expect(200);
+  await request(server).put(`/admin/catalog/media/${media.body.id}/credits`).set(auth)
+    .send({ credits: [{ personId: person.body.id, role: "director", sortOrder: 0 }] }).expect(200);
+  const enriched = await request(server).get("/catalog/media/tree-film?lang=km").expect(200);
+  assert.equal(enriched.body.tags[0].name, "Award Winner");
+  assert.equal(enriched.body.people[0].person.name, "Example Director");
+  const collection = await request(server)
+    .post("/admin/catalog/collections")
+    .set(auth)
+    .send({ slug: "editors-picks", isPublic: true })
+    .expect(201);
+  await request(server)
+    .put(`/admin/catalog/collections/${collection.body.id}/translations/en`)
+    .set(auth)
+    .send({ title: "Editor's Picks", description: "Curated" })
+    .expect(200);
+  await request(server)
+    .put(`/admin/catalog/collections/${collection.body.id}/media`)
+    .set(auth)
+    .send({ ids: [media.body.id] })
+    .expect(200);
+  const publicCollection = await request(server)
+    .get("/catalog/collections/editors-picks?lang=km")
+    .expect(200);
+  assert.equal(publicCollection.body.title, "Editor's Picks");
+  assert.equal(publicCollection.body.media[0].id, media.body.id);
+  const scheduled = await request(server)
+    .post("/admin/catalog/media")
+    .set(auth)
+    .send({ type: "movie", slug: "scheduled-film", fileId: video.id })
+    .expect(201);
+  await request(server)
+    .put(`/admin/catalog/media/${scheduled.body.id}/translations/en`)
+    .set(auth)
+    .send({ title: "Scheduled Film", description: "Later" })
+    .expect(200);
+  await request(server)
+    .patch(`/admin/catalog/media/${scheduled.body.id}`)
+    .set(auth)
+    .send({
+      status: "scheduled",
+      publishAt: new Date(Date.now() + 60_000).toISOString(),
+    })
+    .expect(200);
+  await db
+    .getRepository(Media)
+    .update(scheduled.body.id, { publishAt: new Date(Date.now() - 60_000) });
+  const result = await app.get(MediaService).publishDue();
+  assert.equal(result.published, 1);
+  const published = await request(server)
+    .get("/catalog/media/scheduled-film")
+    .expect(200);
+  assert.equal(published.body.status, "published");
 });

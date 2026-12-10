@@ -18,6 +18,15 @@ export const useCatalogCollection = (ids: string[], lang: UserLocale) =>
     queryFn: () => catalogApi.collection(ids, lang),
     enabled: ids.length > 0,
   });
+export const useCatalogCollectionBySlug = (
+  slug: string | null,
+  lang: UserLocale,
+) =>
+  useQuery({
+    queryKey: ["catalog-collection-slug", slug, lang],
+    queryFn: () => catalogApi.collectionBySlug(slug!, lang),
+    enabled: Boolean(slug),
+  });
 export const useCatalogPages = (params: BrowseParams) =>
   useInfiniteQuery({
     queryKey: ["catalog-pages", params],

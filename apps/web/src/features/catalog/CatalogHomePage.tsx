@@ -6,6 +6,7 @@ import type { SupportedLanguage } from "../../i18n";
 import { useAuth } from "../auth/AuthProvider";
 import {
   useCatalogCollection,
+  useCatalogCollectionBySlug,
   useCatalogGenres,
   useCatalogHome,
   useCatalogPages,
@@ -112,6 +113,25 @@ function CollectionRow({
   ) : null;
 }
 
+function CuratedCollectionRow({
+  slug,
+  title,
+  lang,
+}: {
+  slug: string;
+  title: string;
+  lang: ReturnType<typeof catalogLanguage>;
+}) {
+  const collection = useCatalogCollectionBySlug(slug, lang);
+  if (!collection.data?.media.length) return null;
+  return (
+    <PosterRow
+      title={title || collection.data.title}
+      items={collection.data.media}
+    />
+  );
+}
+
 function HeroCarousel({
   items,
   title,
@@ -167,8 +187,13 @@ export function CatalogHomePage() {
   const lang = catalogLanguage(i18n.language);
   const home = useCatalogHome(lang, user?.id ?? null);
   const genres = useCatalogGenres(lang);
-  const hero = home.data?.trending[0] ?? home.data?.new[0];
-  const heroItems = [...(home.data?.trending ?? []), ...(home.data?.new ?? [])]
+  const hero =
+    home.data?.featured[0] ?? home.data?.trending[0] ?? home.data?.new[0];
+  const heroItems = [
+    ...(home.data?.featured ?? []),
+    ...(home.data?.trending ?? []),
+    ...(home.data?.new ?? []),
+  ]
     .filter(
       (item, index, items) =>
         items.findIndex((candidate) => candidate.id === item.id) === index,
@@ -256,7 +281,14 @@ export function CatalogHomePage() {
                   ))}
                 </div>
               );
-            return section.mediaIds?.length ? (
+            return section.collectionSlug ? (
+              <CuratedCollectionRow
+                key={section.id}
+                slug={section.collectionSlug}
+                title={title}
+                lang={lang}
+              />
+            ) : section.mediaIds?.length ? (
               <CollectionRow
                 key={section.id}
                 ids={section.mediaIds}

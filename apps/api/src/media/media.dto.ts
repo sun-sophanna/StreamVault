@@ -1,21 +1,33 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from "@nestjs/swagger";
-import { MediaType, UserLocale } from "@streamvault/shared";
+import {
+  AgeRating,
+  MediaImageKind,
+  MediaStatus,
+  MediaType,
+  PersonRole,
+  QualityBadge,
+  UserLocale,
+} from "@streamvault/shared";
 import { Type } from "class-transformer";
 import {
   ArrayUnique,
+  ArrayMaxSize,
   IsArray,
   IsBoolean,
   IsEnum,
   IsInt,
+  IsISO8601,
   IsNumber,
   IsNotEmpty,
   IsOptional,
   IsString,
   IsUUID,
+  IsUrl,
   Matches,
   Max,
   MaxLength,
   Min,
+  ValidateNested,
 } from "class-validator";
 
 export class CreateMediaDto {
@@ -47,6 +59,68 @@ export class CreateMediaDto {
   @ApiPropertyOptional({ format: "uuid" }) @IsOptional() @IsUUID() fileId?:
     string | null;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() isPublished?: boolean;
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  originalTitle?: string | null;
+  @ApiPropertyOptional() @IsOptional() @IsISO8601() releaseDate?: string | null;
+  @ApiPropertyOptional() @IsOptional() @IsInt() @Min(1) runtimeMinutes?:
+    number | null;
+  @ApiPropertyOptional() @IsOptional() @Matches(/^[A-Z]{2}$/) country?:
+    string | null;
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Matches(/^[a-z]{2,3}(?:-[A-Za-z0-9]+)*$/)
+  originalLanguage?: string | null;
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional()
+  @IsArray()
+  @ArrayUnique()
+  @ArrayMaxSize(20)
+  @Matches(/^[a-z]{2,3}(?:-[A-Za-z0-9]+)*$/, { each: true })
+  audioLanguages?: string[];
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional()
+  @IsArray()
+  @ArrayUnique()
+  @ArrayMaxSize(20)
+  @Matches(/^[a-z]{2,3}(?:-[A-Za-z0-9]+)*$/, { each: true })
+  subtitleLanguages?: string[];
+  @ApiPropertyOptional({ enum: AgeRating })
+  @IsOptional()
+  @IsEnum(AgeRating)
+  ageRating?: AgeRating | null;
+  @ApiPropertyOptional({ enum: QualityBadge, isArray: true })
+  @IsOptional()
+  @IsArray()
+  @ArrayUnique()
+  @IsEnum(QualityBadge, { each: true })
+  qualityBadges?: QualityBadge[];
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(180) studio?:
+    string | null;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(180) network?:
+    string | null;
+  @ApiPropertyOptional({ enum: MediaStatus })
+  @IsOptional()
+  @IsEnum(MediaStatus)
+  status?: MediaStatus;
+  @ApiPropertyOptional() @IsOptional() @IsISO8601() publishAt?: string | null;
+  @ApiPropertyOptional() @IsOptional() @IsBoolean() isFeatured?: boolean;
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUrl({ protocols: ["https"], require_protocol: true })
+  trailerUrl?: string | null;
+  @ApiPropertyOptional({ format: "uuid" })
+  @IsOptional()
+  @IsUUID()
+  trailerFileId?: string | null;
+  @ApiPropertyOptional() @IsOptional() @Matches(/^tt\d{7,10}$/) imdbId?:
+    string | null;
+  @ApiPropertyOptional() @IsOptional() @Matches(/^\d+$/) tmdbId?: string | null;
+  @ApiPropertyOptional() @IsOptional() @IsString() licenseNote?: string | null;
+  @ApiPropertyOptional() @IsOptional() @IsISO8601() licenseExpiresAt?:
+    string | null;
 }
 
 export class UpdateMediaDto extends PartialType(CreateMediaDto) {}
@@ -65,6 +139,71 @@ export class GenreDto {
   @Matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
   @MaxLength(120)
   slug!: string;
+  @ApiPropertyOptional({ format: "uuid" }) @IsOptional() @IsUUID() parentId?:
+    string | null;
+  @ApiPropertyOptional() @IsOptional() @IsInt() @Min(0) sortOrder?: number;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(80) icon?:
+    string | null;
+}
+export class UpdateGenreDto extends PartialType(GenreDto) {}
+
+export class SlugDto {
+  @ApiProperty({ example: "editors-picks" })
+  @Matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/) @MaxLength(120) slug!: string;
+}
+export class TagDto extends SlugDto {}
+export class PersonDto {
+  @ApiPropertyOptional({ format: "uuid" })
+  @IsOptional()
+  @IsUUID()
+  photoFileId?: string | null;
+}
+export class MediaPersonDto {
+  @ApiProperty({ format: "uuid" })
+  @IsUUID() personId!: string;
+  @ApiProperty({ enum: PersonRole })
+  @IsEnum(PersonRole) role!: PersonRole;
+  @ApiPropertyOptional()
+  @IsOptional() @IsString() @MaxLength(180) characterName?: string;
+  @ApiPropertyOptional()
+  @IsOptional() @IsInt() @Min(0) sortOrder?: number;
+}
+export class CreditsDto {
+  @ApiProperty({ type: [MediaPersonDto] })
+  @IsArray()
+  @ArrayMaxSize(100)
+  @ValidateNested({ each: true })
+  @Type(() => MediaPersonDto)
+  credits!: MediaPersonDto[];
+}
+export class MediaImageDto {
+  @ApiProperty({ format: "uuid" })
+  @IsUUID() fileId!: string;
+  @ApiProperty({ enum: MediaImageKind })
+  @IsEnum(MediaImageKind) kind!: MediaImageKind;
+  @ApiPropertyOptional()
+  @IsOptional() @IsInt() @Min(0) sortOrder?: number;
+}
+export class CaptionDto {
+  @ApiProperty()
+  @IsString() @MaxLength(255) caption!: string;
+}
+export class OrderedIdsDto {
+  @ApiProperty({ type: [String], format: "uuid" })
+  @IsArray() @ArrayUnique() @IsUUID("all", { each: true }) ids!: string[];
+}
+export class CollectionDto extends SlugDto {
+  @ApiPropertyOptional()
+  @IsOptional() @IsBoolean() isPublic?: boolean;
+  @ApiPropertyOptional()
+  @IsOptional() @IsInt() @Min(0) sortOrder?: number;
+}
+export class UpdateCollectionDto extends PartialType(CollectionDto) {}
+export class CollectionTranslationDto {
+  @ApiProperty()
+  @IsString() @IsNotEmpty() @MaxLength(180) title!: string;
+  @ApiProperty()
+  @IsString() description!: string;
 }
 
 export class GenreIdsDto {

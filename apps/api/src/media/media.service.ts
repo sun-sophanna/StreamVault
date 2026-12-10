@@ -3,9 +3,15 @@ import {
   ConflictException,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
 } from "@nestjs/common";
-import { FileStatus, MediaType, UserLocale } from "@streamvault/shared";
+import {
+  FileStatus,
+  MediaStatus,
+  MediaType,
+  UserLocale,
+} from "@streamvault/shared";
 import { DataSource, In, IsNull } from "typeorm";
 import { FileEntity } from "../files/file.entity";
 import {
@@ -33,6 +39,7 @@ import {
 
 @Injectable()
 export class MediaService {
+  private readonly logger = new Logger(MediaService.name);
   constructor(@Inject(DataSource) private readonly db: DataSource) {}
   private get media() {
     return this.db.getRepository(Media);
@@ -78,7 +85,7 @@ export class MediaService {
       builder.innerJoin(
         "media.genres",
         "filterGenre",
-        "filterGenre.slug = :genre",
+        "(filterGenre.slug = :genre OR filterGenre.parent_id IN (SELECT childParent.id FROM genres childParent WHERE childParent.slug = :genre))",
         { genre: query.genre },
       );
     if (query.q?.trim())
@@ -112,6 +119,11 @@ export class MediaService {
   }
 
   async home(locale: UserLocale, userId?: string) {
+    const featured = await this.media.find({
+      where: { isPublished: true, isFeatured: true },
+      order: { createdAt: "DESC" },
+      take: 5,
+    });
     const recent = await this.media.find({
       where: { isPublished: true },
       order: { createdAt: "DESC" },
@@ -127,6 +139,7 @@ export class MediaService {
       .limit(12)
       .getMany();
     return {
+      featured: await this.localizeMany(featured, locale),
       trending: await this.localizeMany(trending, locale),
       new: await this.localizeMany(recent, locale),
       continueWatching: userId
@@ -142,6 +155,7 @@ export class MediaService {
     });
     if (!media) throw new NotFoundException("Media not found");
     const [localized] = await this.localizeMany([media], locale);
+    if (!localized) throw new NotFoundException("Media not found");
     const genreRows = await this.genreTranslations.findBy({
       genreId: In(media.genres.map((genre) => genre.id)),
     });
@@ -393,11 +407,13 @@ export class MediaService {
   }
 
   async createMedia(dto: CreateMediaDto) {
-    if (dto.isPublished)
+    if (dto.isPublished || (dto.status && dto.status !== MediaStatus.Draft))
       throw new BadRequestException(
         "Create a draft, add an English translation, then publish",
       );
     await this.validateMediaFiles(dto);
+    if (dto.trailerUrl && dto.trailerFileId)
+      throw new BadRequestException("Choose a trailer URL or file");
     this.validateType(dto.type, dto.fileId ?? null);
     await this.uniqueSlug(dto.slug);
     return this.media.save(
@@ -410,12 +426,38 @@ export class MediaService {
         backdropFileId: dto.backdropFileId ?? null,
         fileId: dto.fileId ?? null,
         isPublished: false,
+        status: MediaStatus.Draft,
+        originalTitle: dto.originalTitle ?? null,
+        releaseDate: dto.releaseDate ?? null,
+        runtimeMinutes: dto.runtimeMinutes ?? null,
+        country: dto.country ?? null,
+        originalLanguage: dto.originalLanguage ?? null,
+        audioLanguages: dto.audioLanguages ?? [],
+        subtitleLanguages: dto.subtitleLanguages ?? [],
+        ageRating: dto.ageRating ?? null,
+        qualityBadges: dto.qualityBadges ?? [],
+        studio: dto.studio ?? null,
+        network: dto.network ?? null,
+        publishAt: null,
+        isFeatured: dto.isFeatured ?? false,
+        trailerUrl: dto.trailerUrl ?? null,
+        trailerFileId: dto.trailerFileId ?? null,
+        imdbId: dto.imdbId ?? null,
+        tmdbId: dto.tmdbId ?? null,
+        licenseNote: dto.licenseNote ?? null,
+        licenseExpiresAt: dto.licenseExpiresAt
+          ? new Date(dto.licenseExpiresAt)
+          : null,
       }),
     );
   }
 
   async updateMedia(id: string, dto: UpdateMediaDto) {
     const media = await this.requireMedia(id);
+    if (dto.isPublished !== undefined)
+      throw new BadRequestException(
+        "Use the publish endpoint to change visibility",
+      );
     if (dto.slug && dto.slug !== media.slug) await this.uniqueSlug(dto.slug);
     await this.validateMediaFiles(dto);
     const type = dto.type ?? media.type;
@@ -423,13 +465,49 @@ export class MediaService {
     this.validateType(type, fileId ?? null);
     if (media.type !== type && (await this.seasons.existsBy({ mediaId: id })))
       throw new BadRequestException("Remove seasons before changing type");
+    const nextStatus = dto.status ?? media.status;
+    const publishAt =
+      dto.publishAt === undefined
+        ? media.publishAt
+        : dto.publishAt
+          ? new Date(dto.publishAt)
+          : null;
+    if (
+      nextStatus === MediaStatus.Scheduled &&
+      (!publishAt || publishAt <= new Date())
+    )
+      throw new BadRequestException("Scheduled media needs a future publishAt");
+    const trailerUrl =
+      dto.trailerUrl === undefined ? media.trailerUrl : dto.trailerUrl;
+    const trailerFileId =
+      dto.trailerFileId === undefined ? media.trailerFileId : dto.trailerFileId;
+    if (trailerUrl && trailerFileId)
+      throw new BadRequestException("Choose a trailer URL or file");
     Object.assign(media, {
       ...dto,
-      rating: dto.rating === undefined ? media.rating : String(dto.rating),
+      rating:
+        dto.rating === undefined
+          ? media.rating
+          : dto.rating === null
+            ? null
+            : String(dto.rating),
       type,
       fileId,
+      status: nextStatus,
+      publishAt: nextStatus === MediaStatus.Scheduled ? publishAt : null,
+      licenseExpiresAt:
+        dto.licenseExpiresAt === undefined
+          ? media.licenseExpiresAt
+          : dto.licenseExpiresAt
+            ? new Date(dto.licenseExpiresAt)
+            : null,
+      isPublished: nextStatus === MediaStatus.Published,
     });
-    if (media.isPublished) await this.checkPublish(media);
+    if (
+      nextStatus === MediaStatus.Published ||
+      nextStatus === MediaStatus.Scheduled
+    )
+      await this.checkPublish(media);
     return this.media.save(media);
   }
 
@@ -437,7 +515,45 @@ export class MediaService {
     const media = await this.requireMedia(id);
     if (isPublished) await this.checkPublish(media);
     media.isPublished = isPublished;
+    media.status = isPublished ? MediaStatus.Published : MediaStatus.Draft;
+    media.publishAt = null;
     return this.media.save(media);
+  }
+
+  async publishDue(now = new Date()) {
+    const due = await this.media
+      .createQueryBuilder("media")
+      .where("media.status = :status AND media.publish_at <= :now", {
+        status: MediaStatus.Scheduled,
+        now,
+      })
+      .orderBy("media.publishAt", "ASC")
+      .take(100)
+      .getMany();
+    let published = 0;
+    for (const item of due) {
+      try {
+        await this.checkPublish(item);
+        const result = await this.media
+          .createQueryBuilder()
+          .update(Media)
+          .set({
+            status: MediaStatus.Published,
+            isPublished: true,
+            publishAt: null,
+          })
+          .where("id = :id AND status = :status AND publish_at <= :now", {
+            id: item.id,
+            status: MediaStatus.Scheduled,
+            now,
+          })
+          .execute();
+        published += result.affected ?? 0;
+      } catch {
+        this.logger.warn(`Scheduled media ${item.id} is not ready to publish`);
+      }
+    }
+    return { published };
   }
 
   async deleteMedia(id: string) {
@@ -462,7 +578,10 @@ export class MediaService {
 
   async deleteMediaTranslation(mediaId: string, locale: UserLocale) {
     const media = await this.requireMedia(mediaId);
-    if (media.isPublished && locale === UserLocale.English)
+    if (
+      (media.isPublished || media.status === MediaStatus.Scheduled) &&
+      locale === UserLocale.English
+    )
       throw new ConflictException(
         "Unpublish before deleting the English translation",
       );
@@ -485,7 +604,9 @@ export class MediaService {
   }
 
   async listGenres(locale: UserLocale) {
-    const genres = await this.genres.find({ order: { slug: "ASC" } });
+    const genres = await this.genres.find({
+      order: { sortOrder: "ASC", slug: "ASC" },
+    });
     const rows = genres.length
       ? await this.genreTranslations.findBy({
           genreId: In(genres.map((g) => g.id)),
@@ -503,18 +624,35 @@ export class MediaService {
   async createGenre(dto: GenreDto) {
     if (await this.genres.existsBy({ slug: dto.slug }))
       throw new ConflictException("Genre slug already exists");
-    return this.genres.save(this.genres.create(dto));
+    await this.validateGenreParent(null, dto.parentId);
+    return this.genres.save(
+      this.genres.create({
+        slug: dto.slug,
+        parentId: dto.parentId ?? null,
+        sortOrder: dto.sortOrder ?? 0,
+        icon: dto.icon ?? null,
+      }),
+    );
   }
-  async updateGenre(id: string, dto: GenreDto) {
-    await this.requireGenre(id);
-    const existing = await this.genres.findOneBy({ slug: dto.slug });
+  async updateGenre(id: string, dto: Partial<GenreDto>) {
+    const genre = await this.requireGenre(id);
+    const existing = dto.slug
+      ? await this.genres.findOneBy({ slug: dto.slug })
+      : null;
     if (existing && existing.id !== id)
       throw new ConflictException("Genre slug already exists");
-    await this.genres.update(id, dto);
+    if (dto.parentId !== undefined)
+      await this.validateGenreParent(id, dto.parentId);
+    await this.genres.update(id, {
+      ...dto,
+      parentId: dto.parentId === undefined ? genre.parentId : dto.parentId,
+    });
     return this.requireGenre(id);
   }
   async deleteGenre(id: string) {
     await this.requireGenre(id);
+    if (await this.genres.existsBy({ parentId: id }))
+      throw new ConflictException("Move or delete subgenres first");
     await this.genres.delete(id);
   }
   async setGenreTranslation(genreId: string, locale: UserLocale, name: string) {
@@ -538,7 +676,7 @@ export class MediaService {
     const media = await this.requireMedia(mediaId);
     if (media.type !== MediaType.Series)
       throw new BadRequestException("Seasons require a series");
-    if (media.isPublished)
+    if (media.isPublished || media.status === MediaStatus.Scheduled)
       throw new ConflictException("Unpublish before adding a season");
     return this.seasons.save(this.seasons.create({ mediaId, number }));
   }
@@ -549,13 +687,21 @@ export class MediaService {
   }
   async deleteSeason(id: string) {
     const season = await this.requireSeason(id);
-    if ((await this.requireMedia(season.mediaId)).isPublished)
+    if (
+      [MediaStatus.Published, MediaStatus.Scheduled].includes(
+        (await this.requireMedia(season.mediaId)).status,
+      )
+    )
       throw new ConflictException("Unpublish before deleting a season");
     await this.seasons.delete(id);
   }
   async createEpisode(seasonId: string, dto: EpisodeDto) {
     const season = await this.requireSeason(seasonId);
-    if ((await this.requireMedia(season.mediaId)).isPublished)
+    if (
+      [MediaStatus.Published, MediaStatus.Scheduled].includes(
+        (await this.requireMedia(season.mediaId)).status,
+      )
+    )
       throw new ConflictException("Unpublish before adding an episode");
     await this.requireFile(dto.fileId, "video/");
     return this.episodes.save(
@@ -576,7 +722,11 @@ export class MediaService {
   async deleteEpisode(id: string) {
     const episode = await this.requireEpisode(id);
     const season = await this.requireSeason(episode.seasonId);
-    if ((await this.requireMedia(season.mediaId)).isPublished)
+    if (
+      [MediaStatus.Published, MediaStatus.Scheduled].includes(
+        (await this.requireMedia(season.mediaId)).status,
+      )
+    )
       throw new ConflictException("Unpublish before deleting an episode");
     await this.episodes.delete(id);
   }
@@ -607,7 +757,9 @@ export class MediaService {
     const season = await this.requireSeason(episode.seasonId);
     if (
       locale === UserLocale.English &&
-      (await this.requireMedia(season.mediaId)).isPublished
+      [MediaStatus.Published, MediaStatus.Scheduled].includes(
+        (await this.requireMedia(season.mediaId)).status,
+      )
     )
       throw new ConflictException(
         "Unpublish before deleting the English translation",
@@ -661,7 +813,9 @@ export class MediaService {
     });
   }
   async adminGenres() {
-    const genres = await this.genres.find({ order: { slug: "ASC" } });
+    const genres = await this.genres.find({
+      order: { sortOrder: "ASC", slug: "ASC" },
+    });
     const translations = genres.length
       ? await this.genreTranslations.findBy({
           genreId: In(genres.map((genre) => genre.id)),
@@ -692,6 +846,25 @@ export class MediaService {
         posterFileId: item.posterFileId,
         backdropFileId: item.backdropFileId,
         fileId: item.fileId,
+        originalTitle: item.originalTitle,
+        releaseDate: item.releaseDate,
+        runtimeMinutes: item.runtimeMinutes,
+        country: item.country,
+        originalLanguage: item.originalLanguage,
+        audioLanguages: item.audioLanguages,
+        subtitleLanguages: item.subtitleLanguages,
+        ageRating: item.ageRating,
+        qualityBadges: item.qualityBadges,
+        studio: item.studio,
+        network: item.network,
+        status: item.status,
+        publishAt: item.publishAt,
+        isFeatured: item.isFeatured,
+        trailerUrl: item.trailerUrl,
+        trailerFileId: item.trailerFileId,
+        imdbId: item.imdbId,
+        tmdbId: item.tmdbId,
+        licenseExpiresAt: item.licenseExpiresAt,
         createdAt: item.createdAt,
         title: translation?.title ?? item.slug,
         description: translation?.description ?? "",
@@ -746,6 +919,7 @@ export class MediaService {
     if (dto.posterFileId) await this.requireFile(dto.posterFileId, "image/");
     if (dto.backdropFileId)
       await this.requireFile(dto.backdropFileId, "image/");
+    if (dto.trailerFileId) await this.requireFile(dto.trailerFileId, "video/");
   }
   private validateType(type: MediaType, fileId: string | null) {
     if (type === MediaType.Series && fileId)
@@ -754,6 +928,19 @@ export class MediaService {
   private async uniqueSlug(slug: string) {
     if (await this.media.existsBy({ slug }))
       throw new ConflictException("Media slug already exists");
+  }
+  private async validateGenreParent(
+    id: string | null,
+    parentId?: string | null,
+  ) {
+    if (!parentId) return;
+    if (parentId === id)
+      throw new BadRequestException("Genre cannot be its own parent");
+    const parent = await this.requireGenre(parentId);
+    if (parent.parentId)
+      throw new BadRequestException("Genres have a maximum of two levels");
+    if (id && (await this.genres.existsBy({ parentId: id })))
+      throw new BadRequestException("A parent genre cannot become a subgenre");
   }
   private async checkPublish(media: Media) {
     if (

@@ -31,8 +31,10 @@ import {
   TranslationDto,
   UpdateEpisodeDto,
   UpdateMediaDto,
+  UpdateGenreDto,
 } from "./media.dto";
 import { MediaService } from "./media.service";
+import { RichMediaService } from "./rich-media.service";
 import { AuditInterceptor } from "../audit/audit.interceptor";
 
 @ApiTags("admin catalog")
@@ -42,7 +44,10 @@ import { AuditInterceptor } from "../audit/audit.interceptor";
 @UseInterceptors(AuditInterceptor)
 @Controller("admin/catalog")
 export class AdminMediaController {
-  constructor(@Inject(MediaService) private readonly media: MediaService) {}
+  constructor(
+    @Inject(MediaService) private readonly media: MediaService,
+    @Inject(RichMediaService) private readonly rich: RichMediaService,
+  ) {}
 
   @Get("media") listMedia() {
     return this.media.adminList();
@@ -50,8 +55,14 @@ export class AdminMediaController {
   @Post("media") createMedia(@Body() dto: CreateMediaDto) {
     return this.media.createMedia(dto);
   }
-  @Get("media/:id") getMedia(@Param("id", ParseUUIDPipe) id: string) {
-    return this.media.adminDetail(id);
+  @Get("media/:id") async getMedia(@Param("id", ParseUUIDPipe) id: string) {
+    const detail = await this.media.adminDetail(id);
+    const [gallery, tags, people] = await Promise.all([
+      this.rich.gallery("media", id, UserLocale.English, true),
+      this.rich.tagsForMedia(id, UserLocale.English),
+      this.rich.creditsForMedia(id, UserLocale.English),
+    ]);
+    return { ...detail, gallery, tags, people };
   }
   @Patch("media/:id") updateMedia(
     @Param("id", ParseUUIDPipe) id: string,
@@ -106,7 +117,7 @@ export class AdminMediaController {
   }
   @Patch("genres/:id") updateGenre(
     @Param("id", ParseUUIDPipe) id: string,
-    @Body() dto: GenreDto,
+    @Body() dto: UpdateGenreDto,
   ) {
     return this.media.updateGenre(id, dto);
   }
@@ -162,8 +173,14 @@ export class AdminMediaController {
   ) {
     return this.media.createEpisode(id, dto);
   }
-  @Get("episodes/:id") getEpisode(@Param("id", ParseUUIDPipe) id: string) {
-    return this.media.adminEpisode(id);
+  @Get("episodes/:id") async getEpisode(
+    @Param("id", ParseUUIDPipe) id: string,
+  ) {
+    const episode = await this.media.adminEpisode(id);
+    return {
+      ...episode,
+      gallery: await this.rich.gallery("episode", id, UserLocale.English, true),
+    };
   }
   @Patch("episodes/:id") updateEpisode(
     @Param("id", ParseUUIDPipe) id: string,

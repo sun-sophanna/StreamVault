@@ -214,3 +214,19 @@ player defaults. Settings are saved by group with version checks and an audit
 entry. `GET /site/config` exposes the public configuration and caches it for
 60 seconds; changes invalidate the API cache immediately. Visitors can switch
 theme and language in the navbar; their choices are stored in local storage.
+
+## Rich catalog model
+
+Run `pnpm --filter @streamvault/api migration:run` before starting this API
+version. Genres can have one subgenre level; browsing a parent includes media
+assigned to its subgenres. Admin catalog routes now manage tags, people and
+credits, media and episode image galleries, and ordered collections. Gallery
+reorder accepts the full ordered list of image IDs in one `PUT` request.
+Localized names and captions fall back from Khmer to English. Public catalog
+detail responses include tags, people, and sorted gallery images; public
+collections are available at `/catalog/collections/:slug`.
+
+Create a draft and its English translation before setting `status` to
+`scheduled` with a future `publishAt` through `PATCH /admin/catalog/media/:id`.
+A BullMQ scheduler checks due media every minute and publishes valid titles.
+The existing publish endpoint remains available for immediate publishing.

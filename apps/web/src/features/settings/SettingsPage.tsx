@@ -391,6 +391,25 @@ export function SettingsPage() {
                         )}
                         {section.type === "collection" && (
                           <div className="space-y-2">
+                            <Field label={t("settings.collectionSlug")}>
+                              <input
+                                className={field}
+                                value={section.collectionSlug ?? ""}
+                                onChange={(event) =>
+                                  set("home", {
+                                    sections: draft.home.sections.map((item) =>
+                                      item.id === section.id
+                                        ? {
+                                            ...item,
+                                            collectionSlug:
+                                              event.target.value || null,
+                                          }
+                                        : item,
+                                    ),
+                                  })
+                                }
+                              />
+                            </Field>
                             <span className="text-sm font-semibold">
                               {t("settings.collectionMedia")}
                             </span>

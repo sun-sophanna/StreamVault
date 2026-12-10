@@ -24,6 +24,7 @@ export interface ContinueItem extends CatalogMedia {
 }
 
 export interface CatalogHome {
+  featured: CatalogMedia[];
   trending: CatalogMedia[];
   new: CatalogMedia[];
   continueWatching: ContinueItem[];
@@ -40,6 +41,13 @@ export interface CatalogGenre {
   id: string;
   slug: string;
   name: string;
+}
+export interface CatalogCollection {
+  id: string;
+  slug: string;
+  title: string;
+  description: string;
+  media: CatalogMedia[];
 }
 export interface CatalogSubtitle {
   id: string;
@@ -83,6 +91,13 @@ export interface ProgressInput {
 }
 
 export const catalogApi = {
+  collectionBySlug: async (slug: string, lang: UserLocale) =>
+    (
+      await api.get<CatalogCollection>(
+        `/catalog/collections/${encodeURIComponent(slug)}`,
+        { params: { lang } },
+      )
+    ).data,
   collection: async (ids: string[], lang: UserLocale) =>
     (
       await api.get<CatalogMedia[]>("/catalog/collection", {

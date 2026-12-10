@@ -326,6 +326,7 @@
     "sectionTitle": "Section title",
     "genreSlug": "Genre slug",
     "collectionMedia": "Titles in this collection",
+    "collectionSlug": "Public collection slug (takes priority over selected titles)",
     "showGenreMegaMenu": "Show genre mega menu",
     "menuLabel": "Link label",
     "href": "Link URL or path",

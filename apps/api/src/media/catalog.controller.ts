@@ -17,6 +17,7 @@ import { AccessClaims } from "../auth/auth.types";
 import { User } from "../users/user.entity";
 import { CatalogQueryDto, LocaleQueryDto } from "./media.dto";
 import { MediaService } from "./media.service";
+import { RichMediaService } from "./rich-media.service";
 import { resolveLocale } from "./locale";
 
 @ApiTags("catalog")
@@ -27,6 +28,7 @@ export class CatalogController {
     @Inject(JwtService) private readonly jwt: JwtService,
     @Inject(ConfigService) private readonly config: ConfigService,
     @InjectRepository(User) private readonly users: Repository<User>,
+    @Inject(RichMediaService) private readonly rich: RichMediaService,
   ) {}
 
   @Get("home")
@@ -68,20 +70,61 @@ export class CatalogController {
     return this.media.collection(ids, resolveLocale(lang, header));
   }
   @Get("media/:slug/episodes")
-  episodes(
+  async episodes(
     @Param("slug") slug: string,
     @Query() query: LocaleQueryDto,
     @Headers("accept-language") header?: string,
   ) {
-    return this.media.publicEpisodes(slug, resolveLocale(query.lang, header));
+    const locale = resolveLocale(query.lang, header);
+    const seasons = await this.media.publicEpisodes(slug, locale);
+    return Promise.all(
+      seasons.map(async (season) => ({
+        ...season,
+        episodes: await Promise.all(
+          season.episodes.map(async (episode) => ({
+            ...episode,
+            gallery: await this.rich.gallery("episode", episode.id, locale),
+          })),
+        ),
+      })),
+    );
   }
   @Get("media/:slug")
-  detail(
+  async detail(
     @Param("slug") slug: string,
     @Query() query: LocaleQueryDto,
     @Headers("accept-language") header?: string,
   ) {
-    return this.media.detail(slug, resolveLocale(query.lang, header));
+    const locale = resolveLocale(query.lang, header);
+    const detail = await this.media.detail(slug, locale);
+    const [gallery, tags, people] = await Promise.all([
+      this.rich.gallery("media", detail.id, locale),
+      this.rich.tagsForMedia(detail.id, locale),
+      this.rich.creditsForMedia(detail.id, locale),
+    ]);
+    return { ...detail, gallery, tags, people };
+  }
+  @Get("collections")
+  collections(
+    @Query() query: LocaleQueryDto,
+    @Headers("accept-language") header?: string,
+  ) {
+    return this.rich.listCollections(resolveLocale(query.lang, header));
+  }
+  @Get("collections/:slug")
+  collectionBySlug(
+    @Param("slug") slug: string,
+    @Query() query: LocaleQueryDto,
+    @Headers("accept-language") header?: string,
+  ) {
+    return this.rich.collectionBySlug(slug, resolveLocale(query.lang, header));
+  }
+  @Get("tags")
+  tags(
+    @Query() query: LocaleQueryDto,
+    @Headers("accept-language") header?: string,
+  ) {
+    return this.rich.listTags(resolveLocale(query.lang, header));
   }
   @Get("genres")
   genres(

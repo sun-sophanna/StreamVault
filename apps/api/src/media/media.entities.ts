@@ -1,4 +1,12 @@
-import { MediaType, UserLocale } from "@streamvault/shared";
+import {
+  AgeRating,
+  MediaImageKind,
+  MediaStatus,
+  MediaType,
+  PersonRole,
+  QualityBadge,
+  UserLocale,
+} from "@streamvault/shared";
 import {
   Column,
   CreateDateColumn,
@@ -15,6 +23,11 @@ import {
 export class Genre {
   @PrimaryGeneratedColumn("uuid") id!: string;
   @Column({ type: "varchar", length: 120, unique: true }) slug!: string;
+  @Column({ name: "parent_id", type: "uuid", nullable: true }) parentId!:
+    string | null;
+  @Column({ name: "sort_order", type: "integer", default: 0 })
+  sortOrder!: number;
+  @Column({ type: "varchar", length: 80, nullable: true }) icon!: string | null;
 }
 
 @Entity("media")
@@ -34,6 +47,84 @@ export class Media {
     string | null;
   @Column({ name: "is_published", type: "boolean", default: false })
   isPublished!: boolean;
+  @Column({
+    name: "original_title",
+    type: "varchar",
+    length: 255,
+    nullable: true,
+  })
+  originalTitle!: string | null;
+  @Column({ name: "release_date", type: "date", nullable: true }) releaseDate!:
+    string | null;
+  @Column({ name: "runtime_minutes", type: "integer", nullable: true })
+  runtimeMinutes!: number | null;
+  @Column({ type: "varchar", length: 2, nullable: true }) country!:
+    string | null;
+  @Column({
+    name: "original_language",
+    type: "varchar",
+    length: 16,
+    nullable: true,
+  })
+  originalLanguage!: string | null;
+  @Column({
+    name: "audio_languages",
+    type: "text",
+    array: true,
+    default: "'{}'",
+  })
+  audioLanguages!: string[];
+  @Column({
+    name: "subtitle_languages",
+    type: "text",
+    array: true,
+    default: "'{}'",
+  })
+  subtitleLanguages!: string[];
+  @Column({
+    name: "age_rating",
+    type: "enum",
+    enum: AgeRating,
+    enumName: "media_age_rating",
+    nullable: true,
+  })
+  ageRating!: AgeRating | null;
+  @Column({
+    name: "quality_badges",
+    type: "enum",
+    enum: QualityBadge,
+    enumName: "media_quality_badge",
+    array: true,
+    default: "'{}'",
+  })
+  qualityBadges!: QualityBadge[];
+  @Column({ type: "varchar", length: 180, nullable: true }) studio!:
+    string | null;
+  @Column({ type: "varchar", length: 180, nullable: true }) network!:
+    string | null;
+  @Column({
+    type: "enum",
+    enum: MediaStatus,
+    enumName: "media_status",
+    default: MediaStatus.Draft,
+  })
+  status!: MediaStatus;
+  @Column({ name: "publish_at", type: "timestamptz", nullable: true })
+  publishAt!: Date | null;
+  @Column({ name: "is_featured", type: "boolean", default: false })
+  isFeatured!: boolean;
+  @Column({ name: "trailer_url", type: "text", nullable: true }) trailerUrl!:
+    string | null;
+  @Column({ name: "trailer_file_id", type: "uuid", nullable: true })
+  trailerFileId!: string | null;
+  @Column({ name: "imdb_id", type: "varchar", length: 16, nullable: true })
+  imdbId!: string | null;
+  @Column({ name: "tmdb_id", type: "varchar", length: 24, nullable: true })
+  tmdbId!: string | null;
+  @Column({ name: "license_note", type: "text", nullable: true }) licenseNote!:
+    string | null;
+  @Column({ name: "license_expires_at", type: "timestamptz", nullable: true })
+  licenseExpiresAt!: Date | null;
   @CreateDateColumn({ name: "created_at", type: "timestamptz" })
   createdAt!: Date;
   @ManyToMany(() => Genre)
@@ -43,6 +134,119 @@ export class Media {
     inverseJoinColumn: { name: "genre_id", referencedColumnName: "id" },
   })
   genres!: Genre[];
+  @ManyToMany(() => Tag)
+  @JoinTable({
+    name: "media_tags",
+    joinColumn: { name: "media_id", referencedColumnName: "id" },
+    inverseJoinColumn: { name: "tag_id", referencedColumnName: "id" },
+  })
+  tags!: Tag[];
+}
+
+@Entity("tags")
+export class Tag {
+  @PrimaryGeneratedColumn("uuid") id!: string;
+  @Column({ type: "varchar", length: 120, unique: true }) slug!: string;
+}
+
+@Entity("tag_translations")
+@Unique("UQ_tag_translation_locale", ["tagId", "locale"])
+export class TagTranslation {
+  @PrimaryGeneratedColumn("uuid") id!: string;
+  @Column({ name: "tag_id", type: "uuid" }) tagId!: string;
+  @Column({ type: "enum", enum: UserLocale, enumName: "user_locale" })
+  locale!: UserLocale;
+  @Column({ type: "varchar", length: 120 }) name!: string;
+}
+
+@Entity("people")
+export class Person {
+  @PrimaryGeneratedColumn("uuid") id!: string;
+  @Column({ name: "photo_file_id", type: "uuid", nullable: true })
+  photoFileId!: string | null;
+}
+
+@Entity("person_translations")
+@Unique("UQ_person_translation_locale", ["personId", "locale"])
+export class PersonTranslation {
+  @PrimaryGeneratedColumn("uuid") id!: string;
+  @Column({ name: "person_id", type: "uuid" }) personId!: string;
+  @Column({ type: "enum", enum: UserLocale, enumName: "user_locale" })
+  locale!: UserLocale;
+  @Column({ type: "varchar", length: 180 }) name!: string;
+}
+
+@Entity("media_people")
+@Unique("UQ_media_person_role", [
+  "mediaId",
+  "personId",
+  "role",
+  "characterName",
+])
+export class MediaPerson {
+  @PrimaryGeneratedColumn("uuid") id!: string;
+  @Column({ name: "media_id", type: "uuid" }) mediaId!: string;
+  @Column({ name: "person_id", type: "uuid" }) personId!: string;
+  @Column({ type: "enum", enum: PersonRole, enumName: "media_person_role" })
+  role!: PersonRole;
+  @Column({ name: "character_name", type: "varchar", length: 180, default: "" })
+  characterName!: string;
+  @Column({ name: "sort_order", type: "integer", default: 0 })
+  sortOrder!: number;
+}
+
+@Entity("media_images")
+export class MediaImage {
+  @PrimaryGeneratedColumn("uuid") id!: string;
+  @Column({ name: "media_id", type: "uuid", nullable: true }) mediaId!:
+    string | null;
+  @Column({ name: "episode_id", type: "uuid", nullable: true }) episodeId!:
+    string | null;
+  @Column({ name: "file_id", type: "uuid" }) fileId!: string;
+  @Column({ type: "enum", enum: MediaImageKind, enumName: "media_image_kind" })
+  kind!: MediaImageKind;
+  @Column({ name: "sort_order", type: "integer", default: 0 })
+  sortOrder!: number;
+}
+
+@Entity("media_image_translations")
+@Unique("UQ_media_image_translation_locale", ["imageId", "locale"])
+export class MediaImageTranslation {
+  @PrimaryGeneratedColumn("uuid") id!: string;
+  @Column({ name: "image_id", type: "uuid" }) imageId!: string;
+  @Column({ type: "enum", enum: UserLocale, enumName: "user_locale" })
+  locale!: UserLocale;
+  @Column({ type: "varchar", length: 255 }) caption!: string;
+}
+
+@Entity("collections")
+export class Collection {
+  @PrimaryGeneratedColumn("uuid") id!: string;
+  @Column({ type: "varchar", length: 120, unique: true }) slug!: string;
+  @Column({ name: "is_public", type: "boolean", default: false })
+  isPublic!: boolean;
+  @Column({ name: "sort_order", type: "integer", default: 0 })
+  sortOrder!: number;
+}
+
+@Entity("collection_translations")
+@Unique("UQ_collection_translation_locale", ["collectionId", "locale"])
+export class CollectionTranslation {
+  @PrimaryGeneratedColumn("uuid") id!: string;
+  @Column({ name: "collection_id", type: "uuid" }) collectionId!: string;
+  @Column({ type: "enum", enum: UserLocale, enumName: "user_locale" })
+  locale!: UserLocale;
+  @Column({ type: "varchar", length: 180 }) title!: string;
+  @Column({ type: "text" }) description!: string;
+}
+
+@Entity("collection_media")
+@Unique("UQ_collection_media", ["collectionId", "mediaId"])
+export class CollectionMedia {
+  @PrimaryGeneratedColumn("uuid") id!: string;
+  @Column({ name: "collection_id", type: "uuid" }) collectionId!: string;
+  @Column({ name: "media_id", type: "uuid" }) mediaId!: string;
+  @Column({ name: "sort_order", type: "integer" }) sortOrder!: number;
 }
 
 @Entity("media_translations")

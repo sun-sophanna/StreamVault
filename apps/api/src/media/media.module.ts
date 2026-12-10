@@ -4,20 +4,33 @@ import { TypeOrmModule } from "@nestjs/typeorm";
 import { AuthModule } from "../auth/auth.module";
 import { User } from "../users/user.entity";
 import { AdminMediaController } from "./admin-media.controller";
+import { AdminRichMediaController } from "./admin-rich-media.controller";
 import { CatalogController } from "./catalog.controller";
 import {
   Episode,
   EpisodeTranslation,
+  Collection,
+  CollectionMedia,
+  CollectionTranslation,
   Favorite,
   Genre,
   GenreTranslation,
   Media,
+  MediaImage,
+  MediaImageTranslation,
+  MediaPerson,
   MediaTranslation,
+  Person,
+  PersonTranslation,
   Season,
   Subtitle,
+  Tag,
+  TagTranslation,
   WatchProgress,
 } from "./media.entities";
 import { MediaService } from "./media.service";
+import { MediaPublishingService } from "./media-publishing.service";
+import { RichMediaService } from "./rich-media.service";
 import { WatchController } from "./watch.controller";
 import { AuditModule } from "../audit/audit.module";
 
@@ -27,6 +40,16 @@ import { AuditModule } from "../audit/audit.module";
       User,
       Media,
       MediaTranslation,
+      MediaImage,
+      MediaImageTranslation,
+      MediaPerson,
+      Person,
+      PersonTranslation,
+      Tag,
+      TagTranslation,
+      Collection,
+      CollectionTranslation,
+      CollectionMedia,
       Genre,
       GenreTranslation,
       Season,
@@ -40,7 +63,12 @@ import { AuditModule } from "../audit/audit.module";
     AuthModule,
     AuditModule,
   ],
-  controllers: [CatalogController, WatchController, AdminMediaController],
-  providers: [MediaService],
+  controllers: [
+    CatalogController,
+    WatchController,
+    AdminMediaController,
+    AdminRichMediaController,
+  ],
+  providers: [MediaService, RichMediaService, MediaPublishingService],
 })
 export class MediaModule {}

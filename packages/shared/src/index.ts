@@ -48,4 +48,39 @@ export enum MediaType {
   Series = "series",
 }
 
+export enum MediaStatus {
+  Draft = "draft",
+  Scheduled = "scheduled",
+  Published = "published",
+  Archived = "archived",
+}
+
+export enum AgeRating {
+  G = "G",
+  PG = "PG",
+  PG13 = "PG-13",
+  R = "R",
+  Adults = "18+",
+}
+
+export enum QualityBadge {
+  SD = "SD",
+  HD = "HD",
+  FHD = "FHD",
+  UHD = "4K",
+}
+
+export enum PersonRole {
+  Actor = "actor",
+  Director = "director",
+  Writer = "writer",
+}
+
+export enum MediaImageKind {
+  Poster = "poster",
+  Backdrop = "backdrop",
+  Logo = "logo",
+  Screenshot = "screenshot",
+}
+
 export * from "./site-settings";
