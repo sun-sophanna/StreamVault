@@ -230,3 +230,38 @@ Create a draft and its English translation before setting `status` to
 `scheduled` with a future `publishAt` through `PATCH /admin/catalog/media/:id`.
 A BullMQ scheduler checks due media every minute and publishes valid titles.
 The existing publish endpoint remains available for immediate publishing.
+
+## Catalog search
+
+Run `pnpm --filter @streamvault/api migration:run` before using search. The
+migration installs PostgreSQL `pg_trgm` and `unaccent`, adds GIN indexes for
+normalized English and Khmer titles, original titles, people, and tags, and
+creates search history. The database user running migrations needs permission
+to create those extensions.
+
+`GET /catalog/search` accepts `q`, `type`, comma-separated `genreIds`,
+`subgenreIds`, and `tagIds`, `yearFrom`, `yearTo`, `ratingMin`, `country`,
+`language`, `audioLanguage`, `subtitleLanguage`, `quality`, `ageRating`, `sort`
+(`relevance`, `newest`, `rating`, `popular`, or `title`), `page`, and `limit`.
+Only published media is returned. Parent genre filters include descendants.
+The response contains `items`, `total`, and genre, year, country, and quality
+facet counts for the filtered result set. `GET /catalog/suggest?q=` returns
+up to eight title and person matches; results are cached for 30 seconds.
+Signed-in users can read or clear `/catalog/search/history`. Trending queries
+at `/catalog/search/trending` include searches from the last seven days.
+`GET /catalog/genres/tree` includes published title counts and is cached for
+60 seconds.
+
+For a production dataset, inspect the actual plan before tuning search. For
+example, run this in `psql` after loading representative media:
+
+```sql
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT media_id FROM media_translations
+WHERE public.search_normalize(title) LIKE '%ស្នេហ៍នៅ%';
+```
+
+Check that PostgreSQL uses `IDX_search_media_title_trgm` for selective terms,
+and compare execution time and buffer reads with the 100 ms suggestion
+target. Very short or common terms may use a sequential scan because the
+planner expects many matches. Re-run `ANALYZE` after large imports.

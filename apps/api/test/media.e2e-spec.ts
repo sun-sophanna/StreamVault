@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { after, before, test } from "node:test";
 import type { INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import { FileStatus } from "@streamvault/shared";
+import { Queue } from "bullmq";
+import IORedis from "ioredis";
 import request from "supertest";
 import { DataSource } from "typeorm";
 import { configureApp } from "../src/configure-app";
@@ -349,6 +351,12 @@ test("genre hierarchy, ordered gallery, curated collections, and scheduled publi
     .set(auth)
     .send({ slug: "too-deep", parentId: child.body.id })
     .expect(400);
+  await assert.rejects(
+    db.query(`INSERT INTO genres (slug, parent_id) VALUES ($1, $2)`, [
+      "forbidden-depth",
+      child.body.id,
+    ]),
+  );
   const media = await request(server)
     .post("/admin/catalog/media")
     .set(auth)
@@ -376,6 +384,11 @@ test("genre hierarchy, ordered gallery, curated collections, and scheduled publi
     .set(auth)
     .send({ isPublished: true })
     .expect(200);
+  await assert.rejects(
+    db.query(`UPDATE media SET is_published = false WHERE id = $1`, [
+      media.body.id,
+    ]),
+  );
   const filtered = await request(server)
     .get("/catalog/media?genre=cinema&lang=km")
     .expect(200);
@@ -418,19 +431,41 @@ test("genre hierarchy, ordered gallery, curated collections, and scheduled publi
   );
   assert.equal(detail.body.gallery[1].caption, "English still");
   assert.equal(detail.body.originalTitle, "Original Film");
-  const tag = await request(server).post("/admin/catalog/tags").set(auth)
-    .send({ slug: "award-winner" }).expect(201);
-  await request(server).put(`/admin/catalog/tags/${tag.body.id}/translations/en`).set(auth)
-    .send({ name: "Award Winner" }).expect(200);
-  await request(server).put(`/admin/catalog/media/${media.body.id}/tags`).set(auth)
-    .send({ ids: [tag.body.id] }).expect(200);
-  const person = await request(server).post("/admin/catalog/people").set(auth)
-    .send({ photoFileId: imageFile.id }).expect(201);
-  await request(server).put(`/admin/catalog/people/${person.body.id}/translations/en`).set(auth)
-    .send({ name: "Example Director" }).expect(200);
-  await request(server).put(`/admin/catalog/media/${media.body.id}/credits`).set(auth)
-    .send({ credits: [{ personId: person.body.id, role: "director", sortOrder: 0 }] }).expect(200);
-  const enriched = await request(server).get("/catalog/media/tree-film?lang=km").expect(200);
+  const tag = await request(server)
+    .post("/admin/catalog/tags")
+    .set(auth)
+    .send({ slug: "award-winner" })
+    .expect(201);
+  await request(server)
+    .put(`/admin/catalog/tags/${tag.body.id}/translations/en`)
+    .set(auth)
+    .send({ name: "Award Winner" })
+    .expect(200);
+  await request(server)
+    .put(`/admin/catalog/media/${media.body.id}/tags`)
+    .set(auth)
+    .send({ ids: [tag.body.id] })
+    .expect(200);
+  const person = await request(server)
+    .post("/admin/catalog/people")
+    .set(auth)
+    .send({ photoFileId: imageFile.id })
+    .expect(201);
+  await request(server)
+    .put(`/admin/catalog/people/${person.body.id}/translations/en`)
+    .set(auth)
+    .send({ name: "Example Director" })
+    .expect(200);
+  await request(server)
+    .put(`/admin/catalog/media/${media.body.id}/credits`)
+    .set(auth)
+    .send({
+      credits: [{ personId: person.body.id, role: "director", sortOrder: 0 }],
+    })
+    .expect(200);
+  const enriched = await request(server)
+    .get("/catalog/media/tree-film?lang=km")
+    .expect(200);
   assert.equal(enriched.body.tags[0].name, "Award Winner");
   assert.equal(enriched.body.people[0].person.name, "Example Director");
   const collection = await request(server)
@@ -474,6 +509,17 @@ test("genre hierarchy, ordered gallery, curated collections, and scheduled publi
   await db
     .getRepository(Media)
     .update(scheduled.body.id, { publishAt: new Date(Date.now() - 60_000) });
+  const redis = new IORedis(process.env.REDIS_URL!, {
+    maxRetriesPerRequest: null,
+  });
+  const queueName = `publish-media-${createHash("sha256").update(process.env.DATABASE_URL!).digest("hex").slice(0, 16)}`;
+  const queue = new Queue(queueName, { connection: redis });
+  try {
+    assert.ok((await queue.getJobSchedulers()).length > 0);
+  } finally {
+    await queue.close();
+    await redis.quit();
+  }
   const result = await app.get(MediaService).publishDue();
   assert.equal(result.published, 1);
   const published = await request(server)

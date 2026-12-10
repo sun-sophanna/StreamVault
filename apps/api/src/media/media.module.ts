@@ -70,5 +70,6 @@ import { AuditModule } from "../audit/audit.module";
     AdminRichMediaController,
   ],
   providers: [MediaService, RichMediaService, MediaPublishingService],
+  exports: [MediaService],
 })
 export class MediaModule {}

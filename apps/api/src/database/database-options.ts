@@ -10,6 +10,7 @@ import { FileEntity } from "../files/file.entity";
 import { UploadSession } from "../files/upload-session.entity";
 import { AuditLog } from "../audit/audit-log.entity";
 import { SiteSetting } from "../settings/site-setting.entity";
+import { SearchHistory } from "../search/search-history.entity";
 import {
   Episode,
   EpisodeTranslation,
@@ -50,6 +51,7 @@ export function databaseOptions(url: string): DataSourceOptions {
       UploadSession,
       AuditLog,
       SiteSetting,
+      SearchHistory,
       Media,
       MediaTranslation,
       MediaImage,

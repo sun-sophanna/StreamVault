@@ -421,7 +421,7 @@ export class MediaService {
         type: dto.type,
         slug: dto.slug,
         year: dto.year ?? null,
-        rating: dto.rating === undefined ? null : String(dto.rating),
+        rating: dto.rating == null ? null : String(dto.rating),
         posterFileId: dto.posterFileId ?? null,
         backdropFileId: dto.backdropFileId ?? null,
         fileId: dto.fileId ?? null,
@@ -827,7 +827,7 @@ export class MediaService {
     }));
   }
 
-  private async localizeMany(items: Media[], locale: UserLocale) {
+  async localizeMany(items: Media[], locale: UserLocale) {
     if (!items.length) return [];
     const rows = await this.translations.findBy({
       mediaId: In(items.map((item) => item.id)),

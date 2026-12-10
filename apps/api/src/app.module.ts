@@ -15,6 +15,7 @@ import { JobsModule } from "./jobs/jobs.module";
 import { MediaModule } from "./media/media.module";
 import { AuditModule } from "./audit/audit.module";
 import { SettingsModule } from "./settings/settings.module";
+import { SearchModule } from "./search/search.module";
 
 @Module({
   imports: [
@@ -120,6 +121,7 @@ import { SettingsModule } from "./settings/settings.module";
     StreamingModule,
     JobsModule,
     MediaModule,
+    SearchModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
