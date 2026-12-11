@@ -12,11 +12,20 @@ import {
   useDeleteFile,
   useDeleteFolder,
   useFiles,
+  useFile,
   useFolders,
   useUpdateFile,
   useUpdateFolder,
 } from "./api/hooks";
 import type { Folder, LibraryFile } from "./api/filesApi";
+import {
+  getCoreRowModel,
+  getSortedRowModel,
+  useReactTable,
+  type ColumnDef,
+  type SortingState,
+  type VisibilityState,
+} from "@tanstack/react-table";
 
 const panel =
   "rounded-2xl border border-white/10 bg-[#15141d]/90 shadow-[0_16px_50px_rgba(0,0,0,0.18)]";
@@ -86,10 +95,24 @@ export function LibraryPage() {
   const language = languageOf(i18n.language);
   const [searchParams, setSearchParams] = useSearchParams();
   const folderId = searchParams.get("folder");
+  const focusedFileId = searchParams.get("file");
+  const focusedFile = useFile(focusedFileId);
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<string[]>([]);
+  const [tableSorting, setTableSorting] = useState<SortingState>([]);
+  const [columnVisibility, setColumnVisibility] = useState<VisibilityState>(
+    () => {
+      try {
+        return JSON.parse(
+          localStorage.getItem("streamvault:library-columns") ?? "{}",
+        ) as VisibilityState;
+      } catch {
+        return {};
+      }
+    },
+  );
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [draft, setDraft] = useState("");
   const [target, setTarget] = useState("");
@@ -122,6 +145,19 @@ export function LibraryPage() {
     setSelected([]);
   }, [folderId, search]);
   useEffect(() => {
+    const item = focusedFile.data;
+    if (!item || !focusedFileId) return;
+    if (folderId !== item.folderId)
+      setSearchParams(
+        item.folderId
+          ? { folder: item.folderId, file: focusedFileId }
+          : { file: focusedFileId },
+        { replace: true },
+      );
+    if (searchInput !== item.name) setSearchInput(item.name);
+    setSelected((old) => (old.includes(focusedFileId) ? old : [focusedFileId]));
+  }, [focusedFile.data, focusedFileId, folderId, searchInput, setSearchParams]);
+  useEffect(() => {
     if (
       folders.data &&
       folderId &&
@@ -150,6 +186,37 @@ export function LibraryPage() {
       folder.name.toLocaleLowerCase().includes(search.toLocaleLowerCase()),
   );
   const fileItems = files.data?.items ?? [];
+  const tableColumns = useMemo<ColumnDef<LibraryFile>[]>(
+    () => [
+      { accessorKey: "name", header: t("files.columnName") },
+      {
+        accessorKey: "size",
+        header: t("files.columnSize"),
+        sortingFn: (a, b) => Number(a.original.size) - Number(b.original.size),
+      },
+      { accessorKey: "mime", header: t("files.columnType") },
+      { accessorKey: "telegramMessageId", header: t("files.columnTelegram") },
+      { accessorKey: "status", header: t("files.columnStatus") },
+    ],
+    [t],
+  );
+  const libraryTable = useReactTable({
+    data: fileItems,
+    columns: tableColumns,
+    state: { sorting: tableSorting, columnVisibility },
+    onSortingChange: setTableSorting,
+    onColumnVisibilityChange: (update) =>
+      setColumnVisibility((old) => {
+        const next = typeof update === "function" ? update(old) : update;
+        localStorage.setItem(
+          "streamvault:library-columns",
+          JSON.stringify(next),
+        );
+        return next;
+      }),
+    getCoreRowModel: getCoreRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+  });
   const selectedOnPage =
     fileItems.length > 0 &&
     fileItems.every((file) => selected.includes(file.id));
@@ -463,6 +530,30 @@ export function LibraryPage() {
             <span className="text-xs text-zinc-500">
               {t("files.doubleClickHint")}
             </span>
+            <details className="relative text-sm">
+              <summary>{t("workspace.columns")}</summary>
+              <div className="absolute right-0 z-10 min-w-40 rounded-xl border border-[var(--sv-border)] bg-surface p-3 shadow-xl">
+                {libraryTable.getAllLeafColumns().map((column) => (
+                  <label key={column.id} className="block py-1">
+                    <input
+                      type="checkbox"
+                      checked={column.getIsVisible()}
+                      onChange={column.getToggleVisibilityHandler()}
+                    />{" "}
+                    {typeof column.columnDef.header === "string"
+                      ? column.columnDef.header
+                      : column.id}
+                  </label>
+                ))}
+                <button
+                  type="button"
+                  className="sv-admin-secondary mt-2"
+                  onClick={() => libraryTable.resetColumnVisibility()}
+                >
+                  {t("workspace.defaultView")}
+                </button>
+              </div>
+            </details>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[850px] text-left text-sm">
@@ -491,11 +582,39 @@ export function LibraryPage() {
                       }
                     />
                   </th>
-                  <th className="px-3 py-3">{t("files.columnName")}</th>
-                  <th className="px-3 py-3">{t("files.columnSize")}</th>
-                  <th className="px-3 py-3">{t("files.columnType")}</th>
-                  <th className="px-3 py-3">{t("files.columnTelegram")}</th>
-                  <th className="px-3 py-3">{t("files.columnStatus")}</th>
+                  {(
+                    [
+                      "name",
+                      "size",
+                      "mime",
+                      "telegramMessageId",
+                      "status",
+                    ] as const
+                  ).map((id) => (
+                    <th
+                      key={id}
+                      hidden={!libraryTable.getColumn(id)?.getIsVisible()}
+                      className="px-3 py-3"
+                    >
+                      <button
+                        type="button"
+                        onClick={libraryTable
+                          .getColumn(id)
+                          ?.getToggleSortingHandler()}
+                      >
+                        {typeof libraryTable.getColumn(id)?.columnDef.header ===
+                        "string"
+                          ? (libraryTable.getColumn(id)?.columnDef
+                              .header as string)
+                          : id}
+                        {libraryTable.getColumn(id)?.getIsSorted() === "asc"
+                          ? " ↑"
+                          : libraryTable.getColumn(id)?.getIsSorted() === "desc"
+                            ? " ↓"
+                            : ""}
+                      </button>
+                    </th>
+                  ))}
                   <th className="px-3 py-3 text-right">
                     {t("files.columnActions")}
                   </th>
@@ -509,7 +628,10 @@ export function LibraryPage() {
                     onDoubleClick={() => navigate(folder.id)}
                   >
                     <td className="px-5 py-3" />
-                    <td className="px-3 py-3">
+                    <td
+                      hidden={!libraryTable.getColumn("name")?.getIsVisible()}
+                      className="px-3 py-3"
+                    >
                       <button
                         className="flex items-center gap-3 text-left font-medium"
                         onClick={() => navigate(folder.id)}
@@ -520,12 +642,34 @@ export function LibraryPage() {
                         <span>{folder.name}</span>
                       </button>
                     </td>
-                    <td className="px-3 py-3 text-zinc-500">—</td>
-                    <td className="px-3 py-3 text-zinc-400">
+                    <td
+                      hidden={!libraryTable.getColumn("size")?.getIsVisible()}
+                      className="px-3 py-3 text-zinc-500"
+                    >
+                      —
+                    </td>
+                    <td
+                      hidden={!libraryTable.getColumn("mime")?.getIsVisible()}
+                      className="px-3 py-3 text-zinc-400"
+                    >
                       {t("files.folder")}
                     </td>
-                    <td className="px-3 py-3 text-zinc-500">—</td>
-                    <td className="px-3 py-3 text-zinc-500">—</td>
+                    <td
+                      hidden={
+                        !libraryTable
+                          .getColumn("telegramMessageId")
+                          ?.getIsVisible()
+                      }
+                      className="px-3 py-3 text-zinc-500"
+                    >
+                      —
+                    </td>
+                    <td
+                      hidden={!libraryTable.getColumn("status")?.getIsVisible()}
+                      className="px-3 py-3 text-zinc-500"
+                    >
+                      —
+                    </td>
                     <td className="px-3 py-3">
                       <div className="flex justify-end gap-2">
                         <button
@@ -556,10 +700,10 @@ export function LibraryPage() {
                     </td>
                   </tr>
                 ))}
-                {fileItems.map((file) => (
+                {libraryTable.getRowModel().rows.map(({ original: file }) => (
                   <tr
                     key={file.id}
-                    className={`hover:bg-white/[0.035] ${selected.includes(file.id) ? "bg-[#6d4aff]/[0.06]" : ""}`}
+                    className={`hover:bg-white/[0.035] ${selected.includes(file.id) || focusedFileId === file.id ? "bg-[#6d4aff]/[0.06]" : ""}`}
                   >
                     <td className="px-5 py-3">
                       <input
@@ -576,7 +720,10 @@ export function LibraryPage() {
                         }
                       />
                     </td>
-                    <td className="max-w-[270px] px-3 py-3">
+                    <td
+                      hidden={!libraryTable.getColumn("name")?.getIsVisible()}
+                      className="max-w-[270px] px-3 py-3"
+                    >
                       <div className="flex items-center gap-3">
                         <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-white/5 text-[#a99aff]">
                           {file.mime.startsWith("image/") ? "▧" : "▷"}
@@ -589,22 +736,38 @@ export function LibraryPage() {
                         </span>
                       </div>
                     </td>
-                    <td className="px-3 py-3 text-zinc-400">
+                    <td
+                      hidden={!libraryTable.getColumn("size")?.getIsVisible()}
+                      className="px-3 py-3 text-zinc-400"
+                    >
                       {displaySize(Number(file.size), language, {
                         gb: t("files.unitGb"),
                         mb: t("files.unitMb"),
                         kb: t("files.unitKb"),
                       })}
                     </td>
-                    <td className="px-3 py-3 text-zinc-400">
+                    <td
+                      hidden={!libraryTable.getColumn("mime")?.getIsVisible()}
+                      className="px-3 py-3 text-zinc-400"
+                    >
                       {t(typeKey(file.mime))}
                     </td>
-                    <td className="px-3 py-3 font-mono text-xs text-zinc-500">
+                    <td
+                      hidden={
+                        !libraryTable
+                          .getColumn("telegramMessageId")
+                          ?.getIsVisible()
+                      }
+                      className="px-3 py-3 font-mono text-xs text-zinc-500"
+                    >
                       {file.telegramMessageId && file.channelId
                         ? `${file.channelId.slice(0, 6)}… #${file.telegramMessageId}`
                         : "—"}
                     </td>
-                    <td className="px-3 py-3">
+                    <td
+                      hidden={!libraryTable.getColumn("status")?.getIsVisible()}
+                      className="px-3 py-3"
+                    >
                       <StatusBadge status={file.status} />
                     </td>
                     <td className="px-3 py-3">
@@ -726,7 +889,7 @@ export function LibraryPage() {
       </div>
       {dialog && (
         <div
-          className="fixed inset-0 z-[100] grid place-items-center bg-black/70 p-4"
+          className={`fixed inset-0 z-[100] bg-black/70 ${dialog.kind === "renameFile" || (dialog.kind === "moveFiles" && dialog.ids.length === 1) ? "flex justify-end" : "grid place-items-center p-4"}`}
           role="presentation"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) setDialog(null);
@@ -736,7 +899,12 @@ export function LibraryPage() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="library-dialog-title"
-            className={`${panel} w-full max-w-md p-6`}
+            className={
+              dialog.kind === "renameFile" ||
+              (dialog.kind === "moveFiles" && dialog.ids.length === 1)
+                ? "h-full w-full max-w-md overflow-y-auto bg-surface p-6 shadow-2xl"
+                : `${panel} w-full max-w-md p-6`
+            }
           >
             <h2 id="library-dialog-title" className="text-xl font-semibold">
               {dialogTitle}

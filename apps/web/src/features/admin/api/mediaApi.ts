@@ -1,4 +1,10 @@
-import type { MediaType, UserLocale } from "@streamvault/shared";
+import type {
+  AgeRating,
+  MediaStatus,
+  MediaType,
+  PersonRole,
+  UserLocale,
+} from "@streamvault/shared";
 import { api } from "../../../lib/apiClient";
 
 export interface Translation {
@@ -10,6 +16,8 @@ export interface Translation {
 export interface Genre {
   id: string;
   slug: string;
+  parentId?: string | null;
+  sortOrder?: number;
   translations?: Array<{ id: string; locale: UserLocale; name: string }>;
 }
 export interface Episode {
@@ -44,11 +52,29 @@ export interface Media {
   backdropFileId: string | null;
   fileId: string | null;
   isPublished: boolean;
+  originalTitle?: string | null;
+  releaseDate?: string | null;
+  runtimeMinutes?: number | null;
+  ageRating?: AgeRating | null;
+  status?: MediaStatus;
+  publishAt?: string | null;
+  country?: string | null;
+  originalLanguage?: string | null;
+  audioLanguages?: string[];
+  subtitleLanguages?: string[];
+  studio?: string | null;
   createdAt: string;
   genres: Genre[];
   translations: Translation[];
   seasons?: Season[];
   subtitles?: Subtitle[];
+  tags?: Array<{ id: string; slug: string }>;
+  people?: Array<{
+    personId: string;
+    role: PersonRole;
+    characterName: string;
+    sortOrder: number;
+  }>;
 }
 export interface MediaInput {
   type: MediaType;
@@ -58,6 +84,17 @@ export interface MediaInput {
   posterFileId?: string | null;
   backdropFileId?: string | null;
   fileId?: string | null;
+  originalTitle?: string | null;
+  releaseDate?: string | null;
+  runtimeMinutes?: number | null;
+  ageRating?: AgeRating | null;
+  status?: MediaStatus;
+  publishAt?: string | null;
+  country?: string | null;
+  originalLanguage?: string | null;
+  audioLanguages?: string[];
+  subtitleLanguages?: string[];
+  studio?: string | null;
 }
 export interface EpisodeInput {
   number: number;

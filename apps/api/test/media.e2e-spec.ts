@@ -526,4 +526,20 @@ test("genre hierarchy, ordered gallery, curated collections, and scheduled publi
     .get("/catalog/media/scheduled-film")
     .expect(200);
   assert.equal(published.body.status, "published");
+  await request(server)
+    .delete(`/admin/catalog/media/${scheduled.body.id}`)
+    .set(auth)
+    .expect(204);
+  await request(server).get("/catalog/media/scheduled-film").expect(404);
+  const trash = await request(server).get("/admin/trash").set(auth).expect(200);
+  assert.ok(
+    trash.body.media.some(
+      (item: { id: string }) => item.id === scheduled.body.id,
+    ),
+  );
+  await request(server)
+    .post(`/admin/trash/media/${scheduled.body.id}/restore`)
+    .set(auth)
+    .expect(201);
+  await request(server).get("/catalog/media/scheduled-film").expect(200);
 });

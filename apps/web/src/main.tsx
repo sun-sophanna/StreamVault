@@ -1,6 +1,10 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  MutationCache,
+  QueryClient,
+  QueryClientProvider,
+} from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import "./i18n";
@@ -15,8 +19,19 @@ import { siteConfigApi } from "./features/settings/api/siteConfigApi";
 import { siteConfigKey } from "./features/settings/api/hooks";
 import { applyTheme } from "./features/settings/ThemeProvider";
 import { MotionConfig } from "framer-motion";
+import { adminToastEvent } from "./features/admin/AdminShell";
 
 const queryClient = new QueryClient({
+  mutationCache: new MutationCache({
+    onSuccess: () =>
+      window.dispatchEvent(
+        new CustomEvent(adminToastEvent, { detail: { kind: "success" } }),
+      ),
+    onError: () =>
+      window.dispatchEvent(
+        new CustomEvent(adminToastEvent, { detail: { kind: "error" } }),
+      ),
+  }),
   defaultOptions: {
     queries: {
       staleTime: 60_000,
@@ -35,6 +50,21 @@ const RegisterPage = React.lazy(async () => ({
 }));
 const AdminPage = React.lazy(async () => ({
   default: (await import("./features/admin/AdminPage")).AdminPage,
+}));
+const UsersPage = React.lazy(async () => ({
+  default: (await import("./features/admin/UsersPage")).UsersPage,
+}));
+const TrashPage = React.lazy(async () => ({
+  default: (await import("./features/admin/TrashPage")).TrashPage,
+}));
+const SystemPage = React.lazy(async () => ({
+  default: (await import("./features/admin/SystemPage")).SystemPage,
+}));
+const GenresPage = React.lazy(async () => ({
+  default: (await import("./features/admin/GenresPage")).GenresPage,
+}));
+const CollectionsPage = React.lazy(async () => ({
+  default: (await import("./features/admin/CollectionsPage")).CollectionsPage,
 }));
 const ImportPage = React.lazy(async () => ({
   default: (await import("./features/import/ImportPage")).ImportPage,
@@ -263,6 +293,56 @@ async function renderApp(): Promise<void> {
                         <ProtectedRoute>
                           <React.Suspense fallback={<MediaRouteLoading />}>
                             <MediaListPage />
+                          </React.Suspense>
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path="admin/users"
+                      element={
+                        <ProtectedRoute>
+                          <React.Suspense fallback={<MediaRouteLoading />}>
+                            <UsersPage />
+                          </React.Suspense>
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path="admin/trash"
+                      element={
+                        <ProtectedRoute>
+                          <React.Suspense fallback={<MediaRouteLoading />}>
+                            <TrashPage />
+                          </React.Suspense>
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path="admin/system"
+                      element={
+                        <ProtectedRoute>
+                          <React.Suspense fallback={<MediaRouteLoading />}>
+                            <SystemPage />
+                          </React.Suspense>
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path="admin/genres"
+                      element={
+                        <ProtectedRoute>
+                          <React.Suspense fallback={<MediaRouteLoading />}>
+                            <GenresPage />
+                          </React.Suspense>
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path="admin/collections"
+                      element={
+                        <ProtectedRoute>
+                          <React.Suspense fallback={<MediaRouteLoading />}>
+                            <CollectionsPage />
                           </React.Suspense>
                         </ProtectedRoute>
                       }

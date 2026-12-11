@@ -89,7 +89,11 @@ export class SearchService {
       parameters.push(value);
       return `$${parameters.length}`;
     };
-    const conditions = ["m.status = 'published'", "m.is_published = true"];
+    const conditions = [
+      "m.status = 'published'",
+      "m.is_published = true",
+      "m.deleted_at IS NULL",
+    ];
     const joins: string[] = [];
     let matchCte = "";
     if (q) {
@@ -276,18 +280,18 @@ export class SearchService {
       title_matches AS (
         SELECT mt.media_id AS id, ${score("public.search_normalize(mt.title)", 80)} AS rank
         FROM media_translations mt JOIN media m ON m.id = mt.media_id CROSS JOIN term
-        WHERE m.status = 'published' AND m.is_published = true AND ${match("public.search_normalize(mt.title)")}
+        WHERE m.status = 'published' AND m.is_published = true AND m.deleted_at IS NULL AND ${match("public.search_normalize(mt.title)")}
         UNION ALL
         SELECT m.id, ${score("public.search_normalize(m.original_title)", 60)}
         FROM media m CROSS JOIN term
-        WHERE m.status = 'published' AND m.is_published = true AND m.original_title IS NOT NULL
+        WHERE m.status = 'published' AND m.is_published = true AND m.deleted_at IS NULL AND m.original_title IS NOT NULL
           AND ${match("public.search_normalize(m.original_title)")}
       ),
       person_matches AS (
         SELECT pt.person_id AS id, ${score("public.search_normalize(pt.name)", 40)} AS rank
         FROM person_translations pt JOIN media_people mp ON mp.person_id = pt.person_id
         JOIN media m ON m.id = mp.media_id CROSS JOIN term
-        WHERE m.status = 'published' AND m.is_published = true AND ${match("public.search_normalize(pt.name)")}
+        WHERE m.status = 'published' AND m.is_published = true AND m.deleted_at IS NULL AND ${match("public.search_normalize(pt.name)")}
       ),
       suggestions AS (
         SELECT 'title'::text AS kind, id, MAX(rank) AS rank FROM title_matches GROUP BY id
@@ -353,7 +357,7 @@ export class SearchService {
       LEFT JOIN genre_translations english ON english.genre_id = g.id AND english.locale = 'en'
       LEFT JOIN genres assigned ON assigned.id = g.id OR assigned.parent_id = g.id
       LEFT JOIN media_genres mg ON mg.genre_id = assigned.id
-      LEFT JOIN media ON media.id = mg.media_id AND media.status = 'published' AND media.is_published = true
+      LEFT JOIN media ON media.id = mg.media_id AND media.status = 'published' AND media.is_published = true AND media.deleted_at IS NULL
       GROUP BY g.id, preferred.name, english.name
       ORDER BY g.sort_order, g.slug
     `,

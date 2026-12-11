@@ -37,14 +37,22 @@ export class MediaIndexService {
   ) {}
 
   async alreadyImported(uniqueId: string): Promise<boolean> {
-    return this.files.existsBy({ telegramUniqueId: uniqueId });
+    return (
+      (await this.files.count({
+        where: { telegramUniqueId: uniqueId },
+        withDeleted: true,
+      })) > 0
+    );
   }
 
   async findDuplicate(
     channelId: string,
     uniqueId: string,
   ): Promise<FileEntity | null> {
-    return this.files.findOneBy({ channelId, telegramUniqueId: uniqueId });
+    return this.files.findOne({
+      where: { channelId, telegramUniqueId: uniqueId },
+      withDeleted: true,
+    });
   }
 
   async ensureInbox(ownerId?: string): Promise<Folder> {

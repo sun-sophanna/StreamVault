@@ -264,7 +264,7 @@ export class MediaService {
       mediaId: media.id,
       episodeId: episodeId ?? IsNull(),
     });
-    return this.progress.save(
+    const saved = await this.progress.save(
       existing
         ? { ...existing, positionSec: dto.positionSec, updatedAt: new Date() }
         : this.progress.create({
@@ -274,6 +274,12 @@ export class MediaService {
             positionSec: dto.positionSec,
           }),
     );
+    if (!existing || Date.now() - existing.updatedAt.getTime() > 30 * 60_000)
+      await this.db.query(
+        `INSERT INTO play_events (user_id, media_id, episode_id) VALUES ($1, $2, $3)`,
+        [userId, media.id, episodeId],
+      );
+    return saved;
   }
 
   async continueWatching(userId: string, locale: UserLocale) {
@@ -558,7 +564,7 @@ export class MediaService {
 
   async deleteMedia(id: string) {
     await this.requireMedia(id);
-    await this.media.delete(id);
+    await this.media.softDelete(id);
   }
 
   async setMediaTranslation(

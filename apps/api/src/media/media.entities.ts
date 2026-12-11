@@ -10,6 +10,7 @@ import {
 import {
   Column,
   CreateDateColumn,
+  DeleteDateColumn,
   Entity,
   Index,
   JoinTable,
@@ -33,6 +34,8 @@ export class Genre {
 @Entity("media")
 export class Media {
   @PrimaryGeneratedColumn("uuid") id!: string;
+  @DeleteDateColumn({ name: "deleted_at", type: "timestamptz", nullable: true })
+  deletedAt!: Date | null;
   @Column({ type: "enum", enum: MediaType, enumName: "media_type" })
   type!: MediaType;
   @Column({ type: "varchar", length: 200, unique: true }) slug!: string;

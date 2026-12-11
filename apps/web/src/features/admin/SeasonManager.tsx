@@ -3,6 +3,7 @@ import { UserLocale } from "@streamvault/shared";
 import { useTranslation } from "react-i18next";
 import { useFile } from "../files/api/hooks";
 import { FilePicker } from "./FilePicker";
+import { WizardGallery } from "./WizardRichSections";
 import {
   useAdminEpisode,
   useAdminEpisodes,
@@ -102,8 +103,7 @@ function EpisodeRow({
       setBusy(false);
     }
   };
-  const reorder = async (direction: -1 | 1) => {
-    const other = siblings[index + direction];
+  const swap = async (other: Episode | undefined) => {
     if (!other) return;
     setError(false);
     setBusy(true);
@@ -127,6 +127,7 @@ function EpisodeRow({
       setBusy(false);
     }
   };
+  const reorder = (direction: -1 | 1) => swap(siblings[index + direction]);
   const deleteEpisode = async () => {
     if (!window.confirm(t("media.deleteEpisodeConfirm"))) return;
     try {
@@ -136,7 +137,26 @@ function EpisodeRow({
     }
   };
   return (
-    <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
+    <div
+      className="rounded-xl border border-white/10 bg-white/[0.03] p-4"
+      draggable
+      onDragStart={(event) =>
+        event.dataTransfer.setData(
+          "application/x-streamvault-episode",
+          episode.id,
+        )
+      }
+      onDragOver={(event) => event.preventDefault()}
+      onDrop={(event) => {
+        event.preventDefault();
+        const source = siblings.find(
+          (item) =>
+            item.id ===
+            event.dataTransfer.getData("application/x-streamvault-episode"),
+        );
+        if (source) void swap(source);
+      }}
+    >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="font-semibold">
@@ -189,6 +209,11 @@ function EpisodeRow({
       )}
       {open && (
         <div className="mt-5 space-y-4 border-t border-white/10 pt-5">
+          <WizardGallery
+            id={episode.id}
+            owner="episodes"
+            onCover={() => undefined}
+          />
           <FilePicker
             label={t("media.episodeFile")}
             kind="video"
@@ -303,8 +328,7 @@ function SeasonRow({
       setBusy(false);
     }
   };
-  const reorder = async (direction: -1 | 1) => {
-    const other = siblings[index + direction];
+  const swap = async (other: Season | undefined) => {
     if (!other) return;
     setError(false);
     setBusy(true);
@@ -319,6 +343,7 @@ function SeasonRow({
       setBusy(false);
     }
   };
+  const reorder = (direction: -1 | 1) => swap(siblings[index + direction]);
   const deleteSeason = async () => {
     if (!window.confirm(t("media.deleteSeasonConfirm"))) return;
     try {
@@ -328,7 +353,26 @@ function SeasonRow({
     }
   };
   return (
-    <section className="space-y-4 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+    <section
+      className="space-y-4 rounded-2xl border border-white/10 bg-white/[0.03] p-4"
+      draggable
+      onDragStart={(event) =>
+        event.dataTransfer.setData(
+          "application/x-streamvault-season",
+          season.id,
+        )
+      }
+      onDragOver={(event) => event.preventDefault()}
+      onDrop={(event) => {
+        event.preventDefault();
+        const source = siblings.find(
+          (item) =>
+            item.id ===
+            event.dataTransfer.getData("application/x-streamvault-season"),
+        );
+        if (source) void swap(source);
+      }}
+    >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="text-lg font-semibold">
           {t("media.seasonNumber", { number: season.number })}

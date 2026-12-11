@@ -75,6 +75,13 @@ export class FoldersService {
         if (!upload.fileId) await this.uploadService.cancel(upload.id);
       }
     }
+    await this.files
+      .createQueryBuilder()
+      .update(FileEntity)
+      .set({ folderId: null })
+      .where("folder_id = :id", { id })
+      .execute();
+    await this.uploads.update({ folderId: id }, { folderId: null });
     await this.folders.delete(id);
   }
 

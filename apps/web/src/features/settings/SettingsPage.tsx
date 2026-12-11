@@ -9,6 +9,7 @@ import {
 } from "@streamvault/shared";
 import { useAuth } from "../auth/AuthProvider";
 import { FilePicker } from "../admin/FilePicker";
+import { filesApi, CHUNK_BYTES } from "../files/api/filesApi";
 import { useAdminMedia } from "../admin/api/hooks";
 import { useSettingsGroup, useUpdateSettingsGroup } from "./api/hooks";
 import { useSiteSettings } from "./SiteConfigProvider";
@@ -89,6 +90,82 @@ function LocalizedEditor({
   );
 }
 
+function SettingsImagePicker({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string | null;
+  onChange: (value: string | null) => void;
+}) {
+  const { t } = useTranslation("admin");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  const upload = async (file: File | undefined) => {
+    if (!file) return;
+    setBusy(true);
+    setError(false);
+    try {
+      const session = await filesApi.createUpload({
+        name: file.name,
+        size: file.size,
+        mime: file.type,
+        folderId: null,
+      });
+      for (let start = 0; start < file.size; start += CHUNK_BYTES)
+        await filesApi.appendChunk({
+          id: session.id,
+          chunk: file.slice(start, start + CHUNK_BYTES),
+          start,
+          total: file.size,
+          signal: new AbortController().signal,
+          onProgress: () => undefined,
+        });
+      const uploaded = await filesApi.completeUpload(session.id);
+      for (let attempt = 0; attempt < 60; attempt++) {
+        const current = await filesApi.file(uploaded.id);
+        if (current.status === "ready") {
+          onChange(current.id);
+          return;
+        }
+        if (current.status === "failed") break;
+        await new Promise((resolve) => window.setTimeout(resolve, 2000));
+      }
+      setError(true);
+    } catch {
+      setError(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="space-y-2">
+      <FilePicker
+        label={label}
+        kind="image"
+        value={value}
+        onChange={onChange}
+      />
+      <label className="sv-admin-secondary">
+        {busy ? t("settings.uploadingImage") : t("settings.uploadImage")}
+        <input
+          type="file"
+          accept="image/*"
+          className="sr-only"
+          disabled={busy}
+          onChange={(event) => void upload(event.target.files?.[0])}
+        />
+      </label>
+      {error && (
+        <p role="alert" className="text-red-500">
+          {t("media.actionError")}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function SettingsPage() {
   const { t } = useTranslation("admin");
   const { user } = useAuth();
@@ -99,6 +176,39 @@ export function SettingsPage() {
   const update = useUpdateSettingsGroup(group);
   const [draft, setDraft] = useState<SiteSettingsGroups>(live);
   const [saved, setSaved] = useState(false);
+  const dirty = Boolean(
+    current.data &&
+    JSON.stringify(draft[group]) !== JSON.stringify(current.data.value),
+  );
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    const warnNavigation = (event: MouseEvent) => {
+      const link =
+        event.target instanceof Element
+          ? event.target.closest("a[href]")
+          : null;
+      if (
+        !link ||
+        new URL(link.getAttribute("href") ?? "", window.location.href)
+          .pathname === window.location.pathname
+      )
+        return;
+      if (!window.confirm(t("settings.unsavedWarning"))) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
+    window.addEventListener("beforeunload", warn);
+    document.addEventListener("click", warnNavigation, true);
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+      document.removeEventListener("click", warnNavigation, true);
+    };
+  }, [dirty, t]);
   useEffect(() => {
     if (current.data)
       setDraft((old) => ({ ...old, [group]: current.data.value }));
@@ -149,6 +259,8 @@ export function SettingsPage() {
               key={item}
               type="button"
               onClick={() => {
+                if (dirty && !window.confirm(t("settings.unsavedWarning")))
+                  return;
                 setGroup(item);
                 setSaved(false);
               }}
@@ -205,10 +317,9 @@ export function SettingsPage() {
                   {(
                     ["logoLight", "logoDark", "favicon", "ogImage"] as const
                   ).map((key) => (
-                    <FilePicker
+                    <SettingsImagePicker
                       key={key}
                       label={t(`settings.${key}`)}
-                      kind="image"
                       value={draft.branding[key]}
                       onChange={(value) =>
                         set("branding", { ...draft.branding, [key]: value })
@@ -291,7 +402,34 @@ export function SettingsPage() {
               {group === "home" && (
                 <div className="space-y-4">
                   {draft.home.sections.map((section, index) => (
-                    <div key={section.id} className={panel}>
+                    <div
+                      key={section.id}
+                      className={panel}
+                      draggable
+                      onDragStart={(event) =>
+                        event.dataTransfer.setData(
+                          "application/x-streamvault-home-section",
+                          section.id,
+                        )
+                      }
+                      onDragOver={(event) => event.preventDefault()}
+                      onDrop={(event) => {
+                        event.preventDefault();
+                        const dragged = event.dataTransfer.getData(
+                          "application/x-streamvault-home-section",
+                        );
+                        if (!dragged || dragged === section.id) return;
+                        const sections = [...draft.home.sections];
+                        const from = sections.findIndex(
+                          (item) => item.id === dragged,
+                        );
+                        if (from < 0) return;
+                        const [moved] = sections.splice(from, 1);
+                        if (!moved) return;
+                        sections.splice(index, 0, moved);
+                        set("home", { sections });
+                      }}
+                    >
                       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                         <strong>
                           {t(`settings.sectionTypes.${section.type}`)}
@@ -930,15 +1068,34 @@ export function SettingsPage() {
                   </Field>
                 </div>
               )}
-              <div className="flex flex-wrap items-center gap-4 border-t border-[var(--sv-border)] pt-5">
+              <div className="sticky bottom-3 z-10 flex flex-wrap items-center gap-4 rounded-2xl border border-[var(--sv-border)] bg-surface/95 p-4 shadow-xl backdrop-blur">
                 <button
                   type="button"
-                  disabled={update.isPending}
+                  disabled={update.isPending || !dirty}
                   onClick={() => void save()}
                   className="rounded-full bg-accent px-6 py-2.5 font-semibold text-[var(--sv-on-accent)] disabled:opacity-50"
                 >
                   {update.isPending ? t("settings.saving") : t("settings.save")}
                 </button>
+                <button
+                  type="button"
+                  className={button}
+                  disabled={!dirty}
+                  onClick={() => {
+                    if (current.data)
+                      setDraft((old) => ({
+                        ...old,
+                        [group]: current.data.value,
+                      }));
+                  }}
+                >
+                  {t("settings.discard")}
+                </button>
+                {dirty && (
+                  <span className="text-sm text-amber-500">
+                    {t("settings.unsaved")}
+                  </span>
+                )}
                 {saved && (
                   <span className="text-sm text-emerald-500">
                     {t("settings.saved")}
@@ -954,6 +1111,49 @@ export function SettingsPage() {
           )}
         </section>
       </div>
+      <section
+        className={`${panel} mt-6`}
+        aria-label={t("settings.livePreview")}
+      >
+        <h2 className="text-lg font-semibold">{t("settings.livePreview")}</h2>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          {(["dark", "light"] as const).map((theme) => (
+            <div
+              key={theme}
+              className="rounded-2xl border p-5"
+              style={{
+                background: theme === "dark" ? "#09090d" : "#f8f8fb",
+                color: theme === "dark" ? "#fff" : "#17151f",
+                borderColor: draft.theme.accentColor,
+              }}
+            >
+              <p className="text-sm opacity-70">
+                {t(`settings.themeModes.${theme}`)}
+              </p>
+              <h3 className="mt-3 text-xl font-semibold">
+                {draft.branding[theme === "dark" ? "logoDark" : "logoLight"] ? (
+                  <img
+                    alt={draft.branding.siteName}
+                    src={`${import.meta.env.VITE_API_URL ?? "http://localhost:3000"}/files/${draft.branding[theme === "dark" ? "logoDark" : "logoLight"]}/image`}
+                    className="h-12 max-w-full object-contain"
+                  />
+                ) : (
+                  draft.branding.siteName
+                )}
+              </h3>
+              <p className="mt-1">
+                {draft.branding.tagline.en || draft.branding.tagline.km}
+              </p>
+              <span
+                className="mt-4 inline-block rounded-full px-4 py-2 text-white"
+                style={{ background: draft.theme.accentColor }}
+              >
+                {t("settings.previewButton")}
+              </span>
+            </div>
+          ))}
+        </div>
+      </section>
     </main>
   );
 }

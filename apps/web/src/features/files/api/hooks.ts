@@ -21,10 +21,11 @@ const refreshLibrary = (client: ReturnType<typeof useQueryClient>) => {
 
 export const useFolders = () =>
   useQuery({ queryKey: folderKey, queryFn: filesApi.folders });
-export const useFiles = (params: FilesParams) =>
+export const useFiles = (params: FilesParams, enabled = true) =>
   useQuery({
     queryKey: [...filesKey, params],
     queryFn: () => filesApi.files(params),
+    enabled,
     placeholderData: keepPreviousData,
     refetchInterval: (query) =>
       query.state.data?.items.some(

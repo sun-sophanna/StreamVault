@@ -71,7 +71,11 @@ export class AuthService {
     const user = await this.users.findOneBy({
       email: dto.email.trim().toLowerCase(),
     });
-    if (!user || !(await argon2.verify(user.passwordHash, dto.password))) {
+    if (
+      !user ||
+      user.disabledAt ||
+      !(await argon2.verify(user.passwordHash, dto.password))
+    ) {
       throw new UnauthorizedException("Invalid credentials");
     }
     const tokens = await this.issueTokens(user);
@@ -99,6 +103,7 @@ export class AuthService {
         .getOne();
       if (
         !user?.refreshTokenHash ||
+        user.disabledAt ||
         !(await argon2.verify(user.refreshTokenHash, refreshToken))
       ) {
         throw new UnauthorizedException("Invalid refresh token");

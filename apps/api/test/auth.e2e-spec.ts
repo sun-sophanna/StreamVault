@@ -262,4 +262,39 @@ test("register, login, refresh, logout, and admin role protection", async () => 
     .post("/auth/register")
     .send({ email: "closed@example.com", password: "password-789" })
     .expect(403);
+
+  const dashboard = await request(server)
+    .get("/admin/dashboard")
+    .set("Authorization", `Bearer ${adminRegistration.body.accessToken}`)
+    .expect(200);
+  assert.equal(typeof dashboard.body.totals.titles, "number");
+  assert.equal(dashboard.body.plays.length, 30);
+  await request(server)
+    .get("/admin/users")
+    .set("Authorization", `Bearer ${viewerRegistration.body.accessToken}`)
+    .expect(403);
+  const usersForAdmin = await request(server)
+    .get("/admin/users")
+    .set("Authorization", `Bearer ${adminRegistration.body.accessToken}`)
+    .expect(200);
+  assert.equal(usersForAdmin.body.length, 2);
+  assert.equal(usersForAdmin.body[0].passwordHash, undefined);
+  await request(server)
+    .patch(`/admin/users/${adminRegistration.body.user.id}`)
+    .set("Authorization", `Bearer ${adminRegistration.body.accessToken}`)
+    .send({ disabled: true })
+    .expect(400);
+  await request(server)
+    .patch(`/admin/users/${viewerRegistration.body.user.id}`)
+    .set("Authorization", `Bearer ${adminRegistration.body.accessToken}`)
+    .send({ disabled: true })
+    .expect(200);
+  await request(server)
+    .get("/auth/me")
+    .set("Authorization", `Bearer ${viewerRegistration.body.accessToken}`)
+    .expect(401);
+  await request(server)
+    .post("/auth/login")
+    .send({ email: "viewer@example.com", password: "password-456" })
+    .expect(401);
 });

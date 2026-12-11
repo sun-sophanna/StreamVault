@@ -2,6 +2,7 @@ import { FileSource, FileStatus, HlsStatus } from "@streamvault/shared";
 import {
   Column,
   CreateDateColumn,
+  DeleteDateColumn,
   Entity,
   Index,
   PrimaryGeneratedColumn,
@@ -67,6 +68,9 @@ export class FileEntity {
 
   @CreateDateColumn({ name: "created_at", type: "timestamptz" })
   createdAt!: Date;
+
+  @DeleteDateColumn({ name: "deleted_at", type: "timestamptz", nullable: true })
+  deletedAt!: Date | null;
 
   @Column({
     type: "enum",

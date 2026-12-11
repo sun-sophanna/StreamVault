@@ -350,7 +350,26 @@ test("folder, resumable upload, search, bulk actions, and role protection", asyn
     .set(auth(admin.body.accessToken))
     .send({ ids: [file.id] })
     .expect(200);
-  assert.deepEqual(deleted, [4242]);
+  assert.deepEqual(deleted, []);
+  await request(server)
+    .get(`/files/${file.id}`)
+    .set(auth(admin.body.accessToken))
+    .expect(404);
+  const trash = await request(server)
+    .get("/admin/trash")
+    .set(auth(admin.body.accessToken))
+    .expect(200);
+  assert.ok(
+    trash.body.files.some((item: { id: string }) => item.id === file.id),
+  );
+  await request(server)
+    .post(`/admin/trash/files/${file.id}/restore`)
+    .set(auth(admin.body.accessToken))
+    .expect(201);
+  await request(server)
+    .get(`/files/${file.id}`)
+    .set(auth(admin.body.accessToken))
+    .expect(200);
   await request(server)
     .delete(`/folders/${root.body.id}?force=true`)
     .set(auth(admin.body.accessToken))

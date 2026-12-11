@@ -6,14 +6,8 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import {
-  FileSource,
-  FileStatus,
-  TelegramChannelKind,
-} from "@streamvault/shared";
+import { FileSource, FileStatus } from "@streamvault/shared";
 import { Brackets, In, IsNull, Repository } from "typeorm";
-import { TelegramService } from "../telegram/telegram.service";
-import { TelegramChannel } from "../telegram/telegram-channel.entity";
 import { FileEntity } from "./file.entity";
 import { FileQueryDto, UpdateFileDto } from "./files.dto";
 import { Folder } from "./folder.entity";
@@ -29,9 +23,6 @@ export class FilesService {
     @InjectRepository(Folder) private readonly folders: Repository<Folder>,
     @InjectRepository(UploadSession)
     private readonly uploads: Repository<UploadSession>,
-    @InjectRepository(TelegramChannel)
-    private readonly channels: Repository<TelegramChannel>,
-    @Inject(TelegramService) private readonly telegram: TelegramService,
     @Inject(TransferQueue) private readonly transfers: TransferQueue,
   ) {}
 
@@ -141,18 +132,11 @@ export class FilesService {
       await this.transfers.cancel(session.id);
       await this.uploads.update(session.id, { status: UploadStatus.Failed });
     }
-    if (file.channelId && file.telegramMessageId !== null) {
-      const channel = await this.channels.findOneBy({ id: file.channelId });
-      if (!file.isReference && channel?.kind !== TelegramChannelKind.Source) {
-        await this.telegram.deleteMessage(
-          file.channelId,
-          file.telegramMessageId,
-          file.telegramFileId,
-          Number(file.size),
-        );
-      }
-    }
-    if (session) {
+    if (
+      session &&
+      (file.status === FileStatus.Uploading ||
+        file.status === FileStatus.Processing)
+    ) {
       await this.uploads.delete(session.id);
       await unlink(session.tempPath).catch((error: unknown) => {
         if (!(
@@ -163,7 +147,7 @@ export class FilesService {
           throw error;
       });
     }
-    await this.files.delete(id);
+    await this.files.softDelete(id);
   }
 
   async bulkDelete(ids: string[]): Promise<{ deleted: number }> {

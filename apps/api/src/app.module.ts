@@ -16,6 +16,9 @@ import { MediaModule } from "./media/media.module";
 import { AuditModule } from "./audit/audit.module";
 import { SettingsModule } from "./settings/settings.module";
 import { SearchModule } from "./search/search.module";
+import { AdminDashboardModule } from "./admin-dashboard/admin-dashboard.module";
+import { AdminUsersModule } from "./admin-users/admin-users.module";
+import { TrashModule } from "./trash/trash.module";
 
 @Module({
   imports: [
@@ -122,6 +125,9 @@ import { SearchModule } from "./search/search.module";
     JobsModule,
     MediaModule,
     SearchModule,
+    AdminDashboardModule,
+    AdminUsersModule,
+    TrashModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })

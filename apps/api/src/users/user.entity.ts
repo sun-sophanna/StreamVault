@@ -2,6 +2,7 @@ import { UserLocale, UserRole } from "@streamvault/shared";
 import {
   Column,
   CreateDateColumn,
+  DeleteDateColumn,
   Entity,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
@@ -36,6 +37,12 @@ export class User {
 
   @Column({ name: "refresh_token_hash", type: "varchar", nullable: true })
   refreshTokenHash!: string | null;
+
+  @Column({ name: "disabled_at", type: "timestamptz", nullable: true })
+  disabledAt!: Date | null;
+
+  @DeleteDateColumn({ name: "deleted_at", type: "timestamptz", nullable: true })
+  deletedAt!: Date | null;
 
   @CreateDateColumn({ name: "created_at", type: "timestamptz" })
   createdAt!: Date;

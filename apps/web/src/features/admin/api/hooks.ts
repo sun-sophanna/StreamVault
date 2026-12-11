@@ -16,8 +16,8 @@ const useAction = <TInput, TOutput>(
   return useMutation({ mutationFn, onSuccess: () => refresh(client) });
 };
 
-export const useAdminMedia = () =>
-  useQuery({ queryKey: mediaKey, queryFn: mediaApi.list });
+export const useAdminMedia = (enabled = true) =>
+  useQuery({ queryKey: mediaKey, queryFn: mediaApi.list, enabled });
 export const useAdminMediaDetail = (id: string | null) =>
   useQuery({
     queryKey: [...mediaKey, id],

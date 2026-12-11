@@ -39,6 +39,7 @@ export class JwtAuthGuard implements CanActivate {
         throw new UnauthorizedException("Invalid access token");
       }
       const user = await this.users.findOneBy({ id: claims.sub });
+      if (user?.disabledAt) throw new UnauthorizedException("Account disabled");
       if (!user) {
         throw new UnauthorizedException("Invalid access token");
       }

@@ -14,6 +14,7 @@
     "@hookform/resolvers": "^7.0.12",
     "@streamvault/shared": "workspace:*",
     "@tanstack/react-query": "^5.0.0",
+    "@tanstack/react-table": "^8.21.3",
     "axios": "^1.0.0",
     "framer-motion": "^15.0.2",
     "hls.js": "^1.7.4",

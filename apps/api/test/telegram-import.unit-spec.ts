@@ -3,11 +3,7 @@ import { test } from "node:test";
 import { ConfigService } from "@nestjs/config";
 import bigInt from "big-integer";
 import { Api } from "teleproto";
-import {
-  FileSource,
-  FileStatus,
-  TelegramChannelKind,
-} from "@streamvault/shared";
+import { FileSource, FileStatus } from "@streamvault/shared";
 import { Repository } from "typeorm";
 import { FileEntity } from "../src/files/file.entity";
 import { FilesService } from "../src/files/files.service";
@@ -96,7 +92,7 @@ test("bot forwarding copies once, recognizes duplicates, and summarizes albums",
 test("reference import stores source coordinates and file deletion preserves Telegram media", async () => {
   let stored: Partial<FileEntity> | undefined;
   const filesRepository = {
-    findOneBy: async () => null,
+    findOne: async () => null,
     create: (value: Partial<FileEntity>) => value,
     save: async (value: Partial<FileEntity>) => {
       stored = value;
@@ -131,7 +127,6 @@ test("reference import stores source coordinates and file deletion preserves Tel
   assert.equal(stored?.telegramMessageId, 88);
   assert.equal(stored?.isReference, true);
 
-  let telegramDeletes = 0;
   const fileService = new FilesService(
     {
       findOneBy: async () => ({
@@ -141,22 +136,13 @@ test("reference import stores source coordinates and file deletion preserves Tel
         telegramMessageId: 88,
         isReference: true,
       }),
-      delete: async () => ({ affected: 1 }),
+      softDelete: async () => ({ affected: 1 }),
     } as unknown as Repository<FileEntity>,
     foldersRepository,
     { findOneBy: async () => null } as unknown as Repository<UploadSession>,
-    {
-      findOneBy: async () => ({ kind: TelegramChannelKind.Source }),
-    } as unknown as Repository<TelegramChannel>,
-    {
-      deleteMessage: async () => {
-        telegramDeletes++;
-      },
-    } as unknown as TelegramService,
     {} as TransferQueue,
   );
   await fileService.delete("file");
-  assert.equal(telegramDeletes, 0);
 });
 
 function videoMessage(id: number): Api.Message {
