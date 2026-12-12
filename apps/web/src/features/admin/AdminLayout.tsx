@@ -46,6 +46,7 @@ import {
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -322,22 +323,24 @@ function AdminChrome({ children }: { children: ReactNode }) {
                   align="start"
                   className="min-w-56"
                 >
-                  <DropdownMenuLabel>{user?.email}</DropdownMenuLabel>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={() => setProfile(true)}>
-                    <User className="size-4" />
-                    {t("adminLayout.profile")}
-                  </DropdownMenuItem>
-                  {languages.enabled.length > 1 && (
-                    <DropdownMenuItem onClick={toggleLanguage}>
-                      <Languages className="size-4" />
-                      {t("adminLayout.language")}
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel>{user?.email}</DropdownMenuLabel>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onClick={() => setProfile(true)}>
+                      <User className="size-4" />
+                      {t("adminLayout.profile")}
                     </DropdownMenuItem>
-                  )}
-                  <DropdownMenuItem onClick={toggleTheme}>
-                    <Moon className="size-4" />
-                    {t("adminLayout.theme")}
-                  </DropdownMenuItem>
+                    {languages.enabled.length > 1 && (
+                      <DropdownMenuItem onClick={toggleLanguage}>
+                        <Languages className="size-4" />
+                        {t("adminLayout.language")}
+                      </DropdownMenuItem>
+                    )}
+                    <DropdownMenuItem onClick={toggleTheme}>
+                      <Moon className="size-4" />
+                      {t("adminLayout.theme")}
+                    </DropdownMenuItem>
+                  </DropdownMenuGroup>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
                     onClick={() => void logout().then(() => navigate("/login"))}
@@ -436,24 +439,26 @@ function AdminChrome({ children }: { children: ReactNode }) {
               )}
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="min-w-60">
-              <DropdownMenuLabel>
-                {t("adminLayout.notifications")}
-              </DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              {failedJobs.length ? (
-                failedJobs.slice(0, 5).map((job) => (
-                  <DropdownMenuItem
-                    key={job.id}
-                    onClick={() => navigate("/admin/jobs")}
-                  >
-                    {job.name}
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>
+                  {t("adminLayout.notifications")}
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                {failedJobs.length ? (
+                  failedJobs.slice(0, 5).map((job) => (
+                    <DropdownMenuItem
+                      key={job.id}
+                      onClick={() => navigate("/admin/jobs")}
+                    >
+                      {job.name}
+                    </DropdownMenuItem>
+                  ))
+                ) : (
+                  <DropdownMenuItem disabled>
+                    {t("adminLayout.noNotifications")}
                   </DropdownMenuItem>
-                ))
-              ) : (
-                <DropdownMenuItem disabled>
-                  {t("adminLayout.noNotifications")}
-                </DropdownMenuItem>
-              )}
+                )}
+              </DropdownMenuGroup>
             </DropdownMenuContent>
           </DropdownMenu>
         </header>
