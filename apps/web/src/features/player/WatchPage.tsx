@@ -144,16 +144,16 @@ export function WatchPage() {
             </p>
           </div>
         </div>
-        <aside className="rounded-2xl border border-white/10 bg-[#191622]/90 p-5 lg:self-start">
+        <aside className="rounded-2xl border border-border bg-card p-5 text-card-foreground shadow-sm lg:self-start">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-lg font-semibold">{t("upNext.title")}</h2>
             {series && (
-              <label className="flex items-center gap-2 text-xs text-zinc-400">
+              <label className="flex items-center gap-2 text-xs text-muted-foreground">
                 <input
                   type="checkbox"
                   checked={autoplayNext}
                   onChange={(event) => setAutoplayNext(event.target.checked)}
-                  className="accent-[#6d4aff]"
+                  className="accent-primary"
                 />
                 {t("upNext.autoplay")}
               </label>
@@ -163,7 +163,7 @@ export function WatchPage() {
             <div className="mt-5 max-h-[65vh] space-y-2 overflow-y-auto">
               {seasons.data?.map((season) => (
                 <div key={season.id}>
-                  <h3 className="mb-2 mt-4 text-xs font-semibold uppercase tracking-wide text-[#ac9bff]">
+                  <h3 className="mb-2 mt-4 text-xs font-semibold uppercase tracking-wide text-primary">
                     {t("upNext.season", {
                       number: new Intl.NumberFormat(
                         lang === "km" ? "km-KH" : "en-US",
@@ -175,9 +175,9 @@ export function WatchPage() {
                       type="button"
                       key={episode.id}
                       onClick={() => openEpisode(episode.id)}
-                      className={`flex w-full items-center gap-3 rounded-xl p-2 text-left transition ${episode.id === current?.id ? "bg-[#6d4aff]/20 ring-1 ring-[#6d4aff]/50" : "hover:bg-white/[0.06]"}`}
+                      className={`flex w-full items-center gap-3 rounded-xl p-2 text-left transition ${episode.id === current?.id ? "bg-primary/15 ring-1 ring-primary/40" : "hover:bg-muted"}`}
                     >
-                      <div className="grid aspect-video w-20 shrink-0 place-items-center overflow-hidden rounded-lg bg-[#30245b] text-[#c7baff]">
+                      <div className="grid aspect-video w-20 shrink-0 place-items-center overflow-hidden rounded-lg bg-muted text-primary">
                         {item.posterFileId ? (
                           <img
                             loading="lazy"
@@ -193,7 +193,7 @@ export function WatchPage() {
                         <span className="block line-clamp-2 text-sm font-semibold leading-[1.6] break-words">
                           {episode.title}
                         </span>
-                        <span className="text-xs text-zinc-500">
+                        <span className="text-xs text-muted-foreground">
                           {episode.id === current?.id
                             ? t("upNext.nowPlaying")
                             : t("upNext.episode", {
@@ -209,7 +209,7 @@ export function WatchPage() {
               ))}
             </div>
           ) : (
-            <p className="mt-5 text-sm text-zinc-400">{t("upNext.movie")}</p>
+            <p className="mt-5 text-sm text-muted-foreground">{t("upNext.movie")}</p>
           )}
         </aside>
       </div>
