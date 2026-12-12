@@ -1,222 +1,411 @@
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
+import {
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  XAxis,
+  YAxis,
+} from "recharts";
+import { AlertCircle, RefreshCw } from "lucide-react";
+import { PageHeader } from "../../components/admin/PageHeader";
+import { StatCard } from "../../components/admin/StatCard";
+import { StatusBadge } from "../../components/admin/StatusBadge";
+import { FileThumbnail } from "../../components/admin/FileThumbnail";
+import { EmptyState } from "../../components/admin/EmptyState";
+import { Alert, AlertDescription, AlertTitle } from "../../components/ui/alert";
+import { Button } from "../../components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "../../components/ui/card";
+import {
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+} from "../../components/ui/chart";
+import { Skeleton } from "../../components/ui/skeleton";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "../../components/ui/table";
 import { useAdminDashboard, useSystemHealth } from "./api/workspaceHooks";
 
 export function AdminPage() {
   const { t, i18n } = useTranslation("admin");
-  const locale = i18n.language.startsWith("en") ? "en-US" : "km-KH";
-  const number = (value: number) => new Intl.NumberFormat(locale).format(value);
-  const chartDate = (value?: string) =>
-    value
-      ? new Intl.DateTimeFormat(locale, {
-          month: "short",
-          day: "numeric",
-        }).format(new Date(`${value}T00:00:00`))
-      : "";
   const dashboard = useAdminDashboard();
   const health = useSystemHealth();
   const data = dashboard.data;
-  const graph = data?.plays ?? [];
-  const max = Math.max(1, ...graph.map((point) => point.count));
-  const points = graph
-    .map(
-      (point, index) =>
-        `${(index / Math.max(1, graph.length - 1)) * 100},${42 - (point.count / max) * 36}`,
-    )
-    .join(" ");
+  const locale = i18n.language.startsWith("en") ? "en-US" : "km-KH";
+  const number = (value: number) => new Intl.NumberFormat(locale).format(value);
+  const compact = (value: number) =>
+    new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(value);
+  const channels = useMemo(
+    () =>
+      (data?.channels ?? []).map((channel) => ({
+        ...channel,
+        usedMb: Number(channel.usedBytes) / 1024 / 1024,
+      })),
+    [data?.channels],
+  );
+  const storageMb = channels.reduce((sum, channel) => sum + channel.usedMb, 0);
+  const storageValue =
+    storageMb >= 1024
+      ? `${compact(storageMb / 1024)} ${t("dashboard.gb")}`
+      : `${compact(storageMb)} ${t("dashboard.mb")}`;
+  const plays = (data?.plays ?? []).map((point) => ({
+    ...point,
+    label: new Intl.DateTimeFormat(locale, {
+      month: "short",
+      day: "numeric",
+    }).format(new Date(`${point.day}T00:00:00`)),
+  }));
+  const checks = health.data?.checks ?? {};
+  const checkLabel = (name: string) =>
+    name === "database" || name === "redis" || name === "telegram"
+      ? t(`system.${name}`)
+      : name;
+
+  if (dashboard.isError && !data) {
+    return (
+      <main className="sv-admin-page space-y-6">
+        <PageHeader
+          title={t("dashboard.title")}
+          description={t("dashboard.subtitle")}
+        />
+        <Alert role="alert">
+          <AlertCircle className="size-4" />
+          <AlertTitle>{t("dashboard.error")}</AlertTitle>
+          <AlertDescription>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void dashboard.refetch()}
+            >
+              {t("files.retry")}
+            </Button>
+          </AlertDescription>
+        </Alert>
+      </main>
+    );
+  }
+
   return (
     <main className="sv-admin-page space-y-6">
-      <div>
-        <p className="sv-admin-kicker">{t("eyebrow")}</p>
-        <h1 className="text-3xl font-semibold">{t("dashboard.title")}</h1>
-        <p className="text-muted">{t("dashboard.subtitle")}</p>
-      </div>
-      {dashboard.isPending ? (
-        <p>{t("dashboard.loading")}</p>
-      ) : dashboard.isError ? (
-        <div role="alert">
-          {t("dashboard.error")}{" "}
-          <button onClick={() => void dashboard.refetch()}>
+      <PageHeader
+        title={t("dashboard.title")}
+        description={t("dashboard.subtitle")}
+        actions={
+          <Button
+            variant="outline"
+            onClick={() => {
+              void dashboard.refetch();
+              void health.refetch();
+            }}
+          >
+            <RefreshCw className="size-4" />
             {t("files.retry")}
-          </button>
-        </div>
-      ) : (
-        data && (
-          <>
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              {(["titles", "files", "uploads", "plays"] as const).map((key) => (
-                <div key={key} className="sv-admin-card">
-                  <p className="text-sm text-muted">{t(`dashboard.${key}`)}</p>
-                  <p className="mt-2 text-3xl font-semibold">
-                    {number(data.totals[key])}
-                  </p>
-                </div>
-              ))}
-            </div>
-            <div className="grid gap-4 xl:grid-cols-[2fr_1fr]">
-              <section className="sv-admin-card">
-                <h2 className="text-lg font-semibold">
-                  {t("dashboard.playChart")}
-                </h2>
-                <svg
-                  viewBox="0 0 100 48"
-                  preserveAspectRatio="none"
-                  className="mt-5 h-48 w-full"
-                  role="img"
-                  aria-label={t("dashboard.playChart")}
-                >
-                  <line
-                    x1="0"
-                    y1="42"
-                    x2="100"
-                    y2="42"
-                    stroke="var(--sv-border)"
-                  />
-                  <polyline
-                    points={points}
-                    fill="none"
-                    stroke="var(--sv-accent)"
-                    strokeWidth="1"
-                    vectorEffect="non-scaling-stroke"
-                  />
-                </svg>
-                <div className="flex justify-between text-xs text-muted">
-                  <span>{chartDate(graph[0]?.day)}</span>
-                  <span>{chartDate(graph.at(-1)?.day)}</span>
-                </div>
-              </section>
-              <section className="sv-admin-card">
-                <h2 className="text-lg font-semibold">
-                  {t("dashboard.channels")}
-                </h2>
-                {data.channels.length ? (
-                  data.channels.map((channel) => (
-                    <div
-                      key={channel.id}
-                      className="mt-4 flex justify-between gap-3 text-sm"
-                    >
-                      <span>{channel.title}</span>
-                      <span>
-                        {number(
-                          Math.round(Number(channel.usedBytes) / 1024 / 1024),
-                        )}{" "}
-                        {t("dashboard.mb")}
-                      </span>
-                    </div>
-                  ))
-                ) : (
-                  <p className="mt-5 text-muted">{t("workspace.empty")}</p>
-                )}
-              </section>
-            </div>
-            <div className="grid gap-4 lg:grid-cols-2">
-              <section className="sv-admin-card">
-                <h2 className="text-lg font-semibold">
-                  {t("dashboard.topTitles")}
-                </h2>
-                {data.topTitles.length ? (
-                  <ol className="mt-4 space-y-3">
-                    {data.topTitles.map((item, index) => (
-                      <li key={item.id} className="flex justify-between gap-3">
-                        <Link
-                          to={`/admin/media/${item.id}`}
-                          className="hover:text-accent"
-                        >
-                          {index + 1}. {item.title}
-                        </Link>
-                        <span className="text-muted">{number(item.plays)}</span>
-                      </li>
-                    ))}
-                  </ol>
-                ) : (
-                  <p className="mt-5 text-muted">{t("workspace.empty")}</p>
-                )}
-              </section>
-              <section className="sv-admin-card">
-                <h2 className="text-lg font-semibold">
-                  {t("dashboard.recentUploads")}
-                </h2>
-                {data.recentUploads.length ? (
-                  <ul className="mt-4 space-y-3">
-                    {data.recentUploads.map((item) => (
-                      <li
-                        key={item.id}
-                        className="flex justify-between gap-3 text-sm"
-                      >
-                        <Link
-                          to={`/admin/library?file=${item.id}`}
-                          className="truncate hover:text-accent"
-                        >
-                          {item.name}
-                        </Link>
-                        <span className="shrink-0 text-muted">
-                          {new Intl.DateTimeFormat(locale).format(
-                            new Date(item.createdAt),
-                          )}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="mt-5 text-muted">{t("workspace.empty")}</p>
-                )}
-              </section>
-            </div>
-            <div className="grid gap-4 lg:grid-cols-2">
-              <section className="sv-admin-card">
-                <h2 className="text-lg font-semibold">
-                  {t("dashboard.failedJobs")}
-                </h2>
-                {data.failedJobs.length ? (
-                  data.failedJobs.map((item) => (
-                    <p key={item.id} className="mt-3 text-sm">
-                      {item.name} · {t("system.failed")}
-                    </p>
-                  ))
-                ) : (
-                  <p className="mt-5 text-muted">{t("dashboard.noFailures")}</p>
-                )}
-              </section>
-              <section className="sv-admin-card">
-                <h2 className="text-lg font-semibold">
-                  {t("dashboard.health")}
-                </h2>
-                {health.data ? (
-                  Object.entries(health.data.checks).map(([name, state]) => (
-                    <p
-                      key={name}
-                      className="mt-3 flex justify-between capitalize"
-                    >
-                      <span>
-                        {name === "database"
-                          ? t("system.database")
-                          : name === "redis"
-                            ? t("system.redis")
-                            : name === "telegram"
-                              ? t("system.telegram")
-                              : name}
-                      </span>
-                      <span
-                        className={
-                          state === "up" ? "text-emerald-500" : "text-red-500"
-                        }
-                      >
-                        {state === "up"
-                          ? t("dashboard.up")
-                          : t("dashboard.down")}
-                      </span>
-                    </p>
-                  ))
-                ) : (
-                  <p className="mt-5 text-red-500">
-                    {t("dashboard.unavailable")}
-                  </p>
-                )}
-              </section>
-            </div>
-          </>
-        )
+          </Button>
+        }
+      />
+      {dashboard.isError && (
+        <Alert role="alert">
+          <AlertCircle className="size-4" />
+          <AlertTitle>{t("dashboard.error")}</AlertTitle>
+          <AlertDescription>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void dashboard.refetch()}
+            >
+              {t("files.retry")}
+            </Button>
+          </AlertDescription>
+        </Alert>
       )}
+      <section
+        aria-label={t("dashboard.title")}
+        className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
+      >
+        {dashboard.isPending ? (
+          Array.from({ length: 4 }, (_, index) => (
+            <Card key={index}>
+              <CardContent className="space-y-3 pt-5">
+                <Skeleton className="h-4 w-24" />
+                <Skeleton className="h-8 w-20" />
+              </CardContent>
+            </Card>
+          ))
+        ) : (
+          <>
+            <StatCard
+              label={t("dashboard.titles")}
+              value={data?.totals.titles ?? 0}
+            />
+            <StatCard
+              label={t("dashboard.files")}
+              value={data?.totals.files ?? 0}
+            />
+            <StatCard label={t("dashboard.storageUsed")} value={storageValue} />
+            <StatCard
+              label={t("dashboard.plays")}
+              value={data?.totals.plays ?? 0}
+              sparkline={plays.map((point) => point.count)}
+            />
+          </>
+        )}
+      </section>
+      <div className="grid gap-4 xl:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("dashboard.playChart")}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {dashboard.isPending ? (
+              <Skeleton className="h-64 w-full" />
+            ) : plays.length ? (
+              <ChartContainer
+                className="h-64 w-full"
+                config={{
+                  count: {
+                    label: t("dashboard.plays"),
+                    color: "var(--chart-1)",
+                  },
+                }}
+              >
+                <AreaChart data={plays} margin={{ left: 4, right: 4 }}>
+                  <defs>
+                    <linearGradient
+                      id="dashboard-plays"
+                      x1="0"
+                      y1="0"
+                      x2="0"
+                      y2="1"
+                    >
+                      <stop
+                        offset="0%"
+                        stopColor="var(--color-count)"
+                        stopOpacity={0.35}
+                      />
+                      <stop
+                        offset="100%"
+                        stopColor="var(--color-count)"
+                        stopOpacity={0}
+                      />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid vertical={false} stroke="var(--border)" />
+                  <XAxis
+                    dataKey="label"
+                    tickLine={false}
+                    axisLine={false}
+                    minTickGap={20}
+                  />
+                  <YAxis
+                    allowDecimals={false}
+                    tickLine={false}
+                    axisLine={false}
+                    width={32}
+                  />
+                  <ChartTooltip content={<ChartTooltipContent />} />
+                  <Area
+                    type="monotone"
+                    dataKey="count"
+                    stroke="var(--color-count)"
+                    fill="url(#dashboard-plays)"
+                    strokeWidth={2}
+                  />
+                </AreaChart>
+              </ChartContainer>
+            ) : (
+              <EmptyState title={t("workspace.empty")} />
+            )}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("dashboard.storageChart")}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {dashboard.isPending ? (
+              <Skeleton className="h-64 w-full" />
+            ) : channels.length ? (
+              <ChartContainer
+                className="h-64 w-full"
+                config={{
+                  usedMb: {
+                    label: t("dashboard.storageUsed"),
+                    color: "var(--chart-1)",
+                  },
+                }}
+              >
+                <BarChart
+                  data={channels}
+                  layout="vertical"
+                  margin={{ left: 4, right: 12 }}
+                >
+                  <CartesianGrid horizontal={false} stroke="var(--border)" />
+                  <XAxis type="number" tickLine={false} axisLine={false} />
+                  <YAxis
+                    type="category"
+                    dataKey="title"
+                    tickLine={false}
+                    axisLine={false}
+                    width={100}
+                    tickFormatter={(value: string) =>
+                      value.length > 14 ? `${value.slice(0, 13)}…` : value
+                    }
+                  />
+                  <ChartTooltip content={<ChartTooltipContent />} />
+                  <Bar dataKey="usedMb" fill="var(--color-usedMb)" radius={4} />
+                </BarChart>
+              </ChartContainer>
+            ) : (
+              <EmptyState title={t("dashboard.noChannels")} />
+            )}
+          </CardContent>
+        </Card>
+      </div>
+      <div className="grid gap-4 xl:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("dashboard.topTitles")}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {dashboard.isPending ? (
+              <Skeleton className="h-48 w-full" />
+            ) : data?.topTitles.length ? (
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>#</TableHead>
+                      <TableHead>{t("dashboard.titleColumn")}</TableHead>
+                      <TableHead className="text-right">
+                        {t("dashboard.plays")}
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {data.topTitles.slice(0, 10).map((item, index) => (
+                      <TableRow key={item.id}>
+                        <TableCell>{number(index + 1)}</TableCell>
+                        <TableCell>
+                          <Link
+                            to={`/admin/media/${item.id}`}
+                            className="font-medium hover:underline"
+                          >
+                            {item.title}
+                          </Link>
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {number(item.plays)}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            ) : (
+              <EmptyState title={t("workspace.empty")} />
+            )}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("dashboard.recentUploads")}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {dashboard.isPending ? (
+              <Skeleton className="h-48 w-full" />
+            ) : data?.recentUploads.length ? (
+              <ul className="divide-y">
+                {data.recentUploads.map((file) => (
+                  <li key={file.id} className="flex items-center gap-3 py-3">
+                    <FileThumbnail name={file.name} kind="file" />
+                    <Link
+                      to={`/admin/library?file=${file.id}`}
+                      className="min-w-0 flex-1 truncate font-medium hover:underline"
+                    >
+                      {file.name}
+                    </Link>
+                    <span className="shrink-0 text-xs text-muted-foreground">
+                      {new Intl.DateTimeFormat(locale, {
+                        dateStyle: "medium",
+                      }).format(new Date(file.createdAt))}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <EmptyState title={t("workspace.empty")} />
+            )}
+          </CardContent>
+        </Card>
+      </div>
+      <div className="grid gap-4 xl:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("dashboard.failedJobs")}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {dashboard.isPending ? (
+              <Skeleton className="h-32 w-full" />
+            ) : data?.failedJobs.length ? (
+              <ul className="space-y-3">
+                {data.failedJobs.slice(0, 10).map((job) => (
+                  <li
+                    key={job.id}
+                    className="flex items-center justify-between gap-3"
+                  >
+                    <span className="min-w-0 truncate">{job.name}</span>
+                    <StatusBadge status="failed" />
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <EmptyState title={t("dashboard.noFailures")} />
+            )}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("dashboard.health")}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {health.isPending ? (
+              <Skeleton className="h-32 w-full" />
+            ) : health.isError ? (
+              <p role="alert" className="text-destructive">
+                {t("dashboard.unavailable")}
+              </p>
+            ) : (
+              <ul className="space-y-3">
+                {Object.entries(checks).map(([name, state]) => (
+                  <li
+                    key={name}
+                    className="flex items-center justify-between gap-3"
+                  >
+                    <span>{checkLabel(name)}</span>
+                    <StatusBadge
+                      status={state === "up" ? "active" : "failed"}
+                    />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+      </div>
     </main>
   );
 }
