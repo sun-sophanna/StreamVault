@@ -177,7 +177,7 @@ export function DataTable<T extends { id: string }>({
   };
 
   return (
-    <div className="space-y-3">
+    <div className="min-w-0 space-y-3 rounded-xl border border-border bg-card p-3 text-card-foreground shadow-sm sm:p-4">
       <div className="flex flex-wrap items-center gap-2">
         {showSearch && (
           <div className="relative min-w-48 flex-1 sm:max-w-xs">
@@ -256,9 +256,9 @@ export function DataTable<T extends { id: string }>({
           </Button>
         </div>
       )}
-      <div className="overflow-x-auto rounded-xl border">
+      <div className="overflow-x-auto rounded-lg border border-border bg-card">
         <Table>
-          <TableHeader>
+          <TableHeader className="bg-muted/40">
             {table.getHeaderGroups().map((group) => (
               <TableRow key={group.id}>
                 {group.headers.map((header) => (
