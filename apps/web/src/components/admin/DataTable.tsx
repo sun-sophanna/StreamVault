@@ -182,7 +182,7 @@ export function DataTable<T extends { id: string }>({
         {showSearch && (
           <div className="relative min-w-48 flex-1 sm:max-w-xs">
             <Search
-              className="pointer-events-none absolute left-2.5 top-2 size-4 text-muted-foreground"
+              className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
               aria-hidden="true"
             />
             <Input
@@ -190,7 +190,7 @@ export function DataTable<T extends { id: string }>({
               placeholder={t("workspace.searchRows")}
               value={search}
               onChange={(event) => table.setGlobalFilter(event.target.value)}
-              className="pl-9"
+              className="pl-10"
             />
           </div>
         )}
