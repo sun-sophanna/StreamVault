@@ -292,8 +292,8 @@ input {
   border-color: var(--sv-border);
 }
 .sv-navbar-inner {
-  max-width: 80rem;
-  min-height: 4.5rem;
+  max-width: 96rem;
+  min-height: 5rem;
   padding: 0.7rem clamp(1.25rem, 4vw, 3rem);
   margin: auto;
   display: flex;
@@ -305,7 +305,7 @@ input {
   flex: none;
   align-items: center;
   gap: 0.7rem;
-  font-size: 1.15rem;
+  font-size: 1.25rem;
   font-weight: 800;
   letter-spacing: -0.04em;
 }
@@ -336,7 +336,7 @@ input {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  padding: 0.5rem 0.15rem;
+  padding: 0.55rem 0.75rem;
   color: var(--sv-muted);
   font-size: 0.88rem;
   font-weight: 650;
@@ -348,7 +348,18 @@ input {
   color: var(--sv-text);
 }
 .sv-nav-active {
-  box-shadow: 0 2px 0 var(--sv-accent);
+  border-radius: 0.7rem;
+  background: color-mix(in srgb, var(--sv-accent) 15%, transparent);
+  color: var(--sv-accent-ink);
+}
+.sv-public-home,
+.sv-public-title {
+  background: radial-gradient(ellipse at 85% 0%, color-mix(in srgb, var(--sv-accent) 10%, transparent), transparent 38%);
+}
+.sv-row-title {
+  border-left: 4px solid var(--sv-accent);
+  padding-left: 1rem;
+  line-height: 1.3;
 }
 .sv-avatar {
   display: grid;

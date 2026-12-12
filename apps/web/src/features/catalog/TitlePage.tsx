@@ -138,8 +138,8 @@ export function TitlePage() {
     navigate(path);
   };
   return (
-    <main className="mx-auto max-w-7xl px-5 pb-16 pt-6 sm:px-8 lg:px-12">
-      <div className="title-backdrop relative isolate flex min-h-[440px] items-end overflow-hidden rounded-[2rem] border border-white/10 bg-gradient-to-br from-[#362663] to-[#0b0a11] p-7 sm:p-12 lg:p-16">
+    <main className="sv-public-title mx-auto max-w-[96rem] px-4 pb-20 pt-5 sm:px-8 sm:pt-8 lg:px-12">
+      <div className="title-backdrop relative isolate flex min-h-[540px] items-end overflow-hidden rounded-[1.75rem] border border-white/10 bg-gradient-to-br from-[#362663] to-[#0b0a11] p-7 pb-12 shadow-[0_28px_90px_rgba(0,0,0,.3)] sm:min-h-[620px] sm:p-12 lg:min-h-[660px] lg:p-20">
         {(item.backdropFileId ?? item.posterFileId) && (
           <img
             src={imageUrl(
@@ -147,18 +147,19 @@ export function TitlePage() {
               item.backdropFileId ? "image" : "thumbnail",
             )}
             alt=""
-            className="absolute inset-0 -z-20 h-full w-full object-cover opacity-65"
+            className="absolute inset-0 -z-20 h-full w-full object-cover opacity-85"
           />
         )}
         <div
           aria-hidden="true"
-          className="absolute inset-0 -z-10 bg-gradient-to-r from-[#09090d] via-[#09090d]/80 to-transparent"
+          className="absolute inset-0 -z-10 bg-gradient-to-r from-[#09090d]/95 via-[#09090d]/60 to-transparent"
         />
-        <div className="max-w-2xl">
+        <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-t from-[#09090d]/80 via-transparent to-transparent" />
+        <div className="max-w-3xl">
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#c1b2ff]">
             {item.type === MediaType.Movie ? t("meta.movie") : t("meta.series")}
           </p>
-          <h1 className="mt-3 text-4xl font-bold leading-[1.35] break-words sm:text-5xl">
+          <h1 className="mt-4 text-[clamp(2.8rem,6vw,5.5rem)] font-bold leading-[1.18] tracking-tight break-words">
             {item.title}
           </h1>
           {item.originalTitle && item.originalTitle !== item.title && (
@@ -194,15 +195,15 @@ export function TitlePage() {
               </Link>
             ))}
           </div>
-          <p className="mt-5 max-w-xl whitespace-pre-line text-zinc-200 leading-[1.7]">
+          <p className="mt-6 max-w-2xl whitespace-pre-line text-base text-zinc-200 leading-[1.75] sm:text-lg">
             {item.description}
           </p>
-          <div className="mt-7 flex flex-wrap gap-3">
+          <div className="mt-9 flex flex-wrap gap-3">
             <button
               type="button"
               onClick={() => play()}
               disabled={!playFile}
-              className="rounded-full bg-[#6d4aff] px-6 py-3 font-semibold hover:bg-[#8062ff] disabled:opacity-50"
+              className="min-h-12 rounded-xl bg-[#6d4aff] px-7 py-3 font-semibold hover:bg-[#8062ff] disabled:opacity-50"
             >
               ▶ {t("actions.play")}
             </button>
@@ -235,7 +236,7 @@ export function TitlePage() {
                 });
               }}
               disabled={toggle.isPending}
-              className="rounded-full border border-white/25 bg-white/10 px-6 py-3 font-semibold backdrop-blur hover:bg-white/20"
+              className="min-h-12 rounded-xl border border-white/25 bg-white/10 px-7 py-3 font-semibold backdrop-blur hover:bg-white/20"
             >
               {isFavorite ? t("actions.removeList") : t("actions.addList")}
             </button>

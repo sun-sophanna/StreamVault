@@ -100,7 +100,7 @@ export function PosterCard({
     : `/title/${encodeURIComponent(item.slug)}`;
   return (
     <motion.article
-      className={`sv-poster-card group relative snap-start ${fluid ? "w-full min-w-0" : "w-40 shrink-0 sm:w-48 lg:w-52"}`}
+      className={`sv-poster-card group relative snap-start ${fluid ? "w-full min-w-0" : "w-40 shrink-0 sm:w-48 lg:w-56"}`}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => {
         setHovered(false);
@@ -122,7 +122,7 @@ export function PosterCard({
       }}
     >
       <Link to={path} aria-label={item.title} className="block">
-        <div className="relative aspect-[2/3] overflow-hidden rounded-2xl border border-white/10 bg-[#1a1724] shadow-lg shadow-black/20 transition duration-300 group-hover:-translate-y-2 group-hover:border-[#6d4aff]/70 group-hover:shadow-[0_18px_36px_rgba(45,30,100,.45)] group-focus-visible:-translate-y-2">
+        <div className="relative aspect-[2/3] overflow-hidden rounded-[1.25rem] border border-white/10 bg-[#1a1724] shadow-[0_14px_36px_rgba(0,0,0,.22)] transition duration-300 group-hover:-translate-y-2 group-hover:border-[#6d4aff]/70 group-hover:shadow-[0_22px_46px_rgba(45,30,100,.38)] group-focus-visible:-translate-y-2">
           <PosterImage
             fileId={item.posterFileId}
             alt={item.title}
@@ -166,7 +166,7 @@ export function PosterCard({
             </div>
           )}
         </div>
-        <h3 className="mt-3 line-clamp-2 min-h-[2.8em] text-sm font-semibold leading-[1.6] break-words text-foreground group-hover:text-[var(--sv-accent-ink)]">
+        <h3 className="mt-4 line-clamp-2 min-h-[2.8em] text-base font-semibold leading-[1.6] break-words text-foreground group-hover:text-[var(--sv-accent-ink)]">
           {item.title}
         </h3>
         <p className="mt-0.5 text-xs text-muted">
@@ -247,14 +247,14 @@ export function PosterRow({
   if (!items.length) return null;
   return (
     <motion.section
-      className="space-y-5"
+      className="space-y-6"
       initial={reduce ? false : { opacity: 0, y: 20 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.15 }}
       transition={{ duration: 0.35 }}
     >
       <div className="flex items-center justify-between gap-4">
-        <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">
+        <h2 className="sv-row-title text-2xl font-bold tracking-tight sm:text-3xl">
           {title}
         </h2>
         {moreTo && (

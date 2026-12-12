@@ -45,7 +45,7 @@ function HeroBanner({ item, title }: { item: CatalogMedia; title?: string }) {
   return (
     <section
       ref={target}
-      className="hero-banner relative isolate min-h-[470px] overflow-hidden rounded-[2rem] border border-white/10 bg-gradient-to-br from-[#392965] via-[#171322] to-[#09090d] shadow-[0_22px_70px_rgba(0,0,0,.35)] sm:min-h-[520px]"
+      className="hero-banner relative isolate min-h-[540px] overflow-hidden rounded-[1.75rem] border border-white/10 bg-gradient-to-br from-[#392965] via-[#171322] to-[#09090d] shadow-[0_28px_90px_rgba(0,0,0,.36)] sm:min-h-[620px] lg:min-h-[680px]"
       aria-roledescription={t("hero.carousel")}
     >
       {image && (
@@ -53,30 +53,31 @@ function HeroBanner({ item, title }: { item: CatalogMedia; title?: string }) {
           src={imageUrl(image, item.backdropFileId ? "image" : "thumbnail")}
           alt=""
           style={{ y: reduce ? 0 : offset }}
-          className="absolute inset-0 -z-20 h-[112%] w-full object-cover opacity-70"
+          className="absolute inset-0 -z-20 h-[112%] w-full object-cover opacity-85"
         />
       )}
       <div
         aria-hidden="true"
-        className="absolute inset-0 -z-10 bg-gradient-to-r from-[#09090d] via-[#09090d]/85 to-[#09090d]/20"
+        className="absolute inset-0 -z-10 bg-gradient-to-r from-[#09090d]/95 via-[#09090d]/65 to-transparent"
       />
+      <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-t from-[#09090d]/85 via-transparent to-[#09090d]/10" />
       <motion.div
         initial={reduce ? false : { opacity: 0, y: 18 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4 }}
-        className="flex min-h-[470px] max-w-2xl flex-col justify-end p-7 pb-10 sm:min-h-[520px] sm:p-12 lg:p-16"
+        className="flex min-h-[540px] max-w-3xl flex-col justify-end p-7 pb-16 sm:min-h-[620px] sm:p-12 sm:pb-20 lg:min-h-[680px] lg:p-20 lg:pb-24"
       >
-        <span className="mb-4 w-fit rounded-full border border-white/20 bg-white/10 px-4 py-1.5 text-xs font-semibold tracking-wide text-[#d1c7ff] backdrop-blur">
+        <span className="mb-5 w-fit rounded-full border border-white/25 bg-black/30 px-4 py-1.5 text-xs font-bold uppercase tracking-[0.18em] text-[#d1c7ff] backdrop-blur">
           {title || t("hero.featured")}
         </span>
         {logo ? (
           <img
             src={imageUrl(logo.fileId, "image")}
             alt={item.title}
-            className="mb-3 max-h-28 max-w-80 object-contain object-left"
+            className="mb-4 max-h-36 max-w-[min(80vw,28rem)] object-contain object-left"
           />
         ) : (
-          <h1 className="max-w-xl text-4xl font-bold leading-[1.35] tracking-tight break-words sm:text-5xl lg:text-6xl">
+          <h1 className="max-w-2xl text-[clamp(2.8rem,6vw,5.5rem)] font-bold leading-[1.18] tracking-tight break-words">
             {item.title}
           </h1>
         )}
@@ -104,20 +105,20 @@ function HeroBanner({ item, title }: { item: CatalogMedia; title?: string }) {
             ))}
           </div>
         ) : null}
-        <p className="mt-5 line-clamp-3 max-w-lg text-sm leading-relaxed text-zinc-200 sm:text-base">
+        <p className="mt-6 line-clamp-3 max-w-xl text-base leading-[1.7] text-zinc-200 sm:text-lg">
           {item.description}
         </p>
-        <div className="mt-8 flex flex-wrap gap-3">
+        <div className="mt-9 flex flex-wrap gap-3">
           <Link
             to={`/watch/${encodeURIComponent(item.slug)}`}
-            className="inline-flex items-center gap-2 rounded-full bg-[#6d4aff] px-6 py-3 font-semibold text-white shadow-lg shadow-[#6d4aff]/25 transition hover:-translate-y-0.5 hover:bg-[#8062ff]"
+            className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-[#6d4aff] px-7 py-3 font-semibold text-white shadow-lg shadow-[#6d4aff]/25 transition hover:-translate-y-0.5 hover:bg-[#8062ff]"
           >
             <span aria-hidden="true">▶</span>
             {t("actions.play")}
           </Link>
           <Link
             to={`/title/${encodeURIComponent(item.slug)}`}
-            className="rounded-full border border-white/25 bg-white/10 px-6 py-3 font-semibold text-white backdrop-blur transition hover:bg-white/20"
+            className="inline-flex min-h-12 items-center rounded-xl border border-white/30 bg-white/10 px-7 py-3 font-semibold text-white backdrop-blur transition hover:bg-white/20"
           >
             {t("actions.moreInfo")}
           </Link>
@@ -287,10 +288,10 @@ export function CatalogHomePage() {
   const canManage =
     user?.role === UserRole.Admin || user?.role === UserRole.Editor;
   return (
-    <main className="mx-auto max-w-7xl space-y-12 px-5 py-6 sm:px-8 sm:py-8 lg:space-y-16 lg:px-12">
+    <main className="sv-public-home mx-auto max-w-[96rem] space-y-14 px-4 py-5 sm:space-y-16 sm:px-8 sm:py-8 lg:space-y-20 lg:px-12">
       {home.isPending ? (
         <>
-          <div className="h-[470px] animate-pulse rounded-[2rem] bg-foreground/10 sm:h-[520px]" />
+          <div className="h-[540px] animate-pulse rounded-[1.75rem] bg-foreground/10 sm:h-[620px] lg:h-[680px]" />
           <PosterSkeleton />
         </>
       ) : home.isError ? (
