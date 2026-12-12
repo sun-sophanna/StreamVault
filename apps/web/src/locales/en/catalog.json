@@ -51,7 +51,10 @@
     "movies": "Movies",
     "series": "Series",
     "moviesHelp": "Find your next favorite movie.",
-    "seriesHelp": "Stories worth coming back to."
+    "seriesHelp": "Stories worth coming back to.",
+    "advancedSearch": "Find a title",
+    "exploreGenres": "Explore genres",
+    "allTitles": "All titles"
   },
   "search": {
     "eyebrow": "Discover",
