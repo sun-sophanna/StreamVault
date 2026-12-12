@@ -1,7 +1,41 @@
 import { useMemo, useState } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
 import { useTranslation } from "react-i18next";
+import { PageHeader } from "../../components/admin/PageHeader";
+import { DataTable } from "../../components/admin/DataTable";
+import { ConfirmDialog } from "../../components/admin/ConfirmDialog";
+import { StatusBadge } from "../../components/admin/StatusBadge";
+import { Button } from "../../components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "../../components/ui/card";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../../components/ui/select";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "../../components/ui/sheet";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "../../components/ui/table";
+import { Alert, AlertDescription } from "../../components/ui/alert";
 import { useAuth } from "../auth/AuthProvider";
-import { AdminTable } from "./AdminTable";
 import {
   useAdminUsers,
   useDeleteAdminUser,
@@ -9,7 +43,6 @@ import {
   useUserActivity,
 } from "./api/workspaceHooks";
 import type { AdminUser } from "./api/workspaceApi";
-import type { ColumnDef } from "@tanstack/react-table";
 
 export function UsersPage() {
   const { t, i18n } = useTranslation("admin");
@@ -31,8 +64,11 @@ export function UsersPage() {
       {
         accessorKey: "disabledAt",
         header: t("users.status"),
-        cell: ({ row }) =>
-          row.original.disabledAt ? t("users.disabled") : t("users.active"),
+        cell: ({ row }) => (
+          <StatusBadge
+            status={row.original.disabledAt ? "disabled" : "active"}
+          />
+        ),
       },
       {
         accessorKey: "createdAt",
@@ -52,177 +88,192 @@ export function UsersPage() {
   }) => {
     setError(false);
     try {
-      const result = await update.mutateAsync(input);
-      setSelected(result);
+      setSelected(await update.mutateAsync(input));
     } catch {
       setError(true);
     }
   };
+  const deleteUser = async (id: string) => {
+    setError(false);
+    try {
+      await remove.mutateAsync(id);
+      setSelected(null);
+    } catch {
+      setError(true);
+      throw new Error(t("files.actionError"));
+    }
+  };
   return (
-    <main className="sv-admin-page space-y-5">
-      <div>
-        <h1 className="text-3xl font-semibold">{t("users.title")}</h1>
-        <p className="text-muted">{t("users.description")}</p>
-      </div>
-      {users.isPending ? (
-        <p>{t("files.loading")}</p>
-      ) : users.isError ? (
-        <p role="alert">{t("files.loadError")}</p>
-      ) : (
-        <AdminTable
-          id="users"
-          data={users.data ?? []}
-          columns={columns}
-          onOpen={setSelected}
-          bulkActions={(rows, clear) => (
-            <button
-              type="button"
-              className="sv-admin-secondary"
-              onClick={async () => {
-                setError(false);
-                try {
-                  await Promise.all(
-                    rows
-                      .filter((row) => row.id !== user?.id)
-                      .map((row) =>
-                        update.mutateAsync({ id: row.id, disabled: true }),
-                      ),
-                  );
-                  clear();
-                } catch {
-                  setError(true);
-                }
-              }}
-            >
-              {t("users.disableSelected")}
-            </button>
-          )}
-        />
+    <main className="space-y-6">
+      <PageHeader
+        title={t("users.title")}
+        description={t("users.description")}
+      />
+      {error && (
+        <Alert variant="destructive" role="alert">
+          <AlertDescription>{t("files.actionError")}</AlertDescription>
+        </Alert>
       )}
-      <section className="sv-admin-card">
-        <h2 className="text-lg font-semibold">{t("users.permissions")}</h2>
-        <div className="mt-4 overflow-x-auto">
-          <table className="sv-admin-table">
-            <thead>
-              <tr>
-                <th>{t("users.permission")}</th>
+      <DataTable
+        data={users.data ?? []}
+        columns={columns}
+        loading={users.isPending}
+        error={users.isError}
+        onRetry={() => void users.refetch()}
+        emptyTitle={t("workspace.empty")}
+        visibilityStorageKey="streamvault:users:columns"
+        onRowClick={setSelected}
+        bulkActions={(rows, clear) => (
+          <ConfirmDialog
+            trigger={
+              <Button size="sm" variant="destructive">
+                {t("users.disableSelected")}
+              </Button>
+            }
+            title={t("users.disableSelected")}
+            description={t("users.disableSelected")}
+            destructive
+            onConfirm={async () => {
+              setError(false);
+              try {
+                await Promise.all(
+                  rows
+                    .filter((row) => row.id !== user?.id)
+                    .map((row) =>
+                      update.mutateAsync({ id: row.id, disabled: true }),
+                    ),
+                );
+                clear();
+              } catch {
+                setError(true);
+                throw new Error(t("files.actionError"));
+              }
+            }}
+          />
+        )}
+      />
+      <Card>
+        <CardHeader>
+          <CardTitle>{t("users.permissions")}</CardTitle>
+        </CardHeader>
+        <CardContent className="overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t("users.permission")}</TableHead>
                 {(["admin", "editor", "viewer"] as const).map((role) => (
-                  <th key={role}>{t(`users.roles.${role}`)}</th>
+                  <TableHead key={role}>{t(`users.roles.${role}`)}</TableHead>
                 ))}
-              </tr>
-            </thead>
-            <tbody>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {(["files", "catalog", "settings", "users"] as const).map(
                 (item) => (
-                  <tr key={item}>
-                    <td>{t(`users.permissionNames.${item}`)}</td>
-                    <td>✓</td>
-                    <td>
+                  <TableRow key={item}>
+                    <TableCell>{t(`users.permissionNames.${item}`)}</TableCell>
+                    <TableCell>✓</TableCell>
+                    <TableCell>
                       {item === "files" || item === "catalog" ? "✓" : "—"}
-                    </td>
-                    <td>—</td>
-                  </tr>
+                    </TableCell>
+                    <TableCell>—</TableCell>
+                  </TableRow>
                 ),
               )}
-            </tbody>
-          </table>
-        </div>
-      </section>
-      {selected && (
-        <div
-          className="sv-admin-drawer-backdrop"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setSelected(null);
-          }}
-        >
-          <aside
-            role="dialog"
-            aria-modal="true"
-            aria-label={t("users.edit")}
-            className="sv-admin-drawer"
-            onKeyDown={(event) => {
-              if (event.key === "Escape") setSelected(null);
-            }}
-          >
-            <button
-              type="button"
-              autoFocus
-              className="float-right"
-              onClick={() => setSelected(null)}
-              aria-label={t("users.close")}
-            >
-              ×
-            </button>
-            <h2 className="text-xl font-semibold">{selected.email}</h2>
-            <label className="mt-6 block">
-              {t("users.role")}
-              <select
-                className="sv-admin-input mt-2 w-full"
-                value={selected.role}
-                onChange={(event) =>
-                  void change({
-                    id: selected.id,
-                    role: event.target.value as AdminUser["role"],
-                  })
-                }
-                disabled={selected.id === user?.id}
-              >
-                {(["admin", "editor", "viewer"] as const).map((role) => (
-                  <option value={role} key={role}>
-                    {t(`users.roles.${role}`)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button
-              type="button"
-              className="sv-admin-secondary mt-5"
-              disabled={selected.id === user?.id}
-              onClick={() =>
-                void change({ id: selected.id, disabled: !selected.disabledAt })
-              }
-            >
-              {selected.disabledAt ? t("users.enable") : t("users.disable")}
-            </button>
-            <button
-              type="button"
-              className="sv-admin-danger ml-2"
-              disabled={selected.id === user?.id}
-              onClick={async () => {
-                if (!window.confirm(t("users.deleteConfirm"))) return;
-                try {
-                  await remove.mutateAsync(selected.id);
-                  setSelected(null);
-                } catch {
-                  setError(true);
-                }
-              }}
-            >
-              {t("users.delete")}
-            </button>
-            {error && (
-              <p role="alert" className="mt-3 text-red-500">
-                {t("files.actionError")}
-              </p>
-            )}
-            <h3 className="mt-8 font-semibold">{t("users.activity")}</h3>
-            {activity.data?.length ? (
-              <ul className="mt-3 space-y-2">
-                {activity.data.map((item) => (
-                  <li key={item.id} className="text-sm text-muted">
-                    {item.action} · {item.entityType} ·{" "}
-                    {new Intl.DateTimeFormat(
-                      i18n.language.startsWith("en") ? "en-US" : "km-KH",
-                    ).format(new Date(item.createdAt))}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-3 text-muted">{t("workspace.empty")}</p>
-            )}
-          </aside>
-        </div>
-      )}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+      <Sheet
+        open={selected !== null}
+        onOpenChange={(open) => {
+          if (!open) setSelected(null);
+        }}
+      >
+        <SheetContent showCloseButton={false} className="overflow-y-auto p-6">
+          <SheetHeader className="p-0">
+            <SheetTitle>{selected?.email ?? t("users.edit")}</SheetTitle>
+            <SheetDescription>{t("users.edit")}</SheetDescription>
+          </SheetHeader>
+          {selected && (
+            <div className="mt-6 space-y-5">
+              <div className="space-y-2">
+                <span className="text-sm font-medium">{t("users.role")}</span>
+                <Select<AdminUser["role"]>
+                  value={selected.role}
+                  onValueChange={(role) => {
+                    if (role) void change({ id: selected.id, role });
+                  }}
+                  disabled={selected.id === user?.id}
+                >
+                  <SelectTrigger
+                    className="w-full"
+                    aria-label={t("users.role")}
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(["admin", "editor", "viewer"] as const).map((role) => (
+                      <SelectItem key={role} value={role}>
+                        {t(`users.roles.${role}`)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="outline"
+                  disabled={selected.id === user?.id || update.isPending}
+                  onClick={() =>
+                    void change({
+                      id: selected.id,
+                      disabled: !selected.disabledAt,
+                    })
+                  }
+                >
+                  {selected.disabledAt ? t("users.enable") : t("users.disable")}
+                </Button>
+                <ConfirmDialog
+                  trigger={
+                    <Button
+                      variant="destructive"
+                      disabled={selected.id === user?.id || remove.isPending}
+                    >
+                      {t("users.delete")}
+                    </Button>
+                  }
+                  title={t("users.delete")}
+                  description={t("users.deleteConfirm")}
+                  destructive
+                  onConfirm={() => deleteUser(selected.id)}
+                />
+              </div>
+              <section className="space-y-2">
+                <h3 className="font-semibold">{t("users.activity")}</h3>
+                {activity.data?.length ? (
+                  <ul className="space-y-2">
+                    {activity.data.map((item) => (
+                      <li
+                        key={item.id}
+                        className="text-sm text-muted-foreground"
+                      >
+                        {item.action} · {item.entityType} ·{" "}
+                        {new Intl.DateTimeFormat(
+                          i18n.language.startsWith("en") ? "en-US" : "km-KH",
+                        ).format(new Date(item.createdAt))}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    {t("workspace.empty")}
+                  </p>
+                )}
+              </section>
+            </div>
+          )}
+        </SheetContent>
+      </Sheet>
     </main>
   );
 }
