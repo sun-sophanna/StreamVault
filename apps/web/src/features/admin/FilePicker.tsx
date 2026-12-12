@@ -2,7 +2,9 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useFile, useFiles } from "../files/api/hooks";
 import type { LibraryFile } from "../files/api/filesApi";
-import { mediaField, mediaPill, mediaPanel } from "./mediaStyles";
+import { mediaPanel } from "./mediaStyles";
+import { Button } from "../../components/ui/button";
+import { Input } from "../../components/ui/input";
 
 type PickerKind = "image" | "video" | "subtitle";
 const apiBase = import.meta.env.VITE_API_URL ?? "http://localhost:3000";
@@ -45,37 +47,32 @@ export function FilePicker({
   };
   return (
     <div className="space-y-2">
-      <span className="block text-sm font-semibold text-zinc-200">{label}</span>
+      <span className="block text-sm font-medium text-foreground">{label}</span>
       <div className="flex flex-wrap items-center gap-2">
-        <button
+        <Button
           type="button"
-          className={mediaPill}
+          variant="outline"
           onClick={() => setOpen((current) => !current)}
         >
           {selected.data?.name ??
             (value ? t("media.selectedFile") : t("media.chooseFile"))}
-        </button>
+        </Button>
         {value && (
-          <button
-            type="button"
-            className={mediaPill}
-            onClick={() => onChange(null)}
-          >
+          <Button type="button" variant="ghost" onClick={() => onChange(null)}>
             {t("media.clear")}
-          </button>
+          </Button>
         )}
       </div>
       {value && kind === "image" && (
         <img
           src={`${apiBase}/files/${value}/image`}
           alt={label}
-          className="h-28 w-48 rounded-xl object-cover"
+          className="h-28 w-48 rounded-lg border border-border object-cover"
         />
       )}
       {open && (
         <div className={`${mediaPanel} space-y-3 p-4`}>
-          <input
-            className={mediaField}
+          <Input
             value={query}
             onChange={(event) => {
               setQuery(event.target.value);
@@ -85,20 +82,25 @@ export function FilePicker({
             aria-label={t("media.searchFiles")}
           />
           {files.isPending ? (
-            <p className="text-sm text-zinc-400">{t("media.loading")}</p>
+            <p className="text-sm text-muted-foreground">
+              {t("media.loading")}
+            </p>
           ) : files.isError ? (
-            <p className="text-sm text-red-300">{t("media.loadError")}</p>
+            <p className="text-sm text-destructive">{t("media.loadError")}</p>
           ) : visible.length === 0 ? (
-            <p className="text-sm text-zinc-400">{t("media.noFiles")}</p>
+            <p className="text-sm text-muted-foreground">
+              {t("media.noFiles")}
+            </p>
           ) : (
             <div className="max-h-64 space-y-1 overflow-y-auto">
               {visible.map((file) => (
-                <button
+                <Button
                   key={file.id}
                   type="button"
+                  variant="ghost"
                   onClick={() => choose(file)}
                   disabled={file.status !== "ready"}
-                  className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left hover:bg-white/10 disabled:opacity-40"
+                  className="h-auto w-full justify-start gap-3 rounded-lg px-3 py-2 text-left whitespace-normal"
                 >
                   {kind === "image" ? (
                     <img
@@ -107,7 +109,7 @@ export function FilePicker({
                       className="h-10 w-14 rounded-lg object-cover"
                     />
                   ) : (
-                    <span className="flex h-10 w-14 items-center justify-center rounded-lg bg-[#6d4aff]/15 text-[#b5a7ff]">
+                    <span className="flex h-10 w-14 items-center justify-center rounded-lg bg-primary/10 text-primary">
                       {kind === "video" ? "▶" : "•"}
                     </span>
                   )}
@@ -115,31 +117,35 @@ export function FilePicker({
                     <span className="block break-words text-sm font-medium">
                       {file.name}
                     </span>
-                    <span className="text-xs text-zinc-500">{file.mime}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {file.mime}
+                    </span>
                   </span>
-                </button>
+                </Button>
               ))}
             </div>
           )}
-          <div className="flex items-center justify-between gap-2 text-xs text-zinc-400">
+          <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
             <span>{t("media.page", { page })}</span>
             <div className="flex gap-2">
-              <button
+              <Button
                 type="button"
-                className={mediaPill}
+                variant="outline"
+                size="sm"
                 disabled={page <= 1}
                 onClick={() => setPage((current) => current - 1)}
               >
                 {t("media.previous")}
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
-                className={mediaPill}
+                variant="outline"
+                size="sm"
                 disabled={!files.data || page * 20 >= files.data.total}
                 onClick={() => setPage((current) => current + 1)}
               >
                 {t("media.next")}
-              </button>
+              </Button>
             </div>
           </div>
         </div>

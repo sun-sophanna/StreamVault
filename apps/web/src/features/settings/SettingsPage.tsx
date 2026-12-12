@@ -1,6 +1,18 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
+import {
+  Building2,
+  Home,
+  Languages,
+  Menu,
+  Palette,
+  Play,
+  Search,
+  Share2,
+  Shield,
+  Upload,
+  type LucideIcon,
+} from "lucide-react";
 import {
   UserRole,
   type LocalizedText,
@@ -37,9 +49,20 @@ const groups: SiteSettingsGroup[] = [
   "access",
   "player",
 ];
+const groupIcons: Record<SiteSettingsGroup, LucideIcon> = {
+  branding: Building2,
+  theme: Palette,
+  home: Home,
+  menu: Menu,
+  seo: Search,
+  socialFooter: Share2,
+  languages: Languages,
+  access: Shield,
+  player: Play,
+};
 const field = "w-full";
 const panel =
-  "rounded-xl border border-border bg-card p-5 text-card-foreground shadow-sm";
+  "rounded-xl border border-border bg-card p-4 text-card-foreground shadow-sm sm:p-6";
 const button =
   "rounded-lg border border-input bg-background px-4 py-2 text-sm font-medium hover:bg-accent hover:text-accent-foreground disabled:opacity-50";
 
@@ -178,14 +201,15 @@ function SettingsImagePicker({
     }
   };
   return (
-    <div className="space-y-2">
+    <div className="space-y-3 rounded-xl border border-border bg-muted/20 p-4">
       <FilePicker
         label={label}
         kind="image"
         value={value}
         onChange={onChange}
       />
-      <label className="sv-admin-secondary">
+      <label className="inline-flex min-h-8 cursor-pointer items-center gap-2 rounded-lg border border-input bg-background px-3 py-1.5 text-sm font-medium hover:bg-accent hover:text-accent-foreground">
+        <Upload className="size-4" aria-hidden="true" />
         {busy ? t("settings.uploadingImage") : t("settings.uploadImage")}
         <Input
           type="file"
@@ -279,41 +303,44 @@ export function SettingsPage() {
     );
   return (
     <main className="space-y-6">
-      <Link to="/admin" className="text-sm text-primary hover:underline">
-        {t("import.back")}
-      </Link>
       <PageHeader
         title={t("settings.title")}
         description={t("settings.description")}
       />
-      <div className="grid gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
+      <div className="grid items-start gap-6 lg:grid-cols-[220px_minmax(0,1fr)] xl:grid-cols-[240px_minmax(0,1fr)]">
         <nav
           aria-label={t("settings.groupsLabel")}
-          className="flex gap-2 overflow-x-auto lg:flex-col"
+          className="flex gap-1 overflow-x-auto rounded-xl border border-border bg-card p-2 lg:sticky lg:top-20 lg:flex-col"
         >
-          {groups.map((item) => (
-            <Button
-              key={item}
-              type="button"
-              onClick={() => {
-                if (dirty && !window.confirm(t("settings.unsavedWarning")))
-                  return;
-                setGroup(item);
-                setSaved(false);
-              }}
-              className={`rounded-xl px-4 py-2 text-left text-sm font-semibold ${group === item ? "bg-primary text-primary-foreground" : "bg-card text-muted-foreground hover:text-foreground"}`}
-            >
-              {t(`settings.groups.${item}`)}
-            </Button>
-          ))}
+          {groups.map((item) => {
+            const Icon = groupIcons[item];
+            return (
+              <Button
+                key={item}
+                type="button"
+                variant="ghost"
+                aria-current={group === item ? "page" : undefined}
+                onClick={() => {
+                  if (dirty && !window.confirm(t("settings.unsavedWarning")))
+                    return;
+                  setGroup(item);
+                  setSaved(false);
+                }}
+                className={`shrink-0 justify-start gap-3 px-3 text-sm font-medium lg:w-full ${group === item ? "bg-primary/10 text-primary hover:bg-primary/15" : "text-muted-foreground"}`}
+              >
+                <Icon className="size-4 shrink-0" aria-hidden="true" />
+                {t(`settings.groups.${item}`)}
+              </Button>
+            );
+          })}
         </nav>
-        <section className={`${panel} min-w-0 space-y-6`}>
-          <div>
-            <h2 className="text-xl font-semibold">
+        <section className={`${panel} min-w-0 max-w-5xl space-y-6`}>
+          <div className="border-b border-border pb-5">
+            <h2 className="text-xl font-semibold tracking-tight">
               {t(`settings.groups.${group}`)}
             </h2>
             {current.data && (
-              <p className="text-xs text-muted-foreground">
+              <p className="mt-1 text-xs text-muted-foreground">
                 {t("settings.version", { version: current.data.version })}
               </p>
             )}
@@ -331,7 +358,7 @@ export function SettingsPage() {
           ) : (
             <>
               {group === "branding" && (
-                <div className="space-y-5">
+                <div className="space-y-6">
                   <Field label={t("settings.siteName")}>
                     <Input
                       className={field}
@@ -351,18 +378,20 @@ export function SettingsPage() {
                       set("branding", { ...draft.branding, tagline: value })
                     }
                   />
-                  {(
-                    ["logoLight", "logoDark", "favicon", "ogImage"] as const
-                  ).map((key) => (
-                    <SettingsImagePicker
-                      key={key}
-                      label={t(`settings.${key}`)}
-                      value={draft.branding[key]}
-                      onChange={(value) =>
-                        set("branding", { ...draft.branding, [key]: value })
-                      }
-                    />
-                  ))}
+                  <div className="grid gap-4 md:grid-cols-2">
+                    {(
+                      ["logoLight", "logoDark", "favicon", "ogImage"] as const
+                    ).map((key) => (
+                      <SettingsImagePicker
+                        key={key}
+                        label={t(`settings.${key}`)}
+                        value={draft.branding[key]}
+                        onChange={(value) =>
+                          set("branding", { ...draft.branding, [key]: value })
+                        }
+                      />
+                    ))}
+                  </div>
                 </div>
               )}
               {group === "theme" && (
@@ -1087,18 +1116,17 @@ export function SettingsPage() {
                   </Field>
                 </div>
               )}
-              <div className="sticky bottom-3 z-10 flex flex-wrap items-center gap-4 rounded-2xl border border-border bg-card/95 p-4 shadow-xl backdrop-blur">
+              <div className="sticky bottom-0 z-10 -mx-4 -mb-4 flex flex-wrap items-center gap-3 rounded-b-xl border-t border-border bg-card/95 p-4 backdrop-blur sm:-mx-6 sm:-mb-6">
                 <Button
                   type="button"
                   disabled={update.isPending || !dirty}
                   onClick={() => void save()}
-                  className="rounded-full bg-accent px-6 py-2.5 font-semibold text-[var(--sv-on-accent)] disabled:opacity-50"
                 >
                   {update.isPending ? t("settings.saving") : t("settings.save")}
                 </Button>
                 <Button
                   type="button"
-                  className={button}
+                  variant="outline"
                   disabled={!dirty}
                   onClick={() => {
                     if (current.data)
@@ -1129,50 +1157,52 @@ export function SettingsPage() {
             </>
           )}
         </section>
-      </div>
-      <section
-        className={`${panel} mt-6`}
-        aria-label={t("settings.livePreview")}
-      >
-        <h2 className="text-lg font-semibold">{t("settings.livePreview")}</h2>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          {(["dark", "light"] as const).map((theme) => (
-            <div
-              key={theme}
-              className="rounded-2xl border p-5"
-              style={{
-                background: theme === "dark" ? "#09090d" : "#f8f8fb",
-                color: theme === "dark" ? "#fff" : "#17151f",
-                borderColor: draft.theme.accentColor,
-              }}
-            >
-              <p className="text-sm opacity-70">
-                {t(`settings.themeModes.${theme}`)}
-              </p>
-              <h3 className="mt-3 text-xl font-semibold">
-                {draft.branding[theme === "dark" ? "logoDark" : "logoLight"] ? (
-                  <img
-                    alt={draft.branding.siteName}
-                    src={`${import.meta.env.VITE_API_URL ?? "http://localhost:3000"}/files/${draft.branding[theme === "dark" ? "logoDark" : "logoLight"]}/image`}
-                    className="h-12 max-w-full object-contain"
-                  />
-                ) : (
-                  draft.branding.siteName
-                )}
-              </h3>
-              <p className="mt-1">
-                {draft.branding.tagline.en || draft.branding.tagline.km}
-              </p>
-              <span
-                className="mt-4 inline-block rounded-full px-4 py-2 text-white"
-                style={{ background: draft.theme.accentColor }}
+        <section
+          className={`${panel} max-w-5xl lg:col-start-2`}
+          aria-label={t("settings.livePreview")}
+        >
+          <h2 className="text-lg font-semibold">{t("settings.livePreview")}</h2>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            {(["dark", "light"] as const).map((theme) => (
+              <div
+                key={theme}
+                className="min-h-44 rounded-xl border p-5"
+                style={{
+                  background: theme === "dark" ? "#09090d" : "#f8f8fb",
+                  color: theme === "dark" ? "#fff" : "#17151f",
+                  borderColor: theme === "dark" ? "#34343b" : "#e4e4e7",
+                }}
               >
-                {t("settings.previewButton")}
-              </span>
-            </div>
-          ))}
-        </div>
-      </section>
+                <p className="text-sm opacity-70">
+                  {t(`settings.themeModes.${theme}`)}
+                </p>
+                <h3 className="mt-3 text-xl font-semibold">
+                  {draft.branding[
+                    theme === "dark" ? "logoDark" : "logoLight"
+                  ] ? (
+                    <img
+                      alt={draft.branding.siteName}
+                      src={`${import.meta.env.VITE_API_URL ?? "http://localhost:3000"}/files/${draft.branding[theme === "dark" ? "logoDark" : "logoLight"]}/image`}
+                      className="h-12 max-w-full object-contain"
+                    />
+                  ) : (
+                    draft.branding.siteName
+                  )}
+                </h3>
+                <p className="mt-1">
+                  {draft.branding.tagline.en || draft.branding.tagline.km}
+                </p>
+                <span
+                  className="mt-4 inline-block rounded-full px-4 py-2 text-white"
+                  style={{ background: draft.theme.accentColor }}
+                >
+                  {t("settings.previewButton")}
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
     </main>
   );
 }
