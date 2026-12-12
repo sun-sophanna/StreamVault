@@ -52,6 +52,12 @@ export interface DataTableProps<T extends { id: string }> {
   onRowClick?: (row: T) => void;
   pageSize?: number;
   emptyTitle?: string;
+  emptyDescription?: string;
+  showSearch?: boolean;
+  showPagination?: boolean;
+  selectedIds?: string[];
+  onSelectedIdsChange?: (ids: string[]) => void;
+  visibilityStorageKey?: string;
 }
 
 export function DataTable<T extends { id: string }>({
@@ -65,12 +71,40 @@ export function DataTable<T extends { id: string }>({
   onRowClick,
   pageSize = 10,
   emptyTitle,
+  emptyDescription,
+  showSearch = true,
+  showPagination = true,
+  selectedIds,
+  onSelectedIdsChange,
+  visibilityStorageKey,
 }: DataTableProps<T>) {
   const { t, i18n } = useTranslation("admin");
   const [sorting, setSorting] = useState<SortingState>([]);
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
-  const [visibility, setVisibility] = useState<VisibilityState>({});
-  const [selection, setSelection] = useState<RowSelectionState>({});
+  const [visibility, setVisibility] = useState<VisibilityState>(() => {
+    if (!visibilityStorageKey) return {};
+    try {
+      return JSON.parse(
+        localStorage.getItem(visibilityStorageKey) ?? "{}",
+      ) as VisibilityState;
+    } catch {
+      return {};
+    }
+  });
+  const [internalSelection, setInternalSelection] = useState<RowSelectionState>(
+    {},
+  );
+  const selection = selectedIds
+    ? Object.fromEntries(selectedIds.map((id) => [id, true]))
+    : internalSelection;
+  const updateSelection = (
+    update: RowSelectionState | ((old: RowSelectionState) => RowSelectionState),
+  ) => {
+    const next = typeof update === "function" ? update(selection) : update;
+    if (onSelectedIdsChange)
+      onSelectedIdsChange(Object.keys(next).filter((id) => next[id]));
+    else setInternalSelection(next);
+  };
   const [search, setSearch] = useState("");
   const selectionColumn = useMemo<ColumnDef<T>>(
     () => ({
@@ -114,8 +148,14 @@ export function DataTable<T extends { id: string }>({
     },
     onSortingChange: setSorting,
     onColumnFiltersChange: setColumnFilters,
-    onColumnVisibilityChange: setVisibility,
-    onRowSelectionChange: setSelection,
+    onColumnVisibilityChange: (update) =>
+      setVisibility((old) => {
+        const next = typeof update === "function" ? update(old) : update;
+        if (visibilityStorageKey)
+          localStorage.setItem(visibilityStorageKey, JSON.stringify(next));
+        return next;
+      }),
+    onRowSelectionChange: updateSelection,
     onGlobalFilterChange: setSearch,
     initialState: { pagination: { pageSize } },
     getCoreRowModel: getCoreRowModel(),
@@ -130,19 +170,21 @@ export function DataTable<T extends { id: string }>({
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-48 flex-1 sm:max-w-xs">
-          <Search
-            className="pointer-events-none absolute left-2.5 top-2 size-4 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <Input
-            aria-label={t("workspace.searchRows")}
-            placeholder={t("workspace.searchRows")}
-            value={search}
-            onChange={(event) => table.setGlobalFilter(event.target.value)}
-            className="pl-9"
-          />
-        </div>
+        {showSearch && (
+          <div className="relative min-w-48 flex-1 sm:max-w-xs">
+            <Search
+              className="pointer-events-none absolute left-2.5 top-2 size-4 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              aria-label={t("workspace.searchRows")}
+              placeholder={t("workspace.searchRows")}
+              value={search}
+              onChange={(event) => table.setGlobalFilter(event.target.value)}
+              className="pl-9"
+            />
+          </div>
+        )}
         {filterableColumns.map((id) => {
           const column = table.getColumn(id);
           return column ? (
@@ -291,14 +333,17 @@ export function DataTable<T extends { id: string }>({
             ) : (
               <TableRow>
                 <TableCell colSpan={table.getVisibleLeafColumns().length}>
-                  <EmptyState title={emptyTitle ?? t("workspace.empty")} />
+                  <EmptyState
+                    title={emptyTitle ?? t("workspace.empty")}
+                    description={emptyDescription}
+                  />
                 </TableCell>
               </TableRow>
             )}
           </TableBody>
         </Table>
       </div>
-      {!loading && !error && (
+      {showPagination && !loading && !error && (
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
           <span>
             {t("adminComponents.rows", {
