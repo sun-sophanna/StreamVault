@@ -287,7 +287,7 @@ export function VideoPlayer({ fileId, mediaId, episodeId, title, poster, subtitl
           onError={retrySource}
         >
           <MediaProvider>
-            {poster && <Poster src={poster} alt={title} className="absolute inset-0 h-full w-full object-contain" />}
+            {poster && <Poster src={poster} alt={title} className="object-contain" />}
             {tracks.map((track) => <Track key={track.id} src={track.url} kind="subtitles" label={track.label} lang={track.locale} />)}
             {localTrack && <Track key={localTrack.url} id="local" src={localTrack.url} kind="subtitles" label={localTrack.label} lang="local" />}
           </MediaProvider>

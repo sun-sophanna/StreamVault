@@ -1283,6 +1283,9 @@ input {
   top: auto !important;
   bottom: var(--sv-caption-bottom, 10%) !important;
 }
+.video-player [data-started] .vds-poster {
+  display: none;
+}
 @media (max-width: 550px) {
   .sv-caption-settings-grid {
     grid-template-columns: minmax(0, 1fr);
