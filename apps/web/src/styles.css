@@ -199,7 +199,7 @@ input {
   font: inherit;
 }
 
-*:focus-visible:not(input):not(select):not(textarea):not([data-slot="select-trigger"]) {
+*:focus-visible:not(input):not(select):not(textarea):not([data-slot="select-trigger"]):not([data-slot="tabs-trigger"]) {
   outline: 3px solid var(--sv-accent);
   outline-offset: 3px;
 }
