@@ -63,13 +63,10 @@ const groupIcons: Record<SiteSettingsGroup, LucideIcon> = {
 const field = "w-full";
 const panel =
   "rounded-xl border border-border bg-card p-4 text-card-foreground shadow-sm sm:p-6";
-const button =
-  "rounded-lg border border-input bg-background px-4 py-2 text-sm font-medium hover:bg-accent hover:text-accent-foreground disabled:opacity-50";
-
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <label className="block space-y-2 text-sm font-semibold">
-      <span>{label}</span>
+    <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
+      <span className="block leading-[1.6]">{label}</span>
       {children}
     </label>
   );
@@ -319,6 +316,7 @@ export function SettingsPage() {
                 key={item}
                 type="button"
                 variant="ghost"
+                size="sm"
                 aria-current={group === item ? "page" : undefined}
                 onClick={() => {
                   if (dirty && !window.confirm(t("settings.unsavedWarning")))
@@ -350,7 +348,8 @@ export function SettingsPage() {
           ) : current.isError ? (
             <Button
               type="button"
-              className={button}
+              variant="outline"
+              size="sm"
               onClick={() => void current.refetch()}
             >
               {t("settings.loadError")}
@@ -399,7 +398,7 @@ export function SettingsPage() {
                   <Field label={t("settings.accentColor")}>
                     <Input
                       type="color"
-                      className="h-11 w-full rounded-xl border border-border bg-surface"
+                      className="h-10 w-full cursor-pointer border-border bg-background p-1"
                       value={draft.theme.accentColor}
                       onChange={(event) =>
                         set("theme", {
@@ -491,7 +490,8 @@ export function SettingsPage() {
                         </strong>
                         <div className="flex gap-2">
                           <Button
-                            className={button}
+                            variant="outline"
+                            size="sm"
                             disabled={index === 0}
                             onClick={() => {
                               const sections = [...draft.home.sections];
@@ -506,7 +506,8 @@ export function SettingsPage() {
                             ↑
                           </Button>
                           <Button
-                            className={button}
+                            variant="outline"
+                            size="sm"
                             disabled={index === draft.home.sections.length - 1}
                             onClick={() => {
                               const sections = [...draft.home.sections];
@@ -521,7 +522,8 @@ export function SettingsPage() {
                             ↓
                           </Button>
                           <Button
-                            className={button}
+                            variant="outline"
+                            size="sm"
                             onClick={() =>
                               set("home", {
                                 sections: draft.home.sections.filter(
@@ -668,7 +670,8 @@ export function SettingsPage() {
                       <Button
                         key={type}
                         type="button"
-                        className={button}
+                        variant="outline"
+                        size="sm"
                         onClick={() =>
                           set("home", {
                             sections: [
@@ -705,7 +708,8 @@ export function SettingsPage() {
                     <div key={link.id} className={`${panel} space-y-4`}>
                       <div className="flex justify-end gap-2">
                         <Button
-                          className={button}
+                          variant="outline"
+                          size="sm"
                           type="button"
                           disabled={index === 0}
                           onClick={() => {
@@ -720,7 +724,8 @@ export function SettingsPage() {
                           ↑
                         </Button>
                         <Button
-                          className={button}
+                          variant="outline"
+                          size="sm"
                           type="button"
                           disabled={index === draft.menu.links.length - 1}
                           onClick={() => {
@@ -735,7 +740,8 @@ export function SettingsPage() {
                           ↓
                         </Button>
                         <Button
-                          className={button}
+                          variant="outline"
+                          size="sm"
                           type="button"
                           onClick={() =>
                             set("menu", {
@@ -800,7 +806,8 @@ export function SettingsPage() {
                   ))}
                   <Button
                     type="button"
-                    className={button}
+                    variant="outline"
+                    size="sm"
                     onClick={() =>
                       set("menu", {
                         ...draft.menu,
@@ -935,7 +942,8 @@ export function SettingsPage() {
                       />
                       <Button
                         type="button"
-                        className={button}
+                        variant="outline"
+                        size="sm"
                         onClick={() =>
                           set("socialFooter", {
                             ...draft.socialFooter,
@@ -951,7 +959,8 @@ export function SettingsPage() {
                   ))}
                   <Button
                     type="button"
-                    className={button}
+                    variant="outline"
+                    size="sm"
                     onClick={() =>
                       set("socialFooter", {
                         ...draft.socialFooter,
