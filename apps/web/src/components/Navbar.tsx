@@ -63,7 +63,7 @@ export function Navbar() {
           <div className="sv-desktop-control"><ThemeSwitcher /></div>
           {status === "authenticated" ? <DropdownMenu>
             <DropdownMenuTrigger className="sv-avatar" aria-label={t("nav.profile")}><UserRound size={17} /></DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-48">
+            <DropdownMenuContent align="end" className="sv-public-menu min-w-48">
               <p className="px-2 py-1.5 text-xs text-muted-foreground">{user?.email}</p>
               <DropdownMenuItem render={<Link to="/my-list" />}>{t("nav.myList")}</DropdownMenuItem>
               {canAdmin && <DropdownMenuItem render={<Link to="/admin" />}>{t("nav.admin")}</DropdownMenuItem>}
@@ -76,7 +76,7 @@ export function Navbar() {
       </div>
     </header>
     <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
-      <SheetContent side="right" showCloseButton={false} className="w-[min(88vw,360px)] gap-0 overflow-y-auto bg-background p-5">
+      <SheetContent side="right" showCloseButton={false} className="sv-public-drawer w-[min(88vw,360px)] gap-0 overflow-y-auto p-5">
         <SheetTitle className="mb-5 text-lg">{branding.siteName || t("brand")}</SheetTitle>
         <button type="button" onClick={() => setDrawerOpen(false)} aria-label={t("nav.closeMenu")}
           className="absolute right-4 top-4 rounded-lg p-2 hover:bg-muted/20"><X size={18} /></button>
@@ -87,6 +87,7 @@ export function Navbar() {
           <Link to="/my-list" className="sv-nav-link">{t("nav.myList")}</Link>
           <button type="button" className="sv-nav-link text-left" onClick={randomTitle}>{t("nav.random")}</button>
           {status === "anonymous" && <Link to="/login" className="sv-nav-link">{t("nav.login")}</Link>}
+          {status === "authenticated" && <button type="button" className="sv-nav-link text-left" onClick={() => void logout()}>{t("nav.logout")}</button>}
           {canAdmin && <Link to="/admin" className="sv-nav-link">{t("nav.admin")}</Link>}
         </nav>
         <div className="mt-6 flex items-center gap-3"><LanguageSwitcher /><ThemeSwitcher /></div>

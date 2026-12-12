@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Dialog, DialogContent, DialogTitle } from "./ui/dialog";
+import { Sheet, SheetContent, SheetTitle } from "./ui/sheet";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../features/auth/AuthProvider";
@@ -24,6 +25,7 @@ export function SearchOverlay({
   const input = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
+  const [mobile, setMobile] = useState(() => window.matchMedia("(max-width: 600px)").matches);
   const suggestions = useCatalogSuggest(
     debounced,
     catalogLanguage(i18n.language),
@@ -32,6 +34,12 @@ export function SearchOverlay({
   const trending = useCatalogTrendingSearches();
   const clear = useClearCatalogSearchHistory();
   useEffect(() => { if (open) input.current?.focus(); }, [open]);
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 600px)");
+    const update = () => setMobile(media.matches);
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
   useEffect(() => {
     const timer = window.setTimeout(() => setDebounced(query.trim()), 180);
     return () => window.clearTimeout(timer);
@@ -44,11 +52,8 @@ export function SearchOverlay({
     event.preventDefault();
     go(query.trim());
   };
-  return (
-    <Dialog open={open} onOpenChange={(value) => { if (!value) onClose(); }}>
-      <DialogContent showCloseButton={false} aria-label={t("search.label")}
-        className="sv-search-dialog !max-w-[min(96vw,680px)] gap-0 overflow-hidden p-0">
-        <DialogTitle className="sr-only">{t("search.label")}</DialogTitle>
+  const content = (
+    <>
             <form onSubmit={submit} className="sv-search-field">
               <span aria-hidden="true">⌕</span>
               <input
@@ -140,7 +145,16 @@ export function SearchOverlay({
                 </>
               )}
             </div>
-      </DialogContent>
-    </Dialog>
+    </>
   );
+  return mobile ? <Sheet open={open} onOpenChange={(value) => { if (!value) onClose(); }}>
+    <SheetContent side="top" showCloseButton={false} className="sv-public-drawer sv-search-dialog max-h-[85dvh] overflow-y-auto p-0">
+      <SheetTitle className="sr-only">{t("search.label")}</SheetTitle>{content}
+    </SheetContent>
+  </Sheet> : <Dialog open={open} onOpenChange={(value) => { if (!value) onClose(); }}>
+    <DialogContent showCloseButton={false} aria-label={t("search.label")}
+      className="sv-public-menu sv-search-dialog !max-w-[min(96vw,680px)] gap-0 overflow-hidden p-0">
+      <DialogTitle className="sr-only">{t("search.label")}</DialogTitle>{content}
+    </DialogContent>
+  </Dialog>;
 }

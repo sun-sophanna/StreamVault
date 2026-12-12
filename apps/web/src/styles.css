@@ -2021,6 +2021,34 @@ input {
   backdrop-filter: none;
 }
 .sv-public-shell .sv-navbar-inner { min-height: 4.75rem; gap: clamp(0.75rem, 1.5vw, 1.7rem); }
+.sv-public-drawer, .sv-public-menu {
+  --sv-bg: #12123a;
+  --sv-surface: #1c1d4c;
+  --sv-surface-raised: #292958;
+  --sv-text: #f7f7ff;
+  --sv-muted: #b9bad1;
+  --sv-border: rgb(255 255 255 / 0.08);
+  background: var(--sv-surface);
+  color: var(--sv-text);
+  border-color: var(--sv-border);
+}
+:root[data-theme="light"] .sv-public-drawer,
+:root[data-theme="light"] .sv-public-menu {
+  --sv-bg: #f5f6ff;
+  --sv-surface: #fff;
+  --sv-surface-raised: #ebedff;
+  --sv-text: #191b3d;
+  --sv-muted: #5d6282;
+  --sv-border: rgb(36 40 100 / 0.12);
+}
+.sv-public-drawer .sv-nav-link { display: flex; width: 100%; color: var(--sv-muted); font-size: 0.9rem; font-weight: 700; }
+.sv-public-drawer .sv-nav-link:hover, .sv-public-drawer .sv-nav-active { color: var(--sv-text); background: var(--sv-surface-raised); }
+.sv-public-drawer .sv-genres-accordion { background: var(--sv-surface-raised); border-radius: 0.75rem; }
+.sv-public-drawer .sv-mega-column { padding-block: 0.35rem; }
+.sv-public-drawer .sv-mega-heading { color: var(--sv-text); }
+.sv-public-drawer .sv-search-field { background: var(--sv-surface); }
+.sv-public-drawer .sv-search-list { max-height: 65dvh; overflow-y: auto; }
+.sv-public-menu .sv-search-field { background: var(--sv-surface); }
 .sv-public-shell .sv-brand { min-width: 0; max-width: 16rem; font-size: 1.17rem; letter-spacing: -0.025em; }
 .sv-brand-icon {
   width: 2.45rem;
@@ -2260,6 +2288,12 @@ input {
 @media (max-width: 600px) {
   .sv-public-shell .sv-navbar-inner { padding-inline: 1rem; }
   .sv-public-shell .sv-brand { max-width: 11rem; }
+  .sv-public-shell .sv-nav-login, .sv-public-shell .sv-avatar { display: none; }
+  .sv-public-drawer .sv-search-field { padding-inline: 0.8rem; }
+  .sv-public-drawer .sv-search-field input { min-width: 0; }
+  .sv-public-drawer .sv-search-field .sv-pill { display: none; }
+  .sv-listing-page { padding-inline: 1rem; }
+  .sv-listing-header { align-items: start; }
 }
 
 @layer base {

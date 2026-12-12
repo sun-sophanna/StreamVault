@@ -1,12 +1,11 @@
 # Progress
 
-- Done: Phases 0–17, including Telegram import, catalog, search, and public site.
-- Done: Phase 18A shadcn kit, theme, AdminLayout, shared admin components, and main admin page migrations.
-- Done: Public UI pass with compact hero, dedicated film browse landings, Embla carousels, and Vidstack playback.
-- Done: Public dialogs, sheets, dropdowns, tooltips, toasts, and season tabs use shadcn primitives.
-- Done: Player quality uses Vidstack's default settings menu, reports live rendition state, and keeps a disabled control with a hint for single rendition or direct streams.
-- Done: HLS stream tokens are embedded in the master URL path so relative variants and segments inherit authorization; signed direct range streaming remains available.
-- Done: Server converts UTF-8 SRT to WebVTT; player supports subtitle language, local files, cue delay, caption styling, and saved preferences in local storage and the user profile.
-- Decision: Retain the 10-minute, user-bound stream token and existing watch progress behavior; only generated HLS URL shape changes.
-- Verification: API and web typecheck, targeted ESLint, translation parity, builds, web test, and API suite pass (19 passed, 1 existing skip).
-- Next: Apply the player preferences migration in deployment and verify rendition switching and caption placement in a browser with HLS media.
+- Done: Phases 0–17 and Phase 18A admin kit and page migrations.
+- Done: Public site uses shadcn primitives, Embla carousels, and Vidstack playback.
+- Done: HLS token-in-path, UTF-8 SRT conversion, and saved player caption and quality preferences.
+- Done: Public cinema theme, settings-based brand navbar, Browse menu, mobile drawer, and search sheet.
+- Done: Movies, TV Shows, New, and genre listings share URL filters, sort pills, responsive poster grid, pagination, and infinite mode.
+- Done: Title page has backdrop play action, overlapping poster, facts, gallery, episodes, cast carousel, and similar titles.
+- Decision: Keep all existing public API contracts and settings-based accent; Upcoming maps to the existing newest search sort with a future-year filter.
+- Verification: Each public step passed web typecheck, targeted ESLint, translation parity, and production build.
+- Next: Apply the player preferences migration and visually verify public layouts and HLS playback when the browser host is available.

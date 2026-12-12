@@ -38,7 +38,7 @@ export function CatalogListingPage({ type, kind, slug }: Props) {
     sort: sort === "upcoming" ? "newest" : sort,
     limit: 24,
   };
-  const results = useCatalogSearch(query);
+  const results = useCatalogSearch(query, kind !== "genre" || Boolean(genre));
   const pages = results.data?.pages ?? [];
   const total = pages[0]?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / 24));
@@ -115,7 +115,10 @@ export function CatalogListingPage({ type, kind, slug }: Props) {
         return next;
       })}>{t("filters.clearAll")}</Button>}
     </div>
-    {results.isPending || (!infinite && page > pages.length && results.isFetchingNextPage) ? <PosterSkeleton count={16} />
+    {tree.isPending ? <PosterSkeleton count={16} />
+      : tree.isError ? <CatalogError retry={() => void tree.refetch()} />
+      : kind === "genre" && !genre ? <CatalogEmpty title={t("states.noMatches")} />
+      : results.isPending || (!infinite && page > pages.length && results.isFetchingNextPage) ? <PosterSkeleton count={16} />
       : results.isError ? <CatalogError retry={() => void results.refetch()} />
         : !items.length ? <CatalogEmpty title={t("states.noMatches")} description={t("states.tryFilters")} />
           : <PosterGrid items={items} />}

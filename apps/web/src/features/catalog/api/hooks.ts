@@ -11,12 +11,13 @@ import {
   type CatalogSearchParams,
 } from "./catalogApi";
 
-export const useCatalogSearch = (params: CatalogSearchParams) =>
+export const useCatalogSearch = (params: CatalogSearchParams, enabled = true) =>
   useInfiniteQuery({
     queryKey: ["catalog-search", params],
     initialPageParam: 1,
     queryFn: ({ pageParam }) =>
       catalogApi.search({ ...params, page: pageParam }),
+    enabled,
     getNextPageParam: (last) =>
       last.page * last.limit < last.total ? last.page + 1 : undefined,
   });
