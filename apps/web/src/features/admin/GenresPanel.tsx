@@ -1,7 +1,28 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { useTranslation } from "react-i18next";
 import { UserLocale } from "@streamvault/shared";
+import { useTranslation } from "react-i18next";
 import { z } from "zod";
+import { Pencil, Plus, X } from "lucide-react";
+import { Button } from "../../components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "../../components/ui/card";
+import { Input } from "../../components/ui/input";
+import { Label } from "../../components/ui/label";
+import { Separator } from "../../components/ui/separator";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "../../components/ui/sheet";
+import { ConfirmDialog } from "../../components/admin/ConfirmDialog";
+import { EmptyState } from "../../components/admin/EmptyState";
 import {
   useAdminGenre,
   useAdminGenres,
@@ -12,9 +33,29 @@ import {
   useUpdateGenre,
 } from "./api/hooks";
 import type { Genre } from "./api/mediaApi";
-import { mediaField, mediaPanel, mediaPill, mediaPrimary } from "./mediaStyles";
 
-function GenreRow({ genre }: { genre: Genre }) {
+const genreSchema = z.object({
+  slug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+  en: z.string().trim().min(1),
+  km: z.string(),
+});
+
+function genreName(genre: Genre, locale: UserLocale) {
+  return (
+    genre.translations?.find((row) => row.locale === locale)?.name ??
+    genre.translations?.find((row) => row.locale === UserLocale.English)
+      ?.name ??
+    genre.slug
+  );
+}
+
+function GenreEditor({
+  genre,
+  onClose,
+}: {
+  genre: Genre;
+  onClose: () => void;
+}) {
   const { t } = useTranslation("admin");
   const detail = useAdminGenre(genre.id);
   const update = useUpdateGenre();
@@ -41,13 +82,7 @@ function GenreRow({ genre }: { genre: Genre }) {
   const save = async (event: FormEvent) => {
     event.preventDefault();
     setError("");
-    const parsed = z
-      .object({
-        slug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
-        en: z.string().trim().min(1),
-        km: z.string(),
-      })
-      .safeParse({ slug, en, km });
+    const parsed = genreSchema.safeParse({ slug, en, km });
     if (!parsed.success) {
       setError(t("media.validation.genre"));
       return;
@@ -60,21 +95,23 @@ function GenreRow({ genre }: { genre: Genre }) {
         locale: UserLocale.English,
         name: parsed.data.en,
       });
-      if (parsed.data.km.trim())
+      if (parsed.data.km.trim()) {
         await setTranslation.mutateAsync({
           genreId: genre.id,
           locale: UserLocale.Khmer,
           name: parsed.data.km.trim(),
         });
-      else if (
+      } else if (
         detail.data?.translations?.some(
           (row) => row.locale === UserLocale.Khmer,
         )
-      )
+      ) {
         await deleteTranslation.mutateAsync({
           genreId: genre.id,
           locale: UserLocale.Khmer,
         });
+      }
+      onClose();
     } catch {
       setError(t("media.actionError"));
     } finally {
@@ -82,85 +119,116 @@ function GenreRow({ genre }: { genre: Genre }) {
     }
   };
   const deleteGenre = async () => {
-    if (!window.confirm(t("media.deleteGenreConfirm", { name: en || slug })))
-      return;
     try {
       await remove.mutateAsync(genre.id);
+      onClose();
     } catch {
       setError(t("media.actionError"));
+      throw new Error(t("media.actionError"));
     }
   };
   return (
-    <form
-      onSubmit={(event) => void save(event)}
-      className="grid gap-3 rounded-xl border border-white/10 bg-white/[0.03] p-4 lg:grid-cols-[1fr_1fr_1fr_auto]"
+    <SheetContent
+      className="w-full overflow-y-auto p-6 sm:max-w-md"
+      showCloseButton={false}
     >
-      <label className="text-sm text-zinc-400">
-        {t("media.slug")}
-        <input
-          className={`${mediaField} mt-1`}
-          value={slug}
-          onChange={(event) => setSlug(event.target.value)}
-        />
-      </label>
-      <label className="text-sm text-zinc-400">
-        {t("media.englishName")}
-        <input
-          className={`${mediaField} mt-1`}
-          value={en}
-          onChange={(event) => setEn(event.target.value)}
-        />
-      </label>
-      <label className="text-sm text-zinc-400">
-        {t("media.khmerName")}
-        <input
-          className={`${mediaField} mt-1`}
-          value={km}
-          onChange={(event) => setKm(event.target.value)}
-        />
-      </label>
-      <div className="flex items-end gap-2">
-        <button type="submit" className={mediaPill} disabled={busy}>
-          {t("media.save")}
-        </button>
-        <button
-          type="button"
-          className={`${mediaPill} text-red-300`}
-          onClick={() => void deleteGenre()}
-          disabled={busy}
-        >
-          {t("media.delete")}
-        </button>
-      </div>
-      {error && (
-        <p className="text-sm text-red-300 lg:col-span-4" role="alert">
-          {error}
+      <SheetHeader className="p-0">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <SheetTitle>{genreName(genre, UserLocale.English)}</SheetTitle>
+            <SheetDescription>{t("media.genresHelp")}</SheetDescription>
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t("users.close")}
+            onClick={onClose}
+          >
+            <X className="size-4" />
+          </Button>
+        </div>
+      </SheetHeader>
+      {detail.isError && (
+        <p role="alert" className="mt-4 text-sm text-destructive">
+          {t("media.loadError")}
         </p>
       )}
-    </form>
+      <form onSubmit={(event) => void save(event)} className="mt-6 space-y-5">
+        <div className="space-y-2">
+          <Label htmlFor="genre-edit-slug">{t("media.slug")}</Label>
+          <Input
+            id="genre-edit-slug"
+            value={slug}
+            onChange={(event) => setSlug(event.target.value)}
+            required
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="genre-edit-en">{t("media.englishName")}</Label>
+          <Input
+            id="genre-edit-en"
+            value={en}
+            onChange={(event) => setEn(event.target.value)}
+            required
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="genre-edit-km">{t("media.khmerName")}</Label>
+          <Input
+            id="genre-edit-km"
+            value={km}
+            onChange={(event) => setKm(event.target.value)}
+          />
+        </div>
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
+        <div className="flex flex-wrap gap-2 pt-2">
+          <Button
+            type="submit"
+            disabled={busy || detail.isPending || detail.isError}
+          >
+            {t("media.save")}
+          </Button>
+          <ConfirmDialog
+            trigger={
+              <Button type="button" variant="destructive" disabled={busy}>
+                {t("media.delete")}
+              </Button>
+            }
+            title={t("media.delete")}
+            description={t("media.deleteGenreConfirm", { name: en || slug })}
+            destructive
+            onConfirm={deleteGenre}
+          />
+        </div>
+      </form>
+    </SheetContent>
   );
 }
 
 export function GenresPanel() {
-  const { t } = useTranslation("admin");
+  const { t, i18n } = useTranslation("admin");
+  const locale = i18n.language.startsWith("en")
+    ? UserLocale.English
+    : UserLocale.Khmer;
   const genres = useAdminGenres();
   const create = useCreateGenre();
   const setTranslation = useSetGenreTranslation();
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [slug, setSlug] = useState("");
   const [en, setEn] = useState("");
   const [km, setKm] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const selected = genres.data?.find((genre) => genre.id === selectedId);
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setError("");
-    const parsed = z
-      .object({
-        slug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
-        en: z.string().trim().min(1),
-        km: z.string(),
-      })
-      .safeParse({ slug, en, km });
+    const parsed = genreSchema.safeParse({ slug, en, km });
     if (!parsed.success) {
       setError(t("media.validation.genre"));
       return;
@@ -189,65 +257,94 @@ export function GenresPanel() {
     }
   };
   return (
-    <section className={`${mediaPanel} space-y-5 p-5 sm:p-6`}>
-      <div>
-        <h2 className="text-xl font-semibold">{t("media.genresTitle")}</h2>
-        <p className="text-sm text-zinc-400">{t("media.genresHelp")}</p>
-      </div>
-      <form
-        onSubmit={(event) => void submit(event)}
-        className="grid gap-3 lg:grid-cols-[1fr_1fr_1fr_auto]"
-      >
-        <label className="text-sm text-zinc-400">
-          {t("media.slug")}
-          <input
-            className={`${mediaField} mt-1`}
-            value={slug}
-            onChange={(event) => setSlug(event.target.value)}
-          />
-        </label>
-        <label className="text-sm text-zinc-400">
-          {t("media.englishName")}
-          <input
-            className={`${mediaField} mt-1`}
-            value={en}
-            onChange={(event) => setEn(event.target.value)}
-          />
-        </label>
-        <label className="text-sm text-zinc-400">
-          {t("media.khmerName")}
-          <input
-            className={`${mediaField} mt-1`}
-            value={km}
-            onChange={(event) => setKm(event.target.value)}
-          />
-        </label>
-        <div className="flex items-end">
-          <button className={mediaPrimary} disabled={busy}>
+    <Card className="min-w-0">
+      <CardHeader>
+        <CardTitle>{t("media.genresTitle")}</CardTitle>
+        <CardDescription>{t("media.genresHelp")}</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-5">
+        <form onSubmit={(event) => void submit(event)} className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="genre-new-slug">{t("media.slug")}</Label>
+            <Input
+              id="genre-new-slug"
+              value={slug}
+              onChange={(event) => setSlug(event.target.value)}
+              required
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="genre-new-en">{t("media.englishName")}</Label>
+            <Input
+              id="genre-new-en"
+              value={en}
+              onChange={(event) => setEn(event.target.value)}
+              required
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="genre-new-km">{t("media.khmerName")}</Label>
+            <Input
+              id="genre-new-km"
+              value={km}
+              onChange={(event) => setKm(event.target.value)}
+            />
+          </div>
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          )}
+          <Button type="submit" disabled={busy} className="w-full">
+            <Plus className="size-4" />
             {t("media.addGenre")}
-          </button>
-        </div>
-        {error && (
-          <p role="alert" className="text-sm text-red-300 lg:col-span-4">
-            {error}
+          </Button>
+        </form>
+        <Separator />
+        {genres.isPending ? (
+          <p className="text-sm text-muted-foreground">{t("media.loading")}</p>
+        ) : genres.isError ? (
+          <p role="alert" className="text-sm text-destructive">
+            {t("media.loadError")}
           </p>
+        ) : genres.data.length === 0 ? (
+          <EmptyState title={t("media.noGenres")} />
+        ) : (
+          <div className="max-h-80 space-y-1 overflow-y-auto pr-1">
+            {genres.data.map((genre) => (
+              <Button
+                key={genre.id}
+                type="button"
+                variant="ghost"
+                className="h-auto w-full justify-between gap-3 px-3 py-2 text-left"
+                onClick={() => setSelectedId(genre.id)}
+              >
+                <span className="min-w-0 truncate">
+                  {genreName(genre, locale)}
+                </span>
+                <Pencil
+                  className="size-4 shrink-0 text-muted-foreground"
+                  aria-hidden="true"
+                />
+              </Button>
+            ))}
+          </div>
         )}
-      </form>
-      {genres.isPending ? (
-        <p className="text-zinc-400">{t("media.loading")}</p>
-      ) : genres.isError ? (
-        <p role="alert" className="text-red-300">
-          {t("media.loadError")}
-        </p>
-      ) : genres.data.length === 0 ? (
-        <p className="text-zinc-400">{t("media.noGenres")}</p>
-      ) : (
-        <div className="space-y-3">
-          {genres.data.map((genre) => (
-            <GenreRow key={genre.id} genre={genre} />
-          ))}
-        </div>
-      )}
-    </section>
+      </CardContent>
+      <Sheet
+        open={selectedId !== null}
+        onOpenChange={(open) => {
+          if (!open) setSelectedId(null);
+        }}
+      >
+        {selected && (
+          <GenreEditor
+            key={selected.id}
+            genre={selected}
+            onClose={() => setSelectedId(null)}
+          />
+        )}
+      </Sheet>
+    </Card>
   );
 }

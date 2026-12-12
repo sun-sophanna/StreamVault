@@ -7,5 +7,5 @@
 - Decision: Preserve existing API hooks and mutation behavior while using shared shadcn admin controls.
 - Verification: lint, typecheck, build, and km/en translation check pass; tests 17 passed, one Telegram test skipped.
 - Build note: Vite reports large chunks for HLS and the main bundle.
-- Next: Migrate remaining legacy admin views (Collections, Genres, Trash, Jobs, Audit) and nested media editors.
+- Next: Migrate remaining legacy admin views (Collections, Trash, Jobs, Audit) and nested media editors.
 - Known issue: Visual browser inspection unavailable; public website still awaits its planned UI pass.

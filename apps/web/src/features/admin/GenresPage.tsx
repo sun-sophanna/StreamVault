@@ -1,12 +1,45 @@
 import { useState } from "react";
-import { useTranslation } from "react-i18next";
-import { api } from "../../lib/apiClient";
 import { useQueryClient } from "@tanstack/react-query";
+import { UserLocale } from "@streamvault/shared";
+import { useTranslation } from "react-i18next";
+import {
+  ArrowDown,
+  ArrowUp,
+  CornerDownRight,
+  CornerUpLeft,
+  GripVertical,
+} from "lucide-react";
+import { api } from "../../lib/apiClient";
+import { PageHeader } from "../../components/admin/PageHeader";
+import { EmptyState } from "../../components/admin/EmptyState";
+import { Button } from "../../components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "../../components/ui/card";
+import { Alert, AlertDescription } from "../../components/ui/alert";
+import { Skeleton } from "../../components/ui/skeleton";
 import { GenresPanel } from "./GenresPanel";
 import { useAdminGenres } from "./api/hooks";
+import type { Genre } from "./api/mediaApi";
+
+function nameOf(genre: Genre, locale: UserLocale) {
+  return (
+    genre.translations?.find((row) => row.locale === locale)?.name ??
+    genre.translations?.find((row) => row.locale === UserLocale.English)
+      ?.name ??
+    genre.slug
+  );
+}
 
 export function GenresPage() {
-  const { t } = useTranslation("admin");
+  const { t, i18n } = useTranslation("admin");
+  const locale = i18n.language.startsWith("en")
+    ? UserLocale.English
+    : UserLocale.Khmer;
   const genres = useAdminGenres();
   const client = useQueryClient();
   const [dragging, setDragging] = useState<string | null>(null);
@@ -49,129 +82,198 @@ export function GenresPage() {
     .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
   return (
     <main className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-semibold">{t("genres.title")}</h1>
-        <p className="text-muted">{t("genres.help")}</p>
-      </div>
-      <section className="sv-admin-card space-y-2">
-        {roots.map((root, index) => (
-          <div
-            key={root.id}
-            draggable
-            onDragStart={() => setDragging(root.id)}
-            onDragEnd={() => setDragging(null)}
-            onDragOver={(event) => event.preventDefault()}
-            onDrop={() => {
-              if (dragging && dragging !== root.id) {
-                const source = genres.data?.find(
-                  (item) => item.id === dragging,
-                );
-                void update(dragging, source?.parentId ? root.id : null, index);
-              }
-            }}
-            className="rounded-xl border border-[var(--sv-border)] p-3"
-          >
-            <div className="flex items-center justify-between">
-              <strong>☰ {root.translations?.[0]?.name ?? root.slug}</strong>
-              <div className="flex gap-1">
-                <button
-                  type="button"
-                  className="sv-admin-secondary"
-                  aria-label={t("genres.moveUp")}
-                  disabled={index === 0}
-                  onClick={() => void update(root.id, null, index - 1)}
-                >
-                  ↑
-                </button>
-                <button
-                  type="button"
-                  className="sv-admin-secondary"
-                  aria-label={t("genres.moveDown")}
-                  disabled={index === roots.length - 1}
-                  onClick={() => void update(root.id, null, index + 1)}
-                >
-                  ↓
-                </button>
+      <PageHeader title={t("genres.title")} description={t("genres.help")} />
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(320px,400px)]">
+        <Card className="min-w-0">
+          <CardHeader>
+            <CardTitle>{t("genres.structure")}</CardTitle>
+            <CardDescription>{t("genres.help")}</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {error && (
+              <Alert variant="destructive" role="alert">
+                <AlertDescription>{t("media.actionError")}</AlertDescription>
+              </Alert>
+            )}
+            {genres.isPending ? (
+              <div className="space-y-3">
+                {Array.from({ length: 3 }, (_, index) => (
+                  <Skeleton key={index} className="h-24 w-full" />
+                ))}
               </div>
-            </div>
-            <div className="ml-5 mt-2 space-y-2">
-              {(genres.data ?? [])
-                .filter((item) => item.parentId === root.id)
-                .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
-                .map((child, childIndex, siblings) => (
-                  <div
-                    key={child.id}
-                    draggable
-                    onDragStart={(event) => {
-                      event.stopPropagation();
-                      setDragging(child.id);
-                    }}
-                    onDragOver={(event) => event.preventDefault()}
-                    onDrop={(event) => {
-                      event.stopPropagation();
-                      if (dragging && dragging !== child.id)
-                        void update(dragging, root.id, childIndex);
-                    }}
-                    className="flex justify-between rounded-lg bg-[var(--sv-surface-raised)] px-3 py-2"
-                  >
-                    <span>↳ {child.translations?.[0]?.name ?? child.slug}</span>
-                    <div className="flex gap-1">
+            ) : genres.isError ? (
+              <Alert variant="destructive" role="alert">
+                <AlertDescription>{t("media.loadError")}</AlertDescription>
+              </Alert>
+            ) : !roots.length ? (
+              <EmptyState title={t("workspace.empty")} />
+            ) : (
+              <div className="space-y-3">
+                {roots.map((root, index) => {
+                  const children = (genres.data ?? [])
+                    .filter((item) => item.parentId === root.id)
+                    .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+                  return (
+                    <div
+                      key={root.id}
+                      draggable
+                      onDragStart={() => setDragging(root.id)}
+                      onDragEnd={() => setDragging(null)}
+                      onDragOver={(event) => event.preventDefault()}
+                      onDrop={() => {
+                        if (dragging && dragging !== root.id) {
+                          const source = genres.data?.find(
+                            (item) => item.id === dragging,
+                          );
+                          void update(
+                            dragging,
+                            source?.parentId ? root.id : null,
+                            index,
+                          );
+                        }
+                      }}
+                      className="rounded-xl border border-border bg-background p-3"
+                    >
+                      <div className="flex min-w-0 items-center gap-2">
+                        <GripVertical
+                          className="size-4 shrink-0 text-muted-foreground"
+                          aria-hidden="true"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate font-medium">
+                            {nameOf(root, locale)}
+                          </p>
+                          <p className="truncate text-xs text-muted-foreground">
+                            {root.slug}
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 gap-1">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={t("genres.moveUp")}
+                            disabled={index === 0}
+                            onClick={() =>
+                              void update(root.id, null, index - 1)
+                            }
+                          >
+                            <ArrowUp className="size-4" />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={t("genres.moveDown")}
+                            disabled={index === roots.length - 1}
+                            onClick={() =>
+                              void update(root.id, null, index + 1)
+                            }
+                          >
+                            <ArrowDown className="size-4" />
+                          </Button>
+                        </div>
+                      </div>
+                      {children.length > 0 && (
+                        <div className="mt-3 space-y-2 border-l border-border pl-4">
+                          {children.map((child, childIndex) => (
+                            <div
+                              key={child.id}
+                              draggable
+                              onDragStart={(event) => {
+                                event.stopPropagation();
+                                setDragging(child.id);
+                              }}
+                              onDragEnd={() => setDragging(null)}
+                              onDragOver={(event) => event.preventDefault()}
+                              onDrop={(event) => {
+                                event.stopPropagation();
+                                if (dragging && dragging !== child.id)
+                                  void update(dragging, root.id, childIndex);
+                              }}
+                              className="flex min-w-0 items-center gap-2 rounded-lg bg-muted/40 px-2 py-2"
+                            >
+                              <CornerDownRight
+                                className="size-4 shrink-0 text-muted-foreground"
+                                aria-hidden="true"
+                              />
+                              <div className="min-w-0 flex-1">
+                                <p className="truncate text-sm font-medium">
+                                  {nameOf(child, locale)}
+                                </p>
+                                <p className="truncate text-xs text-muted-foreground">
+                                  {child.slug}
+                                </p>
+                              </div>
+                              <div className="flex shrink-0 gap-0.5">
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  aria-label={t("genres.moveUp")}
+                                  disabled={childIndex === 0}
+                                  onClick={() =>
+                                    void update(
+                                      child.id,
+                                      root.id,
+                                      childIndex - 1,
+                                    )
+                                  }
+                                >
+                                  <ArrowUp className="size-4" />
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  aria-label={t("genres.moveDown")}
+                                  disabled={childIndex === children.length - 1}
+                                  onClick={() =>
+                                    void update(
+                                      child.id,
+                                      root.id,
+                                      childIndex + 1,
+                                    )
+                                  }
+                                >
+                                  <ArrowDown className="size-4" />
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  aria-label={t("genres.promote")}
+                                  onClick={() =>
+                                    void update(child.id, null, roots.length)
+                                  }
+                                >
+                                  <CornerUpLeft className="size-4" />
+                                </Button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                       <button
                         type="button"
-                        className="sv-admin-secondary"
-                        aria-label={t("genres.moveUp")}
-                        disabled={childIndex === 0}
-                        onClick={() =>
-                          void update(child.id, root.id, childIndex - 1)
-                        }
+                        className="mt-3 w-full rounded-lg border border-dashed border-border px-3 py-2 text-left text-xs text-muted-foreground hover:border-primary/50 hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+                        onDragOver={(event) => event.preventDefault()}
+                        onDrop={(event) => {
+                          event.stopPropagation();
+                          if (dragging) void update(dragging, root.id, 0);
+                        }}
                       >
-                        ↑
-                      </button>
-                      <button
-                        type="button"
-                        className="sv-admin-secondary"
-                        aria-label={t("genres.moveDown")}
-                        disabled={childIndex === siblings.length - 1}
-                        onClick={() =>
-                          void update(child.id, root.id, childIndex + 1)
-                        }
-                      >
-                        ↓
-                      </button>
-                      <button
-                        type="button"
-                        className="sv-admin-secondary"
-                        onClick={() =>
-                          void update(child.id, null, roots.length)
-                        }
-                      >
-                        {t("genres.promote")}
+                        {t("genres.dropSubgenre")}
                       </button>
                     </div>
-                  </div>
-                ))}
-            </div>
-            <button
-              type="button"
-              className="mt-2 text-sm text-accent"
-              onDragOver={(event) => event.preventDefault()}
-              onDrop={(event) => {
-                event.stopPropagation();
-                if (dragging) void update(dragging, root.id, 0);
-              }}
-            >
-              {t("genres.dropSubgenre")}
-            </button>
-          </div>
-        ))}
-        {!roots.length && <p className="text-muted">{t("workspace.empty")}</p>}
-        {error && (
-          <p role="alert" className="text-red-500">
-            {t("media.actionError")}
-          </p>
-        )}
-      </section>
-      <GenresPanel />
+                  );
+                })}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+        <GenresPanel />
+      </div>
     </main>
   );
 }

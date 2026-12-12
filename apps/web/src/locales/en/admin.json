@@ -196,6 +196,7 @@
   },
   "genres": {
     "title": "Genres and subgenres",
+    "structure": "Genre structure",
     "help": "Drag to reorder. Use the buttons for keyboard access.",
     "moveUp": "Move up",
     "moveDown": "Move down",
