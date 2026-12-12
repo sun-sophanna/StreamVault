@@ -6,7 +6,12 @@ import { PageHeader } from "../../components/admin/PageHeader";
 import { DataTable } from "../../components/admin/DataTable";
 import { StatusBadge } from "../../components/admin/StatusBadge";
 import { EmptyState } from "../../components/admin/EmptyState";
-import { Card, CardContent } from "../../components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "../../components/ui/card";
 import {
   Table,
   TableBody,
@@ -53,13 +58,16 @@ export function JobsPage() {
 export function RolesPage() {
   const { t } = useTranslation("admin");
   return (
-    <main className="sv-admin-page space-y-5">
+    <main className="space-y-6">
       <PageHeader
         title={t("adminLayout.nav.roles")}
         description={t("users.permissions")}
       />
       <Card>
-        <CardContent className="overflow-x-auto pt-6">
+        <CardHeader>
+          <CardTitle>{t("users.permissions")}</CardTitle>
+        </CardHeader>
+        <CardContent className="overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>
