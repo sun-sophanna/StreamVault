@@ -293,14 +293,9 @@ function AdminChrome({ children }: { children: ReactNode }) {
             <SidebarMenuItem>
               <DropdownMenu>
                 <DropdownMenuTrigger
-                  render={
-                    <SidebarMenuButton
-                      size="lg"
-                      className="h-14 rounded-lg border border-sidebar-border bg-sidebar-accent/40 px-2 hover:bg-sidebar-accent group-data-[collapsible=icon]:border-0 group-data-[collapsible=icon]:bg-transparent"
-                      tooltip={user?.email ?? t("adminLayout.profile")}
-                      aria-label={t("adminLayout.profile")}
-                    />
-                  }
+                  className="flex h-14 w-full items-center gap-2 rounded-lg border border-sidebar-border bg-sidebar-accent/40 px-2 text-left text-sidebar-foreground transition-colors hover:bg-sidebar-accent focus-visible:outline-2 focus-visible:outline-primary group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:border-0 group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:p-0"
+                  title={user?.email ?? t("adminLayout.profile")}
+                  aria-label={t("adminLayout.profile")}
                 >
                   <Avatar className="size-8">
                     <AvatarFallback className="bg-primary/10 font-semibold text-primary">
@@ -425,22 +420,14 @@ function AdminChrome({ children }: { children: ReactNode }) {
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger
-              render={
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="relative"
-                  aria-label={
-                    failedJobs.length
-                      ? t("adminLayout.failedJobs", {
-                          count: failedJobs.length,
-                        })
-                      : t("adminLayout.notifications")
-                  }
-                />
+              className="relative inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary"
+              aria-label={
+                failedJobs.length
+                  ? t("adminLayout.failedJobs", { count: failedJobs.length })
+                  : t("adminLayout.notifications")
               }
             >
-              <Bell />
+              <Bell className="size-4" />
               {failedJobs.length > 0 && (
                 <span
                   aria-hidden="true"
