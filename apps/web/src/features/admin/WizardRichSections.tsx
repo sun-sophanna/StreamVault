@@ -1,4 +1,19 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import {
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  useSortable,
+  sortableKeyboardCoordinates,
+  rectSortingStrategy,
+} from "@dnd-kit/sortable";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { MediaImageKind, PersonRole, UserLocale } from "@streamvault/shared";
 import { useTranslation } from "react-i18next";
@@ -29,6 +44,47 @@ interface Image {
   fileId: string;
   kind: MediaImageKind;
   translations?: Array<{ locale: UserLocale; caption: string }>;
+}
+function SortableGalleryItem({
+  id,
+  label,
+  children,
+}: {
+  id: string;
+  label: string;
+  children: ReactNode;
+}) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id });
+  return (
+    <div
+      ref={setNodeRef}
+      style={{
+        transform: transform
+          ? `translate3d(${transform.x}px, ${transform.y}px, 0)`
+          : undefined,
+        transition,
+      }}
+      className={`rounded-xl border border-border bg-card p-3 ${isDragging ? "z-10 opacity-70" : ""}`}
+    >
+      <button
+        type="button"
+        aria-label={label}
+        className="mb-2 cursor-grab rounded-md border border-input px-3 py-1 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+        {...attributes}
+        {...listeners}
+      >
+        ↕
+      </button>
+      {children}
+    </div>
+  );
 }
 const base = "/admin/catalog";
 const useTags = () =>
@@ -367,7 +423,12 @@ export function WizardGallery({
   const caption = useCaptionImage();
   const [fileId, setFileId] = useState<string | null>(null);
   const [kind, setKind] = useState<MediaImageKind>(MediaImageKind.Screenshot);
-  const [dragging, setDragging] = useState<string | null>(null);
+  const sensors = useSensors(
+    useSensor(PointerSensor),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    }),
+  );
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState(false);
   const items = gallery.data ?? [];
@@ -380,6 +441,10 @@ export function WizardGallery({
     ids.splice(a, 1);
     ids.splice(b, 0, from);
     await order.mutateAsync({ id, ids, owner });
+  };
+  const onDragEnd = (event: DragEndEvent) => {
+    if (event.over && event.active.id !== event.over.id)
+      void move(String(event.active.id), String(event.over.id));
   };
   const upload = async (files: FileList | null) => {
     if (!id || !files?.length) return;
@@ -485,79 +550,90 @@ export function WizardGallery({
           {t("media.actionError")}
         </p>
       )}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {items.map((item, index) => (
-          <div
-            key={item.id}
-            draggable
-            onDragStart={() => setDragging(item.id)}
-            onDragOver={(event) => event.preventDefault()}
-            onDrop={() => dragging && void move(dragging, item.id)}
-            className="rounded-xl border border-[var(--sv-border)] p-3"
-          >
-            <img
-              alt=""
-              src={`${import.meta.env.VITE_API_URL ?? "http://localhost:3000"}/files/${item.fileId}/image`}
-              className="h-32 w-full rounded-lg object-cover"
-            />
-            <p className="mt-2 text-sm">
-              {t(`wizard.imageKinds.${item.kind}`)} · {index + 1}
-            </p>
-            <div className="mt-2 flex gap-1">
-              <button
-                type="button"
-                className="sv-admin-secondary"
-                disabled={index === 0}
-                onClick={() => {
-                  const target = items[index - 1];
-                  if (target) void move(item.id, target.id);
-                }}
+      <DndContext
+        sensors={sensors}
+        collisionDetection={closestCenter}
+        onDragEnd={onDragEnd}
+      >
+        <SortableContext
+          items={items.map((item) => item.id)}
+          strategy={rectSortingStrategy}
+        >
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {items.map((item, index) => (
+              <SortableGalleryItem
+                key={item.id}
+                id={item.id}
+                label={t("wizard.reorderImage", { index: index + 1 })}
               >
-                ↑
-              </button>
-              <button
-                type="button"
-                className="sv-admin-secondary"
-                disabled={index === items.length - 1}
-                onClick={() => {
-                  const target = items[index + 1];
-                  if (target) void move(item.id, target.id);
-                }}
-              >
-                ↓
-              </button>
-              {owner === "media" && (
-                <button
-                  type="button"
-                  className="sv-admin-secondary"
-                  onClick={() => onCover(item.fileId)}
-                >
-                  {t("wizard.setCover")}
-                </button>
-              )}
-            </div>
-            {([UserLocale.Khmer, UserLocale.English] as const).map((locale) => (
-              <label key={locale} className="mt-2 block text-xs">
-                {locale}
-                <input
-                  className="sv-admin-input mt-1 w-full"
-                  defaultValue={
-                    item.translations?.find((row) => row.locale === locale)
-                      ?.caption ?? ""
-                  }
-                  onBlur={(event) =>
-                    void caption.mutateAsync({
-                      id: item.id,
-                      locale,
-                      caption: event.target.value,
-                    })
-                  }
+                <img
+                  alt=""
+                  src={`${import.meta.env.VITE_API_URL ?? "http://localhost:3000"}/files/${item.fileId}/image`}
+                  className="h-32 w-full rounded-lg object-cover"
                 />
-              </label>
+                <p className="mt-2 text-sm">
+                  {t(`wizard.imageKinds.${item.kind}`)} · {index + 1}
+                </p>
+                <div className="mt-2 flex gap-1">
+                  <button
+                    type="button"
+                    className="sv-admin-secondary"
+                    disabled={index === 0}
+                    onClick={() => {
+                      const target = items[index - 1];
+                      if (target) void move(item.id, target.id);
+                    }}
+                  >
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    className="sv-admin-secondary"
+                    disabled={index === items.length - 1}
+                    onClick={() => {
+                      const target = items[index + 1];
+                      if (target) void move(item.id, target.id);
+                    }}
+                  >
+                    ↓
+                  </button>
+                  {owner === "media" && (
+                    <button
+                      type="button"
+                      className="sv-admin-secondary"
+                      onClick={() => onCover(item.fileId)}
+                    >
+                      {t("wizard.setCover")}
+                    </button>
+                  )}
+                </div>
+                {([UserLocale.Khmer, UserLocale.English] as const).map(
+                  (locale) => (
+                    <label key={locale} className="mt-2 block text-xs">
+                      {locale}
+                      <input
+                        className="sv-admin-input mt-1 w-full"
+                        defaultValue={
+                          item.translations?.find(
+                            (row) => row.locale === locale,
+                          )?.caption ?? ""
+                        }
+                        onBlur={(event) =>
+                          void caption.mutateAsync({
+                            id: item.id,
+                            locale,
+                            caption: event.target.value,
+                          })
+                        }
+                      />
+                    </label>
+                  ),
+                )}
+              </SortableGalleryItem>
             ))}
           </div>
-        ))}
-      </div>
+        </SortableContext>
+      </DndContext>
       {!id && <p className="text-sm text-muted">{t("wizard.saveFirst")}</p>}
     </section>
   );

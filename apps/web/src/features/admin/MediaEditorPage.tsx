@@ -6,7 +6,7 @@ import {
   MediaType,
   UserLocale,
 } from "@streamvault/shared";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import {
   Link,
@@ -36,6 +36,20 @@ import {
 } from "./api/hooks";
 import type { MediaInput } from "./api/mediaApi";
 import { mediaField, mediaPanel, mediaPill, mediaPrimary } from "./mediaStyles";
+import { PageHeader } from "../../components/admin/PageHeader";
+import { StatusBadge } from "../../components/admin/StatusBadge";
+import { Button } from "../../components/ui/button";
+import { Input } from "../../components/ui/input";
+import { Textarea } from "../../components/ui/textarea";
+import { Checkbox } from "../../components/ui/checkbox";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../../components/ui/select";
+import { Tabs, TabsList, TabsTrigger } from "../../components/ui/tabs";
 
 const formSchema = (messages: {
   required: string;
@@ -167,6 +181,7 @@ export function MediaEditorPage() {
     handleSubmit,
     watch,
     setValue,
+    control,
     reset,
     trigger,
     formState: { errors, isSubmitted },
@@ -395,67 +410,56 @@ export function MediaEditorPage() {
   });
   const fieldError = (message?: string) =>
     message ? (
-      <p role="alert" className="mt-1 text-xs text-red-300">
+      <p role="alert" className="mt-1 text-xs text-destructive">
         {message}
       </p>
     ) : null;
   if (id && detail.isPending)
     return (
-      <main className="mx-auto max-w-7xl px-6 py-14 text-zinc-400">
+      <main className="mx-auto max-w-7xl px-6 py-14 text-muted-foreground">
         {t("media.loading")}
       </main>
     );
   if (id && detail.isError)
     return (
-      <main className="mx-auto max-w-7xl px-6 py-14 text-red-300">
+      <main className="mx-auto max-w-7xl px-6 py-14 text-destructive">
         {t("media.loadError")}
       </main>
     );
   return (
-    <main className="mx-auto max-w-7xl px-6 py-10 sm:px-8 lg:px-12">
-      <Link
-        to="/admin/media"
-        className="text-sm text-[#b5a7ff] hover:underline"
-      >
+    <main className="mx-auto max-w-7xl space-y-6">
+      <Link to="/admin/media" className="text-sm text-primary hover:underline">
         {t("media.backToList")}
       </Link>
-      <div className="mt-5 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="text-xs font-bold tracking-[0.24em] text-[#a99aff]">
-            {t("eyebrow")}
-          </p>
-          <h1 className="mt-2 text-4xl font-semibold">
-            {id ? t("media.editTitle") : t("media.createTitle")}
-          </h1>
-          <p className="mt-2 text-zinc-400">{t("media.editorHelp")}</p>
-        </div>
-        {id && (
-          <span
-            className={`rounded-full px-4 py-2 text-sm ${detail.data?.isPublished ? "bg-emerald-400/10 text-emerald-300" : "bg-[#6d4aff]/15 text-[#b5a7ff]"}`}
-          >
-            {detail.data?.isPublished ? t("media.published") : t("media.draft")}
-          </span>
-        )}
-      </div>
-      <nav
-        aria-label={t("wizard.stepsLabel")}
-        className="mt-6 flex gap-2 overflow-x-auto pb-2"
+      <PageHeader
+        title={id ? t("media.editTitle") : t("media.createTitle")}
+        description={t("media.editorHelp")}
+        actions={
+          id && (
+            <StatusBadge
+              status={detail.data?.isPublished ? "success" : "pending"}
+            />
+          )
+        }
+      />
+      <Tabs
+        value={String(step)}
+        onValueChange={(value) => setStep(Number(value))}
       >
-        {steps.map((name, index) => (
-          <button
-            type="button"
-            key={name}
-            aria-current={step === index ? "step" : undefined}
-            className={step === index ? mediaPrimary : mediaPill}
-            onClick={() => setStep(index)}
-          >
-            {index + 1}. {t(`wizard.steps.${name}`)}
-          </button>
-        ))}
-      </nav>
+        <TabsList
+          aria-label={t("wizard.stepsLabel")}
+          className="flex h-auto max-w-full justify-start overflow-x-auto"
+        >
+          {steps.map((name, index) => (
+            <TabsTrigger key={name} value={String(index)} className="shrink-0">
+              {index + 1}. {t(`wizard.steps.${name}`)}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
       <form
         onSubmit={(event) => void save(event)}
-        className="mt-8 grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]"
+        className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]"
       >
         <div className="space-y-6">
           <section
@@ -464,90 +468,132 @@ export function MediaEditorPage() {
           >
             <h2 className="text-xl font-semibold">{t("media.details")}</h2>
             <div className="grid gap-4 md:grid-cols-2">
-              <label className="text-sm text-zinc-300">
+              <label className="text-sm text-foreground">
                 {t("media.type")}
-                <select {...register("type")} className={`${mediaField} mt-1`}>
-                  <option value={MediaType.Movie}>{t("media.movie")}</option>
-                  <option value={MediaType.Series}>{t("media.series")}</option>
-                </select>
+                <Controller
+                  name="type"
+                  control={control}
+                  render={({ field }) => (
+                    <Select<MediaType>
+                      value={field.value}
+                      onValueChange={(value) => field.onChange(value)}
+                    >
+                      <SelectTrigger className="mt-1 w-full" aria-label={t("media.type")}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={MediaType.Movie}>
+                          {t("media.movie")}
+                        </SelectItem>
+                        <SelectItem value={MediaType.Series}>
+                          {t("media.series")}
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
               </label>
-              <label className="text-sm text-zinc-300">
+              <label className="text-sm text-foreground">
                 {t("media.slug")}
-                <input {...register("slug")} className={`${mediaField} mt-1`} />
+                <Input {...register("slug")} className={`${mediaField} mt-1`} />
                 {fieldError(errors.slug?.message)}
               </label>
-              <label className="text-sm text-zinc-300">
+              <label className="text-sm text-foreground">
                 {t("media.year")}
-                <input
+                <Input
                   {...register("year")}
                   inputMode="numeric"
                   className={`${mediaField} mt-1`}
                 />
                 {fieldError(errors.year?.message)}
               </label>
-              <label className="text-sm text-zinc-300">
+              <label className="text-sm text-foreground">
                 {t("media.rating")}
-                <input
+                <Input
                   {...register("rating")}
                   inputMode="decimal"
                   className={`${mediaField} mt-1`}
                 />
                 {fieldError(errors.rating?.message)}
               </label>
-              <label className="text-sm text-zinc-300">
+              <label className="text-sm text-foreground">
                 {t("wizard.originalTitle")}
-                <input
+                <Input
                   {...register("originalTitle")}
                   className={`${mediaField} mt-1`}
                 />
               </label>
-              <label className="text-sm text-zinc-300">
+              <label className="text-sm text-foreground">
                 {t("wizard.releaseDate")}
-                <input
+                <Input
                   type="date"
                   {...register("releaseDate")}
                   className={`${mediaField} mt-1`}
                 />
               </label>
-              <label className="text-sm text-zinc-300">
+              <label className="text-sm text-foreground">
                 {t("wizard.runtime")}
-                <input
+                <Input
                   type="number"
                   min="1"
                   {...register("runtimeMinutes")}
                   className={`${mediaField} mt-1`}
                 />
               </label>
-              <label className="text-sm text-zinc-300">
+              <label className="text-sm text-foreground">
                 {t("wizard.ageRating")}
-                <select
-                  {...register("ageRating")}
-                  className={`${mediaField} mt-1`}
-                >
-                  <option value="">{t("wizard.none")}</option>
-                  {Object.values(AgeRating).map((rating) => (
-                    <option key={rating} value={rating}>
-                      {rating}
-                    </option>
-                  ))}
-                </select>
+                <Controller
+                  name="ageRating"
+                  control={control}
+                  render={({ field }) => (
+                    <Select<string>
+                      value={field.value || "none"}
+                      onValueChange={(value) =>
+                        field.onChange(value === "none" ? "" : value)
+                      }
+                    >
+                      <SelectTrigger className="mt-1 w-full" aria-label={t("wizard.ageRating")}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">{t("wizard.none")}</SelectItem>
+                        {Object.values(AgeRating).map((rating) => (
+                          <SelectItem key={rating} value={rating}>
+                            {rating}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
               </label>
-              <label className="text-sm text-zinc-300">
+              <label className="text-sm text-foreground">
                 {t("wizard.status")}
-                <select
-                  {...register("mediaStatus")}
-                  className={`${mediaField} mt-1`}
-                >
-                  {Object.values(MediaStatus).map((state) => (
-                    <option key={state} value={state}>
-                      {t(`wizard.statuses.${state}`)}
-                    </option>
-                  ))}
-                </select>
+                <Controller
+                  name="mediaStatus"
+                  control={control}
+                  render={({ field }) => (
+                    <Select<MediaStatus>
+                      value={field.value}
+                      onValueChange={(value) => field.onChange(value)}
+                    >
+                      <SelectTrigger className="mt-1 w-full" aria-label={t("wizard.status")}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {Object.values(MediaStatus).map((state) => (
+                          <SelectItem key={state} value={state}>
+                            {t(`wizard.statuses.${state}`)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
               </label>
-              <label className="text-sm text-zinc-300">
+              <label className="text-sm text-foreground">
                 {t("wizard.scheduleAt")}
-                <input
+                <Input
                   type="datetime-local"
                   {...register("publishAt")}
                   className={`${mediaField} mt-1`}
@@ -563,7 +609,7 @@ export function MediaEditorPage() {
               <div className="grid gap-4 sm:grid-cols-2">
                 <label>
                   {t("wizard.country")}
-                  <input
+                  <Input
                     {...register("country")}
                     maxLength={2}
                     className={`${mediaField} mt-1`}
@@ -571,14 +617,14 @@ export function MediaEditorPage() {
                 </label>
                 <label>
                   {t("wizard.originalLanguage")}
-                  <input
+                  <Input
                     {...register("originalLanguage")}
                     className={`${mediaField} mt-1`}
                   />
                 </label>
                 <label>
                   {t("wizard.audioLanguages")}
-                  <input
+                  <Input
                     {...register("audioLanguages")}
                     className={`${mediaField} mt-1`}
                     placeholder={t("wizard.languagesHint")}
@@ -586,7 +632,7 @@ export function MediaEditorPage() {
                 </label>
                 <label>
                   {t("wizard.subtitleLanguages")}
-                  <input
+                  <Input
                     {...register("subtitleLanguages")}
                     className={`${mediaField} mt-1`}
                     placeholder={t("wizard.languagesHint")}
@@ -594,7 +640,7 @@ export function MediaEditorPage() {
                 </label>
                 <label>
                   {t("wizard.studio")}
-                  <input
+                  <Input
                     {...register("studio")}
                     className={`${mediaField} mt-1`}
                   />
@@ -610,41 +656,33 @@ export function MediaEditorPage() {
           )}
           <section hidden={step !== 0} className={`${mediaPanel} p-5 sm:p-6`}>
             <h2 className="text-xl font-semibold">{t("media.translations")}</h2>
-            <div
-              role="tablist"
-              aria-label={t("media.languageTabs")}
-              className="mt-5 flex gap-2"
+            <Tabs
+              value={tab}
+              onValueChange={(value) => setTab(value as UserLocale)}
+              className="mt-5"
             >
-              {([UserLocale.Khmer, UserLocale.English] as const).map(
-                (locale) => (
-                  <button
-                    key={locale}
-                    role="tab"
-                    aria-selected={tab === locale}
-                    type="button"
-                    onClick={() => setTab(locale)}
-                    className={tab === locale ? mediaPrimary : mediaPill}
-                  >
-                    {locale === UserLocale.Khmer
-                      ? t("media.khmer")
-                      : t("media.english")}
-                  </button>
-                ),
-              )}
-            </div>
+              <TabsList aria-label={t("media.languageTabs")}>
+                <TabsTrigger value={UserLocale.Khmer}>
+                  {t("media.khmer")}
+                </TabsTrigger>
+                <TabsTrigger value={UserLocale.English}>
+                  {t("media.english")}
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
             <div className="mt-5 space-y-4">
               {tab === UserLocale.Khmer ? (
                 <>
-                  <label className="block text-sm text-zinc-300">
+                  <label className="block text-sm text-foreground">
                     {t("media.titleField")}
-                    <input
+                    <Input
                       {...register("titleKm")}
                       className={`${mediaField} mt-1`}
                     />
                   </label>
-                  <label className="block text-sm text-zinc-300">
+                  <label className="block text-sm text-foreground">
                     {t("media.descriptionField")}
-                    <textarea
+                    <Textarea
                       {...register("descriptionKm")}
                       rows={5}
                       className={`${mediaField} mt-1`}
@@ -653,16 +691,16 @@ export function MediaEditorPage() {
                 </>
               ) : (
                 <>
-                  <label className="block text-sm text-zinc-300">
+                  <label className="block text-sm text-foreground">
                     {t("media.titleField")}
-                    <input
+                    <Input
                       {...register("titleEn")}
                       className={`${mediaField} mt-1`}
                     />
                   </label>
-                  <label className="block text-sm text-zinc-300">
+                  <label className="block text-sm text-foreground">
                     {t("media.descriptionField")}
-                    <textarea
+                    <Textarea
                       {...register("descriptionEn")}
                       rows={5}
                       className={`${mediaField} mt-1`}
@@ -671,7 +709,7 @@ export function MediaEditorPage() {
                 </>
               )}
             </div>
-            <p className="mt-3 text-xs text-zinc-500">
+            <p className="mt-3 text-xs text-muted-foreground">
               {t("media.englishRequired")}
             </p>
           </section>
@@ -748,7 +786,7 @@ export function MediaEditorPage() {
             className={`${mediaPanel} space-y-4 p-5 sm:p-6`}
           >
             <h2 className="text-lg font-semibold">{t("media.genresTitle")}</h2>
-            <input
+            <Input
               className={mediaField}
               value={genreSearch}
               onChange={(event) => setGenreSearch(event.target.value)}
@@ -756,11 +794,11 @@ export function MediaEditorPage() {
               aria-label={t("wizard.searchGenres")}
             />
             {genres.isPending ? (
-              <p className="text-zinc-400">{t("media.loading")}</p>
+              <p className="text-muted-foreground">{t("media.loading")}</p>
             ) : genres.isError ? (
-              <p className="text-red-300">{t("media.loadError")}</p>
+              <p className="text-destructive">{t("media.loadError")}</p>
             ) : genres.data.length === 0 ? (
-              <p className="text-zinc-400">{t("media.noGenres")}</p>
+              <p className="text-muted-foreground">{t("media.noGenres")}</p>
             ) : (
               <div className="max-h-64 space-y-2 overflow-y-auto">
                 {genres.data
@@ -779,15 +817,14 @@ export function MediaEditorPage() {
                   .map((genre) => (
                     <label
                       key={genre.id}
-                      className="flex items-center gap-3 rounded-xl p-2 hover:bg-[var(--sv-surface-raised)]"
+                      className="flex items-center gap-3 rounded-xl p-2 hover:bg-accent"
                     >
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         checked={values.genreIds.includes(genre.id)}
-                        onChange={(event) =>
+                        onCheckedChange={(checked) =>
                           setValue(
                             "genreIds",
-                            event.target.checked
+                            checked === true
                               ? [...values.genreIds, genre.id]
                               : values.genreIds.filter(
                                   (value) => value !== genre.id,
@@ -795,7 +832,6 @@ export function MediaEditorPage() {
                             { shouldDirty: true },
                           )
                         }
-                        className="accent-[#6d4aff]"
                       />
                       <span
                         className={genre.parentId ? "ml-5" : "font-semibold"}
@@ -818,13 +854,13 @@ export function MediaEditorPage() {
             )}
             <Link
               to="/admin/media"
-              className="text-sm text-[#b5a7ff] hover:underline"
+              className="text-sm text-primary hover:underline"
             >
               {t("media.manageGenres")}
             </Link>
           </section>
           <section className={`${mediaPanel} space-y-3 p-5 sm:p-6`}>
-            <button
+            <Button
               type="submit"
               className={`${mediaPrimary} w-full`}
               disabled={status === "saving"}
@@ -834,9 +870,9 @@ export function MediaEditorPage() {
                 : detail.data?.isPublished
                   ? t("media.saveChanges")
                   : t("media.saveDraft")}
-            </button>
+            </Button>
             {id && (
-              <button
+              <Button
                 type="button"
                 className={`${mediaPill} w-full`}
                 onClick={() => void togglePublish()}
@@ -845,17 +881,17 @@ export function MediaEditorPage() {
                 {detail.data?.isPublished
                   ? t("media.unpublish")
                   : t("media.publish")}
-              </button>
+              </Button>
             )}
             {step === 5 && (
-              <button
+              <Button
                 type="button"
                 className={`${mediaPill} w-full`}
                 onClick={() => void schedule()}
                 disabled={status === "saving"}
               >
                 {t("wizard.schedule")}
-              </button>
+              </Button>
             )}
             {status === "saved" && (
               <p role="status" className="text-sm text-emerald-300">
@@ -863,34 +899,36 @@ export function MediaEditorPage() {
               </p>
             )}
             {status === "error" && (
-              <p role="alert" className="text-sm text-red-300">
+              <p role="alert" className="text-sm text-destructive">
                 {t("media.saveError")}
               </p>
             )}
             {publishValidation && (
-              <p role="alert" className="text-sm text-red-300">
+              <p role="alert" className="text-sm text-destructive">
                 {t(`media.validation.${publishValidation}`)}
               </p>
             )}
-            <p className="text-xs text-zinc-500">{t("media.publishHelp")}</p>
+            <p className="text-xs text-muted-foreground">
+              {t("media.publishHelp")}
+            </p>
           </section>
           <div className="flex gap-2">
-            <button
+            <Button
               type="button"
               className={mediaPill}
               disabled={step === 0}
               onClick={() => setStep((value) => value - 1)}
             >
               {t("wizard.previous")}
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
               className={mediaPill}
               disabled={step === steps.length - 1}
               onClick={() => setStep((value) => value + 1)}
             >
               {t("wizard.next")}
-            </button>
+            </Button>
           </div>
         </aside>
       </form>

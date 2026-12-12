@@ -265,6 +265,7 @@
     "dropScreenshots": "Drop screenshots here or choose multiple files",
     "uploadingImages": "Uploading screenshots…",
     "setCover": "Set as cover",
+    "reorderImage": "Reorder image {{index}}",
     "preview": "Preview for viewers",
     "checklist": "Publishing checklist",
     "ready": "Ready to publish",
