@@ -3,7 +3,28 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { MediaType, UserLocale } from "@streamvault/shared";
 import type { ColumnDef } from "@tanstack/react-table";
-import { AdminTable } from "./AdminTable";
+import { PageHeader } from "../../components/admin/PageHeader";
+import { DataTable } from "../../components/admin/DataTable";
+import { ConfirmDialog } from "../../components/admin/ConfirmDialog";
+import { StatusBadge } from "../../components/admin/StatusBadge";
+import { Button } from "../../components/ui/button";
+import { Input } from "../../components/ui/input";
+import { Label } from "../../components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../../components/ui/select";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "../../components/ui/sheet";
+import { Alert, AlertDescription } from "../../components/ui/alert";
 import {
   useAdminMedia,
   useDeleteMedia,
@@ -66,32 +87,30 @@ export function MediaListPage() {
       {
         accessorKey: "isPublished",
         header: t("users.status"),
-        cell: ({ row }) =>
-          row.original.isPublished ? t("media.published") : t("media.draft"),
+        cell: ({ row }) => (
+          <StatusBadge
+            status={row.original.isPublished ? "success" : "pending"}
+          />
+        ),
       },
       {
         id: "actions",
         header: t("files.columnActions"),
         cell: ({ row }) => (
-          <Link
-            to={`/admin/media/${row.original.id}`}
-            className="sv-admin-secondary"
+          <Button
+            variant="outline"
+            size="sm"
+            render={<Link to={`/admin/media/${row.original.id}`} />}
             onClick={(event) => event.stopPropagation()}
           >
             {t("media.edit")}
-          </Link>
+          </Button>
         ),
       },
     ],
     [t, locale],
   );
   const deleteRows = async (rows: Media[], clear?: () => void) => {
-    if (
-      !window.confirm(
-        t("media.deleteConfirm", { title: rows.map(title).join(", ") }),
-      )
-    )
-      return;
     setError(false);
     try {
       await Promise.all(rows.map((item) => remove.mutateAsync(item.id)));
@@ -99,6 +118,7 @@ export function MediaListPage() {
       setSelected(null);
     } catch {
       setError(true);
+      throw new Error(t("media.actionError"));
     }
   };
   const toggle = async (item: Media) => {
@@ -114,163 +134,173 @@ export function MediaListPage() {
     }
   };
   return (
-    <main className="sv-admin-page space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="sv-admin-kicker">{t("eyebrow")}</p>
-          <h1 className="text-3xl font-semibold">{t("media.title")}</h1>
-          <p className="text-muted">{t("media.description")}</p>
-        </div>
-        <div className="flex gap-2">
-          <Link to="/admin/genres" className="sv-admin-secondary">
-            {t("media.manageGenres")}
-          </Link>
-          <Link to="/admin/media/new" className="sv-admin-primary">
-            {t("media.create")}
-          </Link>
-        </div>
-      </div>
+    <main className="space-y-6">
+      <PageHeader
+        title={t("media.title")}
+        description={t("media.description")}
+        actions={
+          <>
+            <Button variant="outline" render={<Link to="/admin/genres" />}>
+              {t("media.manageGenres")}
+            </Button>
+            <Button render={<Link to="/admin/media/new" />}>
+              {t("media.create")}
+            </Button>
+          </>
+        }
+      />
       <div className="flex flex-wrap gap-2">
-        <input
-          className="sv-admin-input min-w-48 flex-1"
+        <Input
+          className="min-w-48 flex-1 sm:max-w-xs"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder={t("media.search")}
           aria-label={t("media.search")}
         />
-        <select
-          className="sv-admin-input"
+        <Select<MediaType | "all">
           value={type}
-          onChange={(event) => setType(event.target.value as MediaType | "all")}
-          aria-label={t("media.typeFilter")}
+          onValueChange={(value) => setType(value as MediaType | "all")}
         >
-          <option value="all">{t("media.allTypes")}</option>
-          <option value={MediaType.Movie}>{t("media.movie")}</option>
-          <option value={MediaType.Series}>{t("media.series")}</option>
-        </select>
+          <SelectTrigger className="w-44" aria-label={t("media.typeFilter")}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">{t("media.allTypes")}</SelectItem>
+            <SelectItem value={MediaType.Movie}>{t("media.movie")}</SelectItem>
+            <SelectItem value={MediaType.Series}>
+              {t("media.series")}
+            </SelectItem>
+          </SelectContent>
+        </Select>
       </div>
       {error && (
-        <p role="alert" className="text-red-500">
-          {t("media.actionError")}
-        </p>
+        <Alert variant="destructive" role="alert">
+          <AlertDescription>{t("media.actionError")}</AlertDescription>
+        </Alert>
       )}
-      {media.isPending ? (
-        <p>{t("media.loading")}</p>
-      ) : media.isError ? (
-        <p role="alert">{t("media.loadError")}</p>
-      ) : (
-        <AdminTable
-          id="media"
-          data={filtered}
-          columns={columns}
-          onOpen={(item) => {
-            setSelected(item);
-            setSlug(item.slug);
-          }}
-          bulkActions={(rows, clear) => (
-            <>
-              <button
-                type="button"
-                className="sv-admin-secondary"
-                onClick={() =>
-                  void Promise.all(
-                    rows.map((item) =>
-                      publish.mutateAsync({ id: item.id, isPublished: true }),
-                    ),
-                  ).then(clear)
-                }
-              >
-                {t("media.publish")}
-              </button>
-              <button
-                type="button"
-                className="sv-admin-danger"
-                onClick={() => void deleteRows(rows, clear)}
-              >
-                {t("media.delete")}
-              </button>
-            </>
-          )}
-        />
-      )}
-      {selected && (
-        <div
-          className="sv-admin-drawer-backdrop"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setSelected(null);
-          }}
-        >
-          <aside
-            role="dialog"
-            aria-modal="true"
-            aria-label={t("media.edit")}
-            className="sv-admin-drawer"
-            onKeyDown={(event) => {
-              if (event.key === "Escape") setSelected(null);
-            }}
-          >
-            <button
-              className="float-right"
-              type="button"
-              autoFocus
-              aria-label={t("users.close")}
-              onClick={() => setSelected(null)}
+      <DataTable
+        data={filtered}
+        columns={columns}
+        loading={media.isPending}
+        error={media.isError}
+        onRetry={() => void media.refetch()}
+        emptyTitle={t("media.empty")}
+        showSearch={false}
+        visibilityStorageKey="streamvault:media:columns"
+        onRowClick={(item) => {
+          setSelected(item);
+          setSlug(item.slug);
+        }}
+        bulkActions={(rows, clear) => (
+          <>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() =>
+                void Promise.all(
+                  rows.map((item) =>
+                    publish.mutateAsync({ id: item.id, isPublished: true }),
+                  ),
+                )
+                  .then(clear)
+                  .catch(() => setError(true))
+              }
             >
-              ×
-            </button>
-            <h2 className="text-xl font-semibold">{title(selected)}</h2>
-            <label className="mt-6 block">
-              {t("media.slug")}
-              <input
-                className="sv-admin-input mt-2 w-full"
-                value={slug}
-                onChange={(event) => setSlug(event.target.value)}
-              />
-            </label>
-            <div className="mt-4 flex flex-wrap gap-2">
-              <button
-                type="button"
-                className="sv-admin-primary"
-                onClick={async () => {
-                  try {
-                    await update.mutateAsync({
-                      id: selected.id,
-                      value: { slug },
-                    });
-                    setSelected(null);
-                  } catch {
-                    setError(true);
+              {t("media.publish")}
+            </Button>
+            <ConfirmDialog
+              trigger={
+                <Button size="sm" variant="destructive">
+                  {t("media.delete")}
+                </Button>
+              }
+              title={t("media.delete")}
+              description={t("media.deleteConfirm", {
+                title: rows.map(title).join(", "),
+              })}
+              destructive
+              onConfirm={() => deleteRows(rows, clear)}
+            />
+          </>
+        )}
+      />
+      <Sheet
+        open={selected !== null}
+        onOpenChange={(open) => {
+          if (!open) setSelected(null);
+        }}
+      >
+        <SheetContent
+          aria-describedby={undefined}
+          showCloseButton={false}
+          className="overflow-y-auto p-6"
+        >
+          <SheetHeader className="p-0">
+            <SheetTitle>
+              {selected ? title(selected) : t("media.edit")}
+            </SheetTitle>
+            <SheetDescription>{t("media.description")}</SheetDescription>
+          </SheetHeader>
+          {selected && (
+            <div className="mt-6 space-y-5">
+              <div className="space-y-2">
+                <Label htmlFor="media-slug">{t("media.slug")}</Label>
+                <Input
+                  id="media-slug"
+                  value={slug}
+                  onChange={(event) => setSlug(event.target.value)}
+                />
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  disabled={update.isPending}
+                  onClick={async () => {
+                    try {
+                      await update.mutateAsync({
+                        id: selected.id,
+                        value: { slug },
+                      });
+                      setSelected(null);
+                    } catch {
+                      setError(true);
+                    }
+                  }}
+                >
+                  {t("media.save")}
+                </Button>
+                <Button
+                  variant="outline"
+                  disabled={publish.isPending}
+                  onClick={() => void toggle(selected)}
+                >
+                  {selected.isPublished
+                    ? t("media.unpublish")
+                    : t("media.publish")}
+                </Button>
+                <Button
+                  variant="outline"
+                  render={<Link to={`/admin/media/${selected.id}`} />}
+                >
+                  {t("media.editTitle")}
+                </Button>
+                <ConfirmDialog
+                  trigger={
+                    <Button variant="destructive" disabled={remove.isPending}>
+                      {t("media.delete")}
+                    </Button>
                   }
-                }}
-              >
-                {t("media.save")}
-              </button>
-              <button
-                type="button"
-                className="sv-admin-secondary"
-                onClick={() => void toggle(selected)}
-              >
-                {selected.isPublished
-                  ? t("media.unpublish")
-                  : t("media.publish")}
-              </button>
-              <Link
-                to={`/admin/media/${selected.id}`}
-                className="sv-admin-secondary"
-              >
-                {t("media.editTitle")}
-              </Link>
-              <button
-                type="button"
-                className="sv-admin-danger"
-                onClick={() => void deleteRows([selected])}
-              >
-                {t("media.delete")}
-              </button>
+                  title={t("media.delete")}
+                  description={t("media.deleteConfirm", {
+                    title: title(selected),
+                  })}
+                  destructive
+                  onConfirm={() => deleteRows([selected])}
+                />
+              </div>
             </div>
-          </aside>
-        </div>
-      )}
+          )}
+        </SheetContent>
+      </Sheet>
     </main>
   );
 }
