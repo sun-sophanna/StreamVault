@@ -38,7 +38,7 @@ export function JobsPage() {
     [t],
   );
   return (
-    <main className="sv-admin-page space-y-5">
+    <main className="space-y-5">
       <PageHeader
         title={t("adminLayout.nav.jobs")}
         description={t("dashboard.failedJobs")}
@@ -123,7 +123,7 @@ export function AuditLogPage() {
     .slice(0, 100);
   const locale = i18n.language.startsWith("en") ? "en-US" : "km-KH";
   return (
-    <main className="sv-admin-page space-y-5">
+    <main className="space-y-5">
       <PageHeader
         title={t("adminLayout.nav.audit")}
         description={t("adminLayout.auditDescription")}

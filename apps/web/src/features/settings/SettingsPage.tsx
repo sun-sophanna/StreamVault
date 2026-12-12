@@ -272,13 +272,13 @@ export function SettingsPage() {
   };
   if (user?.role !== UserRole.Admin)
     return (
-      <main className="mx-auto max-w-3xl px-6 py-16">
+      <main className="py-8">
         <h1 className="text-2xl font-semibold">{t("accessDeniedTitle")}</h1>
         <p className="mt-3 text-muted-foreground">{t("accessDeniedBody")}</p>
       </main>
     );
   return (
-    <main className="mx-auto max-w-7xl space-y-6">
+    <main className="space-y-6">
       <Link to="/admin" className="text-sm text-primary hover:underline">
         {t("import.back")}
       </Link>

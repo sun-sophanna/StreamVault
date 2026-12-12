@@ -48,7 +48,7 @@ export function GenresPage() {
     .filter((item) => !item.parentId)
     .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
   return (
-    <main className="sv-admin-page space-y-6">
+    <main className="space-y-6">
       <div>
         <h1 className="text-3xl font-semibold">{t("genres.title")}</h1>
         <p className="text-muted">{t("genres.help")}</p>

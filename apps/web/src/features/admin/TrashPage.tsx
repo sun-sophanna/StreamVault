@@ -69,7 +69,7 @@ export function TrashPage() {
     [t, i18n.language, restore],
   );
   return (
-    <main className="sv-admin-page space-y-5">
+    <main className="space-y-5">
       <div>
         <h1 className="text-3xl font-semibold">{t("trash.title")}</h1>
         <p className="text-muted">{t("trash.description")}</p>

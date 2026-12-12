@@ -1366,13 +1366,6 @@ input {
     margin-left: auto;
   }
 }
-.sv-admin-page {
-  max-width: 90rem;
-  margin: 0 auto;
-  padding: 2rem clamp(1rem, 3vw, 3rem);
-  line-height: 1.7;
-  min-width: 0;
-}
 .sv-admin-card,
 .sv-admin-table-wrap {
   border: 1px solid var(--sv-border);
@@ -1500,9 +1493,6 @@ input {
   box-shadow: -12px 0 50px #0004;
 }
 @media (max-width: 640px) {
-  .sv-admin-page {
-    padding: 1rem;
-  }
   .sv-admin-card {
     padding: 1rem;
   }

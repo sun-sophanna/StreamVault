@@ -77,7 +77,7 @@ export function AdminPage() {
 
   if (dashboard.isError && !data) {
     return (
-      <main className="sv-admin-page space-y-6">
+      <main className="space-y-6">
         <PageHeader
           title={t("dashboard.title")}
           description={t("dashboard.subtitle")}
@@ -100,7 +100,7 @@ export function AdminPage() {
   }
 
   return (
-    <main className="sv-admin-page space-y-6">
+    <main className="space-y-6">
       <PageHeader
         title={t("dashboard.title")}
         description={t("dashboard.subtitle")}

@@ -710,7 +710,7 @@ function InboxTab() {
 export function ImportPage() {
   const { t } = useTranslation("admin");
   return (
-    <main className="sv-admin-page space-y-6">
+    <main className="space-y-6">
       <PageHeader
         title={t("import.title")}
         description={t("import.description")}

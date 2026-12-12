@@ -507,7 +507,7 @@ export function LibraryPage() {
   ];
 
   return (
-    <main className="sv-admin-page space-y-6">
+    <main className="space-y-6">
       <PageHeader
         title={t("files.title")}
         description={t("files.subtitle")}

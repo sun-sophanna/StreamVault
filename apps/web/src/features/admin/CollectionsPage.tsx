@@ -111,7 +111,7 @@ export function CollectionsPage() {
     );
   };
   return (
-    <main className="sv-admin-page space-y-5">
+    <main className="space-y-5">
       <div>
         <h1 className="text-3xl font-semibold">{t("collections.title")}</h1>
         <p className="text-muted">{t("collections.help")}</p>

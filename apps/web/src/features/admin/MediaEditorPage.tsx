@@ -416,18 +416,18 @@ export function MediaEditorPage() {
     ) : null;
   if (id && detail.isPending)
     return (
-      <main className="mx-auto max-w-7xl px-6 py-14 text-muted-foreground">
+      <main className="py-8 text-muted-foreground">
         {t("media.loading")}
       </main>
     );
   if (id && detail.isError)
     return (
-      <main className="mx-auto max-w-7xl px-6 py-14 text-destructive">
+      <main className="py-8 text-destructive">
         {t("media.loadError")}
       </main>
     );
   return (
-    <main className="mx-auto max-w-7xl space-y-6">
+    <main className="space-y-6">
       <Link to="/admin/media" className="text-sm text-primary hover:underline">
         {t("media.backToList")}
       </Link>

@@ -453,7 +453,9 @@ function AdminChrome({ children }: { children: ReactNode }) {
             </DropdownMenuContent>
           </DropdownMenu>
         </header>
-        <div className="min-w-0 flex-1">{children}</div>
+        <div className="mx-auto w-full max-w-[90rem] min-w-0 flex-1 px-4 py-6 leading-[1.7] sm:px-6 lg:px-10">
+          {children}
+        </div>
       </SidebarInset>
       <CommandPalette open={palette} close={() => setPalette(false)} />
       <Dialog open={profile} onOpenChange={setProfile}>

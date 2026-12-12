@@ -6,7 +6,7 @@ export function SystemPage() {
   const health = useSystemHealth();
   const dashboard = useAdminDashboard();
   return (
-    <main className="sv-admin-page space-y-5">
+    <main className="space-y-5">
       <h1 className="text-3xl font-semibold">{t("system.title")}</h1>
       <section className="sv-admin-card">
         <h2 className="text-lg font-semibold">{t("dashboard.health")}</h2>
