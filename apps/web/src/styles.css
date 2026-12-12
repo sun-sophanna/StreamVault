@@ -199,7 +199,7 @@ input {
   font: inherit;
 }
 
-*:focus-visible {
+*:focus-visible:not(input):not(select):not(textarea):not([data-slot="select-trigger"]) {
   outline: 3px solid var(--sv-accent);
   outline-offset: 3px;
 }
@@ -1388,7 +1388,11 @@ input {
   color: var(--sv-text);
   outline: none;
 }
-.sv-admin-input:focus-visible,
+.sv-admin-input:hover,
+.sv-admin-input:focus-visible {
+  border-color: var(--sv-accent);
+  outline: none;
+}
 .sv-admin-table button:focus-visible,
 .sv-admin-secondary:focus-visible,
 .sv-admin-primary:focus-visible {
