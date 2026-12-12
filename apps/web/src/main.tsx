@@ -19,7 +19,7 @@ import { siteConfigApi } from "./features/settings/api/siteConfigApi";
 import { siteConfigKey } from "./features/settings/api/hooks";
 import { applyTheme } from "./features/settings/ThemeProvider";
 import { MotionConfig } from "framer-motion";
-import { adminToastEvent } from "./features/admin/AdminShell";
+import { adminToastEvent } from "./features/admin/CommandPalette";
 
 const queryClient = new QueryClient({
   mutationCache: new MutationCache({
@@ -117,9 +117,6 @@ function PublicRouteLoading() {
 }
 const MediaEditorPage = React.lazy(async () => ({
   default: (await import("./features/admin/MediaEditorPage")).MediaEditorPage,
-}));
-const UiTestPage = React.lazy(async () => ({
-  default: (await import("./features/admin/UiTestPage")).UiTestPage,
 }));
 const RolesPage = React.lazy(async () => ({
   default: (await import("./features/admin/AdminReferencePages")).RolesPage,
@@ -355,16 +352,6 @@ async function renderApp(): Promise<void> {
                         <ProtectedRoute>
                           <React.Suspense fallback={<MediaRouteLoading />}>
                             <CollectionsPage />
-                          </React.Suspense>
-                        </ProtectedRoute>
-                      }
-                    />
-                    <Route
-                      path="admin/ui-test"
-                      element={
-                        <ProtectedRoute>
-                          <React.Suspense fallback={<MediaRouteLoading />}>
-                            <UiTestPage />
                           </React.Suspense>
                         </ProtectedRoute>
                       }

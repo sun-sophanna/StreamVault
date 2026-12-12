@@ -76,7 +76,7 @@ import { useAuth } from "../auth/AuthProvider";
 import { useSiteSettings } from "../settings/SiteConfigProvider";
 import { useTheme } from "../settings/ThemeProvider";
 import { useAdminDashboard } from "./api/workspaceHooks";
-import { adminToastEvent, CommandPalette } from "./AdminShell";
+import { adminToastEvent, CommandPalette } from "./CommandPalette";
 
 type GroupId = "overview" | "content" | "people" | "system";
 type NavId =
