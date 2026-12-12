@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { useAuth } from "./AuthProvider";
 import { AuthCard } from "./AuthCard";
 import { AuthField } from "./AuthField";
+import { Button } from "../../components/ui/button";
 import { useSiteSettings } from "../settings/SiteConfigProvider";
 import {
   authErrorKey,
@@ -23,7 +24,7 @@ interface FieldErrors {
 export function RegisterPage() {
   const { t, i18n } = useTranslation("auth");
   const { user, status, register } = useAuth();
-  const { access } = useSiteSettings();
+  const { access, branding } = useSiteSettings();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -41,13 +42,13 @@ export function RegisterPage() {
   if (!access.registrationOpen)
     return (
       <AuthCard
-        eyebrow={t("register.eyebrow")}
+        eyebrow={t("register.eyebrow", { brand: branding.siteName })}
         title={t("register.closedTitle")}
         description={t("register.closedDescription")}
         footer={
           <Link
             to="/login"
-            className="font-semibold text-[var(--sv-accent-ink)]"
+            className="sv-auth-link"
           >
             {t("register.loginLink")}
           </Link>
@@ -95,7 +96,7 @@ export function RegisterPage() {
 
   return (
     <AuthCard
-      eyebrow={t("register.eyebrow")}
+      eyebrow={t("register.eyebrow", { brand: branding.siteName })}
       title={t("register.title")}
       description={t("register.description")}
       footer={
@@ -103,7 +104,7 @@ export function RegisterPage() {
           {t("register.haveAccount")}{" "}
           <Link
             to="/login"
-            className="font-semibold text-[#b8acff] hover:text-white"
+            className="sv-auth-link"
           >
             {t("register.loginLink")}
           </Link>
@@ -145,18 +146,18 @@ export function RegisterPage() {
         {requestError && (
           <p
             role="alert"
-            className="rounded-xl border border-rose-400/20 bg-rose-400/10 p-3 text-sm text-rose-200"
+            className="sv-auth-request-error"
           >
             {t(requestError)}
           </p>
         )}
-        <button
+        <Button
           type="submit"
           disabled={submitting}
-          className="w-full rounded-full bg-[#6d4aff] px-6 py-3.5 font-semibold text-white transition hover:bg-[#8062ff] disabled:cursor-wait disabled:opacity-60"
+          className="sv-auth-submit"
         >
           {t("register.submit")}
-        </button>
+        </Button>
       </form>
     </AuthCard>
   );

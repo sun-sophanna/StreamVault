@@ -1,3 +1,9 @@
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Eye, EyeOff, LockKeyhole, Mail } from "lucide-react";
+import { Input } from "../../components/ui/input";
+import { Label } from "../../components/ui/label";
+
 interface AuthFieldProps {
   id: string;
   label: string;
@@ -8,39 +14,23 @@ interface AuthFieldProps {
   error?: string;
 }
 
-export function AuthField({
-  id,
-  label,
-  type,
-  value,
-  onChange,
-  autoComplete,
-  error,
-}: AuthFieldProps) {
-  return (
-    <div>
-      <label
-        htmlFor={id}
-        className="mb-2 block text-sm font-medium text-zinc-200"
-      >
-        {label}
-      </label>
-      <input
-        id={id}
-        name={id}
-        type={type}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        autoComplete={autoComplete}
-        aria-invalid={Boolean(error)}
-        aria-describedby={error ? `${id}-error` : undefined}
-        className="w-full rounded-2xl border border-white/10 bg-white/5 px-4 py-3.5 text-white outline-none transition placeholder:text-zinc-600 focus:border-[#6d4aff] focus:ring-2 focus:ring-[#6d4aff]/20"
-      />
-      {error && (
-        <p id={`${id}-error`} className="mt-2 text-sm text-rose-300">
-          {error}
-        </p>
-      )}
+export function AuthField({ id, label, type, value, onChange, autoComplete, error }: AuthFieldProps) {
+  const { t } = useTranslation("auth");
+  const [visible, setVisible] = useState(false);
+  return <div className="sv-auth-field">
+    <Label htmlFor={id}>{label}</Label>
+    <div className="sv-auth-input-wrap">
+      {type === "email" ? <Mail size={18} aria-hidden="true" /> : <LockKeyhole size={18} aria-hidden="true" />}
+      <Input id={id} name={id} type={type === "password" && visible ? "text" : type}
+        value={value} onChange={(event) => onChange(event.target.value)} autoComplete={autoComplete}
+        aria-invalid={Boolean(error)} aria-describedby={error ? `${id}-error` : undefined}
+        className="sv-auth-input" />
+      {type === "password" && <button type="button" className="sv-auth-visibility"
+        onClick={() => setVisible((current) => !current)}
+        aria-label={t(visible ? "actions.hidePassword" : "actions.showPassword")}>
+        {visible ? <EyeOff size={18} /> : <Eye size={18} />}
+      </button>}
     </div>
-  );
+    {error && <p id={`${id}-error`} role="alert" className="sv-auth-error">{error}</p>}
+  </div>;
 }

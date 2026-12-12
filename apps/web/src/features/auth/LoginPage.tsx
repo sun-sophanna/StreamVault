@@ -3,8 +3,10 @@ import { UserRole } from "@streamvault/shared";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "./AuthProvider";
+import { useSiteSettings } from "../settings/SiteConfigProvider";
 import { AuthCard } from "./AuthCard";
 import { AuthField } from "./AuthField";
+import { Button } from "../../components/ui/button";
 import {
   authErrorKey,
   validateEmail,
@@ -21,6 +23,7 @@ interface FieldErrors {
 export function LoginPage() {
   const { t } = useTranslation("auth");
   const { user, status, login } = useAuth();
+  const { branding } = useSiteSettings();
   const navigate = useNavigate();
   const location = useLocation();
   const [email, setEmail] = useState("");
@@ -74,10 +77,10 @@ export function LoginPage() {
       description={t("login.description")}
       footer={
         <>
-          {t("login.noAccount")}{" "}
+          {t("login.noAccount", { brand: branding.siteName })}{" "}
           <Link
             to="/register"
-            className="font-semibold text-[#b8acff] hover:text-white"
+            className="sv-auth-link"
           >
             {t("login.registerLink")}
           </Link>
@@ -110,18 +113,18 @@ export function LoginPage() {
         {requestError && (
           <p
             role="alert"
-            className="rounded-xl border border-rose-400/20 bg-rose-400/10 p-3 text-sm text-rose-200"
+            className="sv-auth-request-error"
           >
             {t(requestError)}
           </p>
         )}
-        <button
+        <Button
           type="submit"
           disabled={submitting}
-          className="w-full rounded-full bg-[#6d4aff] px-6 py-3.5 font-semibold text-white transition hover:bg-[#8062ff] disabled:cursor-wait disabled:opacity-60"
+          className="sv-auth-submit"
         >
           {t("login.submit")}
-        </button>
+        </Button>
       </form>
     </AuthCard>
   );
