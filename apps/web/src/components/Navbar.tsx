@@ -54,9 +54,11 @@ export function Navbar() {
           <GenresMenu />
         </nav>
         <div className="sv-nav-actions">
-          <button type="button" className="sv-nav-search" onClick={() => setSearchOpen(true)} aria-label={t("nav.search")}>
-            <Search size={17} /><span>{t("nav.search")}</span>
-          </button>
+          <div className="sv-nav-search">
+            <Search size={17} aria-hidden="true" />
+            <input type="search" readOnly placeholder={t("nav.search")} aria-label={t("nav.search")}
+              onFocus={() => setSearchOpen(true)} onClick={() => setSearchOpen(true)} />
+          </div>
           <button type="button" className="sv-nav-square sv-desktop-control" onClick={randomTitle} aria-label={t("nav.random")} title={t("nav.random")}><Shuffle size={18} /></button>
           <Link to="/my-list" className="sv-nav-list sv-desktop-control">{t("nav.myList")}</Link>
           <div className="sv-desktop-control"><LanguageSwitcher /></div>

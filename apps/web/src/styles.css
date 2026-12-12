@@ -2084,6 +2084,7 @@ input {
   background: var(--sv-accent);
 }
 .sv-nav-search {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 0.6rem;
@@ -2097,7 +2098,9 @@ input {
   text-align: left;
   font-size: 0.8rem;
 }
-.sv-nav-search:hover, .sv-nav-search:focus-visible { border-color: var(--sv-accent); color: var(--sv-text); }
+.sv-nav-search input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--sv-text); font: inherit; cursor: text; }
+.sv-nav-search input::placeholder { color: var(--sv-muted); }
+.sv-nav-search:hover, .sv-nav-search:focus-within { border-color: var(--sv-accent); color: var(--sv-text); }
 .sv-nav-square {
   display: grid;
   width: 2.4rem;
@@ -2283,7 +2286,7 @@ input {
   .sv-public-shell .sv-desktop-nav, .sv-public-shell .sv-desktop-control { display: none; }
   .sv-public-shell .sv-mobile-trigger { display: grid; }
   .sv-public-shell .sv-nav-search { width: 2.4rem; justify-content: center; padding: 0; }
-  .sv-public-shell .sv-nav-search span { display: none; }
+  .sv-public-shell .sv-nav-search input { position: absolute; width: 2.4rem; height: 2.4rem; opacity: 0; }
 }
 @media (max-width: 600px) {
   .sv-public-shell .sv-navbar-inner { padding-inline: 1rem; }
