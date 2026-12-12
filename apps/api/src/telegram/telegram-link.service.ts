@@ -10,6 +10,7 @@ import { User } from "../users/user.entity";
 import { UserRole } from "@streamvault/shared";
 import { TelegramLink } from "./telegram-link.entity";
 import { TelegramLinkCode } from "./telegram-link-code.entity";
+import { AuditLog } from "../audit/audit-log.entity";
 
 @Injectable()
 export class TelegramLinkService {
@@ -57,6 +58,8 @@ export class TelegramLinkService {
       const link =
         existing ?? links.create({ userId: record.userId, telegramUserId });
       const saved = await links.save(link);
+      await manager.getRepository(User).update({ id: record.userId }, { telegramUserId });
+      await manager.getRepository(AuditLog).save({ actorId: record.userId, action: "user.telegram_link", targetType: "user", targetId: record.userId, details: { before: { telegramUserId: existing?.telegramUserId ?? null }, after: { telegramUserId } } });
       await codes.delete(record.code);
       return saved;
     });

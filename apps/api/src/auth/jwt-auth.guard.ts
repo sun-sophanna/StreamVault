@@ -1,6 +1,7 @@
 import {
   CanActivate,
   ExecutionContext,
+  ForbiddenException,
   Inject,
   Injectable,
   UnauthorizedException,
@@ -13,6 +14,7 @@ import { Repository } from "typeorm";
 import { User } from "../users/user.entity";
 import { AccessClaims, AuthenticatedRequest } from "./auth.types";
 import { isAccountBlocked } from "./account-status";
+import { AuthSession } from "../users/auth-session.entity";
 
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
@@ -26,7 +28,7 @@ export class JwtAuthGuard implements CanActivate {
     const request = context
       .switchToHttp()
       .getRequest<
-        AuthenticatedRequest & { headers: { authorization?: string } }
+        AuthenticatedRequest & { headers: { authorization?: string }; originalUrl?: string }
       >();
     const header = request.headers.authorization;
     if (!header?.startsWith("Bearer ")) {
@@ -45,9 +47,17 @@ export class JwtAuthGuard implements CanActivate {
       if (!user) {
         throw new UnauthorizedException("Invalid access token");
       }
+      if (claims.sid) {
+        const session = await this.users.manager.getRepository(AuthSession).findOneBy({ id: claims.sid, userId: user.id });
+        if (!session || session.revokedAt) throw new UnauthorizedException("Session revoked");
+        request.sessionId = session.id;
+      }
       request.user = user;
+      if (user.mustChangePassword && !["/auth/me", "/me/change-password", "/auth/logout"].includes(request.originalUrl?.split("?")[0] ?? ""))
+        throw new ForbiddenException("Password change required");
       return true;
-    } catch {
+    } catch (error) {
+      if (error instanceof ForbiddenException) throw error;
       throw new UnauthorizedException("Invalid access token");
     }
   }

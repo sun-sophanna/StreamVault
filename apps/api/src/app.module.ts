@@ -19,6 +19,7 @@ import { SearchModule } from "./search/search.module";
 import { AdminDashboardModule } from "./admin-dashboard/admin-dashboard.module";
 import { AdminUsersModule } from "./admin-users/admin-users.module";
 import { TrashModule } from "./trash/trash.module";
+import { MeModule } from "./users/me.module";
 
 @Module({
   imports: [
@@ -29,6 +30,13 @@ import { TrashModule } from "./trash/trash.module";
         PORT: Joi.number().port().default(3000),
         TRUST_PROXY: Joi.boolean().default(false),
         CORS_ORIGIN: Joi.string().uri().default("http://localhost:5173"),
+        WEB_PUBLIC_URL: Joi.string().uri().optional(),
+        SMTP_HOST: Joi.string().optional(),
+        SMTP_PORT: Joi.number().port().default(587),
+        SMTP_SECURE: Joi.boolean().default(false),
+        SMTP_USER: Joi.string().optional(),
+        SMTP_PASSWORD: Joi.string().optional(),
+        SMTP_FROM: Joi.string().optional(),
         DATABASE_URL: Joi.string()
           .uri({ scheme: ["postgres", "postgresql"] })
           .required(),
@@ -119,6 +127,7 @@ import { TrashModule } from "./trash/trash.module";
     AuditModule,
     SettingsModule,
     AuthModule,
+    MeModule,
     TelegramModule,
     FilesModule,
     StreamingModule,

@@ -1,5 +1,6 @@
 import "i18next";
 import enAdmin from "./locales/en/admin.json";
+import enAccount from "./locales/en/account.json";
 import enAuth from "./locales/en/auth.json";
 import enCatalog from "./locales/en/catalog.json";
 import enCommon from "./locales/en/common.json";
@@ -15,6 +16,7 @@ declare module "i18next" {
       catalog: typeof enCatalog;
       player: typeof enPlayer;
       admin: typeof enAdmin;
+      account: typeof enAccount;
     };
   }
 }

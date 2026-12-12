@@ -28,6 +28,18 @@ export interface AdminUser {
   id: string;
   email: string;
   role: "admin" | "editor" | "viewer";
+  roleId: string | null;
+  displayName: string | null;
+  avatarFileId: string | null;
+  phone: string | null;
+  status: "active" | "suspended" | "banned";
+  statusReason: string | null;
+  statusUntil: string | null;
+  createdVia: "email" | "telegram" | "admin" | "invite";
+  telegramUserId: string | null;
+  lastLoginAt: string | null;
+  lastLoginIp: string | null;
+  emailVerifiedAt: string | null;
   locale: string;
   disabledAt: string | null;
   createdAt: string;
@@ -48,7 +60,7 @@ export interface UserActivity {
 export const workspaceApi = {
   dashboard: async () =>
     (await api.get<DashboardData>("/admin/dashboard")).data,
-  users: async () => (await api.get<AdminUser[]>("/admin/users")).data,
+  users: async () => (await api.get<{ items: AdminUser[] }>("/admin/users", { params: { pageSize: 100 } })).data.items,
   updateUser: async ({
     id,
     role,

@@ -12,6 +12,8 @@ export interface PublicUser {
   createdVia: UserCreatedVia;
   mustChangePassword: boolean;
   locale: UserLocale;
+  theme: "system" | "light" | "dark";
+  telegramUserId: string | null;
   createdAt: Date;
   updatedAt: Date;
   playerPreferences: Partial<PlayerPreferences>;
@@ -30,16 +32,19 @@ export interface AccessClaims {
   sub: string;
   type: "access";
   ver?: number;
+  sid?: string;
 }
 
 export interface RefreshClaims {
   sub: string;
   type: "refresh";
   ver?: number;
+  sid?: string;
 }
 
 export interface AuthenticatedRequest {
   user: User;
+  sessionId?: string;
 }
 
 export function toPublicUser(user: User): PublicUser {
@@ -54,6 +59,8 @@ export function toPublicUser(user: User): PublicUser {
     createdVia: user.createdVia,
     mustChangePassword: user.mustChangePassword,
     locale: user.locale,
+    theme: user.theme,
+    telegramUserId: user.telegramUserId,
     createdAt: user.createdAt,
     updatedAt: user.updatedAt,
     playerPreferences: user.playerPreferences,

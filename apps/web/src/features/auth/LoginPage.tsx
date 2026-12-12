@@ -40,7 +40,7 @@ export function LoginPage() {
   if (status === "authenticated" && user) {
     return (
       <Navigate
-        to={safePath ?? (user.role === UserRole.Viewer ? "/" : "/admin")}
+        to={user.mustChangePassword ? "/account" : safePath ?? (user.role === UserRole.Viewer ? "/" : "/admin")}
         replace
       />
     );
@@ -60,7 +60,7 @@ export function LoginPage() {
     try {
       const signedIn = await login({ email: email.trim(), password });
       navigate(
-        safePath ?? (signedIn.role === UserRole.Viewer ? "/" : "/admin"),
+        signedIn.mustChangePassword ? "/account" : safePath ?? (signedIn.role === UserRole.Viewer ? "/" : "/admin"),
         { replace: true },
       );
     } catch (error) {
@@ -127,6 +127,7 @@ export function LoginPage() {
         >
           {t("login.submit")}
         </Button>
+        <Link to="/forgot-password" className="block text-center text-sm text-primary hover:underline">{t("links.forgotPassword")}</Link>
       </form>
     </AuthCard>
   );

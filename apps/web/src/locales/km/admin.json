@@ -102,6 +102,8 @@
       "success": "ជោគជ័យ",
       "failed": "បរាជ័យ",
       "disabled": "បានបិទ",
+      "suspended": "ផ្អាក",
+      "banned": "ហាមឃាត់",
       "processing": "កំពុងដំណើរការ"
     }
   },
@@ -128,6 +130,16 @@
       "roles": { "manage": "គ្រប់គ្រងតួនាទី" },
       "analytics": { "view": "មើលស្ថិតិ" }
     }
+  },
+  "usersManage": {
+    "name": "ឈ្មោះ", "phone": "លេខទូរស័ព្ទ", "avatarFileId": "លេខសម្គាល់ឯកសាររូបតំណាង", "language": "ភាសា", "khmer": "ខ្មែរ", "english": "អង់គ្លេស", "source": "ប្រភព", "lastActive": "សកម្មចុងក្រោយ", "never": "មិនទាន់មាន", "created": "បានបង្កើត {{date}}", "save": "រក្សាទុក", "chooseRole": "ជ្រើសតួនាទី",
+    "tabs": { "profile": "ប្រវត្តិរូប", "role": "តួនាទី និងសិទ្ធិ", "security": "សុវត្ថិភាព", "activity": "សកម្មភាព", "history": "ប្រវត្តិមើល" },
+    "sessions": "ការចូលប្រើ", "unknownDevice": "ឧបករណ៍មិនស្គាល់", "signOut": "ចាកចេញ", "resetPassword": "ផ្ញើតំណកំណត់ពាក្យសម្ងាត់", "forceLogout": "បង្ខំឱ្យចាកចេញ", "forceLogoutConfirm": "ចាកចេញពីគ្រប់ឧបករណ៍?",
+    "telegram": "គណនី Telegram", "telegramId": "លេខសម្គាល់ Telegram", "link": "ភ្ជាប់", "unlink": "ផ្ដាច់", "reason": "មូលហេតុ", "until": "រហូតដល់", "activate": "បើកដំណើរការ", "suspend": "ផ្អាក", "ban": "ហាមឃាត់", "statusConfirm": "ប្ដូរស្ថានភាពអ្នកប្រើនេះ?", "deleteConfirm": "វាយអ៊ីមែលអ្នកប្រើដើម្បីលុប និងលុបទិន្នន័យផ្ទាល់ខ្លួន។", "position": "បានមើល {{seconds}} វិនាទី",
+    "export": "នាំចេញ CSV", "create": "បង្កើតអ្នកប្រើ", "invite": "អញ្ជើញអ្នកប្រើ", "search": "ស្វែងរកឈ្មោះ អ៊ីមែល ឬ Telegram ID", "allStatuses": "ស្ថានភាពទាំងអស់", "allSources": "ប្រភពទាំងអស់", "allRoles": "តួនាទីទាំងអស់", "clear": "សម្អាតតម្រង", "activeFilters": "តម្រងសកម្ម", "removeFilter": "លុបតម្រង", "savedViews": "ទិដ្ឋភាពរក្សាទុក", "viewName": "ឈ្មោះទិដ្ឋភាព", "saveView": "រក្សាទុកទិដ្ឋភាព", "changeRole": "ប្ដូរតួនាទី", "bulkConfirm": "អនុវត្តលើអ្នកប្រើដែលបានជ្រើស?", "total": "អ្នកប្រើ {{count}} នាក់",
+    "inviteDescription": "ផ្ញើតំណកំណត់ពាក្យសម្ងាត់ដែលផុតកំណត់ក្នុង ៧ ថ្ងៃ។", "createDescription": "កំណត់ពាក្យសម្ងាត់បណ្ដោះអាសន្នដែលត្រូវប្ដូរពេលចូលដំបូង។", "emailPlaceholder": "name@example.com", "namePlaceholder": "ឈ្មោះបង្ហាញ", "temporaryPassword": "ពាក្យសម្ងាត់បណ្ដោះអាសន្ន", "passwordPlaceholder": "យ៉ាងតិច ៨ តួអក្សរ", "sendInvite": "ផ្ញើការអញ្ជើញ",
+    "sources": { "email": "អ៊ីមែល", "telegram": "Telegram", "admin": "អ្នកគ្រប់គ្រង", "invite": "ការអញ្ជើញ" },
+    "filters": { "createdFrom": "បង្កើតពី", "createdTo": "បង្កើតដល់", "lastLoginFrom": "ចូលចុងក្រោយពី", "lastLoginTo": "ចូលចុងក្រោយដល់" }
   },
   "workspace": {
     "selectAll": "ជ្រើសជួរទាំងអស់",

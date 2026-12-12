@@ -22,6 +22,8 @@ import { JwtAuthGuard } from "./jwt-auth.guard";
 import { Roles } from "./roles.decorator";
 import { RolesGuard } from "./roles.guard";
 import { PermissionService } from "./permission.service";
+import { ActionTokenService } from "./action-token.service";
+import { AccountLinkDto, ResetRequestDto } from "./dto/account-link.dto";
 
 @ApiTags("auth")
 @Controller("auth")
@@ -29,19 +31,41 @@ export class AuthController {
   constructor(
     @Inject(AuthService) private readonly auth: AuthService,
     @Inject(PermissionService) private readonly permissions: PermissionService,
+    @Inject(ActionTokenService) private readonly actionTokens: ActionTokenService,
   ) {}
 
   @Post("register")
   @Throttle({ default: { limit: 5, ttl: 15 * 60_000 } })
-  register(@Body() dto: RegisterDto) {
-    return this.auth.register(dto);
+  register(@Body() dto: RegisterDto, @Req() request: { ip?: string; headers: { "user-agent"?: string } }) {
+    return this.auth.register(dto, request.ip, request.headers["user-agent"]);
   }
 
   @Post("login")
   @Throttle({ default: { limit: 10, ttl: 5 * 60_000 } })
   @HttpCode(200)
-  login(@Body() dto: LoginDto, @Req() request: { ip?: string }) {
-    return this.auth.login(dto, request.ip);
+  login(@Body() dto: LoginDto, @Req() request: { ip?: string; headers: { "user-agent"?: string } }) {
+    return this.auth.login(dto, request.ip, request.headers["user-agent"]);
+  }
+
+  @Post("accept-invite")
+  @Throttle({ default: { limit: 5, ttl: 15 * 60_000 } })
+  async acceptInvite(@Body() dto: AccountLinkDto) {
+    await this.actionTokens.consume(dto.token, "invite", dto.password);
+    return { success: true };
+  }
+
+  @Post("reset-password/request")
+  @Throttle({ default: { limit: 5, ttl: 60 * 60_000 } })
+  async requestReset(@Body() dto: ResetRequestDto) {
+    await this.actionTokens.requestReset(dto.email);
+    return { success: true };
+  }
+
+  @Post("reset-password/confirm")
+  @Throttle({ default: { limit: 5, ttl: 15 * 60_000 } })
+  async confirmReset(@Body() dto: AccountLinkDto) {
+    await this.actionTokens.consume(dto.token, "reset", dto.password);
+    return { success: true };
   }
 
   @Post("refresh")
@@ -58,7 +82,7 @@ export class AuthController {
   async logout(
     @Req() request: AuthenticatedRequest,
   ): Promise<{ success: true }> {
-    await this.auth.logout(request.user.id);
+    await this.auth.logout(request.user.id, request.sessionId);
     return { success: true };
   }
 

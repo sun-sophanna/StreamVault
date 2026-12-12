@@ -23,7 +23,7 @@ import {
   Sun,
   type LucideIcon,
 } from "lucide-react";
-import { UserRole } from "@streamvault/shared";
+import { SYSTEM_ROLE_PERMISSIONS, UserRole } from "@streamvault/shared";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "../../components/ui/button";
@@ -36,13 +36,6 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "../../components/ui/breadcrumb";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "../../components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -135,6 +128,7 @@ function AdminNavigation({ failedJobs }: { failedJobs: number }) {
   const { t } = useTranslation("admin");
   const location = useLocation();
   const { user } = useAuth();
+  const granted = user ? user.permissions ?? SYSTEM_ROLE_PERMISSIONS[user.role] : [];
   const canManageUsers = usePermission("users.manage");
   const canManageRoles = usePermission("roles.manage");
   const { setOpenMobile } = useSidebar();
@@ -154,8 +148,9 @@ function AdminNavigation({ failedJobs }: { failedJobs: number }) {
                     (item) =>
                       item.id === "users" ? canManageUsers :
                       item.id === "roles" ? canManageRoles :
-                      user?.role === UserRole.Admin ||
-                      (item.id !== "settings" && item.id !== "audit"),
+                      user?.role !== UserRole.Admin && user?.role !== UserRole.Editor ? false :
+                      item.id === "settings" ? granted.includes("settings.manage") :
+                      item.id === "audit" ? user?.role === UserRole.Admin : true,
                   )
                   .map(({ id, path, icon: Icon }) => {
                     const active =
@@ -210,7 +205,6 @@ function AdminChrome({ children }: { children: ReactNode }) {
   const dashboard = useAdminDashboard();
   const failedJobs = dashboard.data?.failedJobs ?? [];
   const [palette, setPalette] = useState(false);
-  const [profile, setProfile] = useState(false);
   const active =
     sections
       .flatMap((section) => section.items)
@@ -329,7 +323,7 @@ function AdminChrome({ children }: { children: ReactNode }) {
                   <DropdownMenuGroup>
                     <DropdownMenuLabel>{user?.email}</DropdownMenuLabel>
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem onClick={() => setProfile(true)}>
+                  <DropdownMenuItem onClick={() => navigate("/account")}>
                       <User className="size-4" />
                       {t("adminLayout.profile")}
                     </DropdownMenuItem>
@@ -470,18 +464,6 @@ function AdminChrome({ children }: { children: ReactNode }) {
         </div>
       </SidebarInset>
       <CommandPalette open={palette} close={() => setPalette(false)} />
-      <Dialog open={profile} onOpenChange={setProfile}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t("adminLayout.profile")}</DialogTitle>
-            <DialogDescription>{user?.email}</DialogDescription>
-          </DialogHeader>
-          <p className="text-sm">
-            {t("adminLayout.role")}:{" "}
-            {t(`users.roles.${user?.role ?? "viewer"}`)}
-          </p>
-        </DialogContent>
-      </Dialog>
       <Toaster />
     </TooltipProvider>
   );

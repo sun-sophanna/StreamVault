@@ -8,10 +8,12 @@ import request from "supertest";
 import { DataSource } from "typeorm";
 import { configureApp } from "../src/configure-app";
 import { TelegramLinkService } from "../src/telegram/telegram-link.service";
+import { EmailService } from "../src/auth/email.service";
 
 let app: INestApplication;
 let adminDatabase: DataSource;
 let databaseName: string;
+const sentLinks: Array<{ to: string; path: string; token: string }> = [];
 
 before(async () => {
   const baseUrl = new URL(
@@ -40,6 +42,11 @@ before(async () => {
   const { AppModule } = await import("../src/app.module");
   const module = await Test.createTestingModule({
     imports: [AppModule],
+  }).overrideProvider(EmailService).useValue({
+    configured: true,
+    sendLink: async (to: string, _subject: string, path: string, token: string) => {
+      sentLinks.push({ to, path, token });
+    },
   }).compile();
   app = module.createNestApplication();
   configureApp(app);
@@ -127,7 +134,7 @@ test("register, login, refresh, logout, and admin role protection", async () => 
   await request(server)
     .post("/telegram/link-code")
     .set("Authorization", `Bearer ${viewerRegistration.body.accessToken}`)
-    .expect(403);
+    .expect(201);
   const linkCode = await request(server)
     .post("/telegram/link-code")
     .set("Authorization", `Bearer ${adminRegistration.body.accessToken}`)
@@ -277,8 +284,8 @@ test("register, login, refresh, logout, and admin role protection", async () => 
     .get("/admin/users")
     .set("Authorization", `Bearer ${adminRegistration.body.accessToken}`)
     .expect(200);
-  assert.equal(usersForAdmin.body.length, 2);
-  assert.equal(usersForAdmin.body[0].passwordHash, undefined);
+  assert.equal(usersForAdmin.body.total, 2);
+  assert.equal(usersForAdmin.body.items[0].passwordHash, undefined);
   const roles = await request(server)
     .get("/admin/roles")
     .set("Authorization", `Bearer ${adminRegistration.body.accessToken}`)
@@ -337,4 +344,84 @@ test("register, login, refresh, logout, and admin role protection", async () => 
     .post("/auth/login")
     .send({ email: "viewer@example.com", password: "password-456" })
     .expect(401);
+
+  const invite = await request(server)
+    .post("/admin/users/invite")
+    .set("Authorization", `Bearer ${adminRegistration.body.accessToken}`)
+    .send({ email: "invited@example.com", displayName: "Invited user" })
+    .expect(201);
+  assert.equal(invite.body.passwordHash, undefined);
+  assert.equal(invite.body.token, undefined);
+  const invitation = sentLinks.at(-1);
+  assert.equal(invitation?.to, "invited@example.com");
+  assert.equal(invitation?.path, "/accept-invite");
+  await request(server).post("/auth/accept-invite")
+    .send({ token: invitation!.token, password: "invited-password-123" }).expect(201);
+  await request(server).post("/auth/accept-invite")
+    .send({ token: invitation!.token, password: "invited-password-123" }).expect(401);
+  const invitedLogin = await request(server).post("/auth/login")
+    .send({ email: "invited@example.com", password: "invited-password-123" }).expect(200);
+  assert.equal(invitedLogin.body.user.mustChangePassword, false);
+  const invitedSessions = await request(server).get("/me/sessions")
+    .set("Authorization", `Bearer ${invitedLogin.body.accessToken}`).expect(200);
+  assert.equal(invitedSessions.body.length, 1);
+  await request(server).delete(`/me/sessions/${invitedSessions.body[0].id}`)
+    .set("Authorization", `Bearer ${invitedLogin.body.accessToken}`).expect(200);
+  await request(server).get("/auth/me")
+    .set("Authorization", `Bearer ${invitedLogin.body.accessToken}`).expect(401);
+  await request(server).post(`/admin/users/${invite.body.id}/reset-password`)
+    .set("Authorization", `Bearer ${adminRegistration.body.accessToken}`).expect(201);
+  const reset = sentLinks.at(-1);
+  assert.equal(reset?.path, "/reset-password");
+  await request(server).post("/auth/reset-password/confirm")
+    .send({ token: reset!.token, password: "new-password-123" }).expect(201);
+  await request(server).post("/auth/login")
+    .send({ email: "invited@example.com", password: "invited-password-123" }).expect(401);
+  await request(server).post("/auth/login")
+    .send({ email: "invited@example.com", password: "new-password-123" }).expect(200);
+
+  await request(server).post("/admin/users")
+    .set("Authorization", `Bearer ${adminRegistration.body.accessToken}`)
+    .send({ email: "created@example.com", password: "temporary-123" }).expect(201);
+  const createdLogin = await request(server).post("/auth/login")
+    .send({ email: "created@example.com", password: "temporary-123" }).expect(200);
+  assert.equal(createdLogin.body.user.mustChangePassword, true);
+  await request(server).get("/me/sessions")
+    .set("Authorization", `Bearer ${createdLogin.body.accessToken}`).expect(403);
+  await request(server).post("/me/change-password")
+    .set("Authorization", `Bearer ${createdLogin.body.accessToken}`)
+    .send({ currentPassword: "temporary-123", newPassword: "changed-123" }).expect(201);
+  await request(server).get("/me/sessions")
+    .set("Authorization", `Bearer ${createdLogin.body.accessToken}`).expect(200);
+
+  const adminToken = `Bearer ${adminRegistration.body.accessToken}`;
+  const updatedMe = await request(server).patch("/me")
+    .set("Authorization", adminToken)
+    .send({ displayName: "Administrator", locale: "en", theme: "dark" }).expect(200);
+  assert.equal(updatedMe.body.displayName, "Administrator");
+  assert.equal(updatedMe.body.theme, "dark");
+  const avatarBytes = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9hF1sAAAAASUVORK5CYII=", "base64");
+  const avatar = await request(server).post("/me/avatar")
+    .set("Authorization", adminToken)
+    .attach("file", avatarBytes, { filename: "avatar.png", contentType: "image/png" }).expect(201);
+  assert.equal(typeof avatar.body.avatarFileId, "string");
+  await request(server).get(`/avatars/${avatar.body.avatarFileId}`).expect("Content-Type", /image\/png/).expect(200);
+  await request(server).delete("/me/avatar").set("Authorization", adminToken).expect(200);
+
+  const listed = await request(server).get("/admin/users")
+    .query({ search: "created@example.com", status: "active", page: 1, pageSize: 10 })
+    .set("Authorization", adminToken).expect(200);
+  assert.equal(listed.body.total, 1);
+  assert.equal(listed.body.items[0].email, "created@example.com");
+  const csv = await request(server).get("/admin/users/export")
+    .set("Authorization", adminToken).expect(200);
+  assert.match(csv.text, /created@example\.com/);
+  await request(server).post("/admin/users/bulk")
+    .set("Authorization", adminToken)
+    .send({ ids: [adminRegistration.body.user.id], action: "suspend" }).expect(400);
+  await request(server).post("/admin/users/bulk")
+    .set("Authorization", adminToken)
+    .send({ ids: [createdLogin.body.user.id], action: "suspend" }).expect(201);
+  await request(server).get("/auth/me")
+    .set("Authorization", `Bearer ${createdLogin.body.accessToken}`).expect(401);
 });

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Film, Menu, Search, Shuffle, UserRound, X } from "lucide-react";
-import { UserRole } from "@streamvault/shared";
+import { SYSTEM_ROLE_PERMISSIONS } from "@streamvault/shared";
 import { useAuth } from "../features/auth/AuthProvider";
 import { useSiteSettings } from "../features/settings/SiteConfigProvider";
 import { useTheme } from "../features/settings/ThemeProvider";
@@ -27,7 +27,8 @@ export function Navbar() {
   const logo = resolved === "light" ? branding.logoLight : branding.logoDark;
   const [searchOpen, setSearchOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const canAdmin = user?.role === UserRole.Admin || user?.role === UserRole.Editor;
+  const granted = user ? user.permissions ?? SYSTEM_ROLE_PERMISSIONS[user.role] : [];
+  const canAdmin = granted.some((permission) => permission !== "files.read");
   useEffect(() => { setDrawerOpen(false); setSearchOpen(false); }, [location.pathname]);
   const links = [
     { to: "/", label: t("nav.home"), end: true },
@@ -67,6 +68,7 @@ export function Navbar() {
             <DropdownMenuTrigger className="sv-avatar" aria-label={t("nav.profile")}><UserRound size={17} /></DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="sv-public-menu min-w-48">
               <p className="px-2 py-1.5 text-xs text-muted-foreground">{user?.email}</p>
+              <DropdownMenuItem render={<Link to="/account" />}>{t("nav.profile")}</DropdownMenuItem>
               <DropdownMenuItem render={<Link to="/my-list" />}>{t("nav.myList")}</DropdownMenuItem>
               {canAdmin && <DropdownMenuItem render={<Link to="/admin" />}>{t("nav.admin")}</DropdownMenuItem>}
               <DropdownMenuItem onClick={() => void logout()}>{t("nav.logout")}</DropdownMenuItem>
@@ -90,6 +92,7 @@ export function Navbar() {
           <button type="button" className="sv-nav-link text-left" onClick={randomTitle}>{t("nav.random")}</button>
           {status === "anonymous" && <Link to="/login" className="sv-nav-link">{t("nav.login")}</Link>}
           {status === "authenticated" && <button type="button" className="sv-nav-link text-left" onClick={() => void logout()}>{t("nav.logout")}</button>}
+          {status === "authenticated" && <Link to="/account" className="sv-nav-link">{t("nav.profile")}</Link>}
           {canAdmin && <Link to="/admin" className="sv-nav-link">{t("nav.admin")}</Link>}
         </nav>
         <div className="mt-6 flex items-center gap-3"><LanguageSwitcher /><ThemeSwitcher /></div>

@@ -2,11 +2,13 @@ import i18n from "i18next";
 import LanguageDetector from "i18next-browser-languagedetector";
 import { initReactI18next } from "react-i18next";
 import enAdmin from "./locales/en/admin.json";
+import enAccount from "./locales/en/account.json";
 import enAuth from "./locales/en/auth.json";
 import enCatalog from "./locales/en/catalog.json";
 import enCommon from "./locales/en/common.json";
 import enPlayer from "./locales/en/player.json";
 import kmAdmin from "./locales/km/admin.json";
+import kmAccount from "./locales/km/account.json";
 import kmAuth from "./locales/km/auth.json";
 import kmCatalog from "./locales/km/catalog.json";
 import kmCommon from "./locales/km/common.json";
@@ -21,6 +23,7 @@ const enResources = {
   catalog: enCatalog,
   player: enPlayer,
   admin: enAdmin,
+  account: enAccount,
 };
 
 const kmResources: typeof enResources = {
@@ -29,6 +32,7 @@ const kmResources: typeof enResources = {
   catalog: kmCatalog,
   player: kmPlayer,
   admin: kmAdmin,
+  account: kmAccount,
 };
 
 function setDocumentLanguage(language: string): void {
@@ -44,7 +48,7 @@ void i18n
   .init({
     resources: { en: enResources, km: kmResources },
     defaultNS: "common",
-    ns: ["common", "auth", "catalog", "player", "admin"],
+    ns: ["common", "auth", "catalog", "player", "admin", "account"],
     supportedLngs: ["km", "en"],
     load: "languageOnly",
     fallbackLng: "km",

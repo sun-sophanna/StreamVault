@@ -10,15 +10,19 @@ import { RolesGuard } from "./roles.guard";
 import { SettingsModule } from "../settings/settings.module";
 import { PermissionService } from "./permission.service";
 import { PermissionsGuard } from "./permissions.guard";
+import { EmailService } from "./email.service";
+import { AuthSession } from "../users/auth-session.entity";
+import { UserActionToken } from "../users/user-action-token.entity";
+import { ActionTokenService } from "./action-token.service";
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([User, Role]),
+    TypeOrmModule.forFeature([User, Role, AuthSession, UserActionToken]),
     JwtModule.register({}),
     SettingsModule,
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtAuthGuard, RolesGuard, PermissionService, PermissionsGuard],
-  exports: [JwtAuthGuard, RolesGuard, PermissionService, PermissionsGuard],
+  providers: [AuthService, JwtAuthGuard, RolesGuard, PermissionService, PermissionsGuard, EmailService, ActionTokenService],
+  exports: [AuthService, JwtAuthGuard, RolesGuard, PermissionService, PermissionsGuard, EmailService, ActionTokenService],
 })
 export class AuthModule {}

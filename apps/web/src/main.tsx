@@ -48,11 +48,17 @@ const LoginPage = React.lazy(async () => ({
 const RegisterPage = React.lazy(async () => ({
   default: (await import("./features/auth/RegisterPage")).RegisterPage,
 }));
+const AccountPage = React.lazy(async () => ({
+  default: (await import("./features/auth/AccountPage")).AccountPage,
+}));
+const AccountLinkPage = React.lazy(async () => ({
+  default: (await import("./features/auth/AccountLinkPage")).AccountLinkPage,
+}));
 const AdminPage = React.lazy(async () => ({
   default: (await import("./features/admin/AdminPage")).AdminPage,
 }));
 const UsersPage = React.lazy(async () => ({
-  default: (await import("./features/admin/UsersPage")).UsersPage,
+  default: (await import("./features/admin/UsersManagementPage")).UsersManagementPage,
 }));
 const TrashPage = React.lazy(async () => ({
   default: (await import("./features/admin/TrashPage")).TrashPage,
@@ -267,6 +273,10 @@ async function renderApp(): Promise<void> {
                         </React.Suspense>
                       }
                     />
+                    <Route path="account" element={<React.Suspense fallback={<PublicRouteLoading />}><AccountPage /></React.Suspense>} />
+                    <Route path="accept-invite" element={<React.Suspense fallback={<PublicRouteLoading />}><AccountLinkPage mode="invite" /></React.Suspense>} />
+                    <Route path="reset-password" element={<React.Suspense fallback={<PublicRouteLoading />}><AccountLinkPage mode="reset" /></React.Suspense>} />
+                    <Route path="forgot-password" element={<React.Suspense fallback={<PublicRouteLoading />}><AccountLinkPage mode="request" /></React.Suspense>} />
                     <Route
                       path="admin/*"
                       element={

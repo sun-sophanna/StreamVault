@@ -102,6 +102,8 @@
       "success": "Success",
       "failed": "Failed",
       "disabled": "Disabled",
+      "suspended": "Suspended",
+      "banned": "Banned",
       "processing": "Processing"
     }
   },
@@ -128,6 +130,16 @@
       "roles": { "manage": "Manage roles" },
       "analytics": { "view": "View analytics" }
     }
+  },
+  "usersManage": {
+    "name": "Name", "phone": "Phone", "avatarFileId": "Avatar image file ID", "language": "Language", "khmer": "Khmer", "english": "English", "source": "Source", "lastActive": "Last active", "never": "Never", "created": "Created {{date}}", "save": "Save changes", "chooseRole": "Choose a role",
+    "tabs": { "profile": "Profile", "role": "Role & permissions", "security": "Security", "activity": "Activity", "history": "Watch history" },
+    "sessions": "Sessions", "unknownDevice": "Unknown device", "signOut": "Sign out", "resetPassword": "Send reset link", "forceLogout": "Force logout", "forceLogoutConfirm": "Sign out this user from every device?",
+    "telegram": "Telegram account", "telegramId": "Telegram user ID", "link": "Link", "unlink": "Unlink", "reason": "Reason", "until": "Until", "activate": "Activate", "suspend": "Suspend", "ban": "Ban", "statusConfirm": "Change this user's status?", "deleteConfirm": "Type the user's email to delete and anonymize this account.", "position": "{{seconds}} seconds watched",
+    "export": "Export CSV", "create": "Create user", "invite": "Invite user", "search": "Search name, email, or Telegram ID", "allStatuses": "All statuses", "allSources": "All sources", "allRoles": "All roles", "clear": "Clear filters", "activeFilters": "Active filters", "removeFilter": "Remove filter", "savedViews": "Saved views", "viewName": "View name", "saveView": "Save view", "changeRole": "Change role", "bulkConfirm": "Apply this action to selected users?", "total": "{{count}} users",
+    "inviteDescription": "Send a password setup link that expires in 7 days.", "createDescription": "Set a temporary password the user must change at first login.", "emailPlaceholder": "name@example.com", "namePlaceholder": "Display name", "temporaryPassword": "Temporary password", "passwordPlaceholder": "At least 8 characters", "sendInvite": "Send invitation",
+    "sources": { "email": "Email", "telegram": "Telegram", "admin": "Admin", "invite": "Invite" },
+    "filters": { "createdFrom": "Created from", "createdTo": "Created to", "lastLoginFrom": "Last login from", "lastLoginTo": "Last login to" }
   },
   "workspace": {
     "selectAll": "Select all rows",

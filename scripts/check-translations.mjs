@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import process from "node:process";
 
-const namespaces = ["common", "auth", "catalog", "player", "admin"];
+const namespaces = ["common", "auth", "catalog", "player", "admin", "account"];
 const root = join(import.meta.dirname, "../apps/web/src/locales");
 let errors = 0;
 
@@ -38,5 +38,5 @@ for (const namespace of namespaces) {
 if (errors) process.exitCode = 1;
 else
   process.stdout.write(
-    "Khmer and English translation keys match in all five namespaces.\n",
+    `Khmer and English translation keys match in all ${namespaces.length} namespaces.\n`,
   );

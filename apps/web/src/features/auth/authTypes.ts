@@ -8,6 +8,8 @@ export interface AuthUser {
   permissions?: Permission[];
   displayName?: string | null;
   avatarFileId?: string | null;
+  telegramUserId?: string | null;
+  theme?: "system" | "light" | "dark";
   status?: UserStatus;
   createdVia?: UserCreatedVia;
   mustChangePassword?: boolean;

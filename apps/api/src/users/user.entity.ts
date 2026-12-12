@@ -77,6 +77,9 @@ export class User {
   })
   locale!: UserLocale;
 
+  @Column({ type: "varchar", length: 10, default: "system" })
+  theme!: "system" | "light" | "dark";
+
   @Column({ name: "refresh_token_hash", type: "varchar", nullable: true })
   refreshTokenHash!: string | null;
 

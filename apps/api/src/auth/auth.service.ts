@@ -27,6 +27,7 @@ import { ForbiddenException } from "@nestjs/common";
 import { PlayerPreferencesDto } from "./dto/player-preferences.dto";
 import { isAccountBlocked } from "./account-status";
 import { Role } from "../users/role.entity";
+import { AuthSession } from "../users/auth-session.entity";
 
 @Injectable()
 export class AuthService {
@@ -38,7 +39,7 @@ export class AuthService {
     @Inject(SettingsService) private readonly settings: SettingsService,
   ) {}
 
-  async register(dto: RegisterDto): Promise<AuthResult> {
+  async register(dto: RegisterDto, ip?: string, userAgent?: string): Promise<AuthResult> {
     if (!(await this.settings.registrationOpen()))
       throw new ForbiddenException("Registration is closed");
     const email = dto.email.trim().toLowerCase();
@@ -69,11 +70,11 @@ export class AuthService {
       }
       throw error;
     }
-    const tokens = await this.issueTokens(user);
+    const tokens = await this.issueTokens(user, this.users, undefined, ip, userAgent);
     return { user: toPublicUser(user), ...tokens };
   }
 
-  async login(dto: LoginDto, ip?: string): Promise<AuthResult> {
+  async login(dto: LoginDto, ip?: string, userAgent?: string): Promise<AuthResult> {
     const user = await this.users.findOneBy({
       email: dto.email.trim().toLowerCase(),
     });
@@ -93,7 +94,7 @@ export class AuthService {
     user.lastLoginAt = new Date();
     user.lastLoginIp = ip ?? null;
     await this.users.save(user);
-    const tokens = await this.issueTokens(user);
+    const tokens = await this.issueTokens(user, this.users, undefined, ip, userAgent);
     return { user: toPublicUser(user), ...tokens };
   }
 
@@ -117,20 +118,35 @@ export class AuthService {
         .where("user.id = :id", { id: claims.sub })
         .getOne();
       if (
-        !user?.refreshTokenHash ||
+        !user ||
         isAccountBlocked(user) ||
-        (claims.ver ?? 0) !== user.authTokenVersion ||
-        !(await argon2.verify(user.refreshTokenHash, refreshToken))
+        (claims.ver ?? 0) !== user.authTokenVersion
       ) {
         throw new UnauthorizedException("Invalid refresh token");
       }
-      const tokens = await this.issueTokens(user, repository);
+      let session: AuthSession | undefined;
+      if (claims.sid) {
+        session = await manager.getRepository(AuthSession).createQueryBuilder("session")
+          .setLock("pessimistic_write")
+          .where("session.id = :id AND session.userId = :userId", { id: claims.sid, userId: user.id })
+          .getOne() ?? undefined;
+        if (!session || session.revokedAt || !session.refreshTokenHash ||
+          !(await argon2.verify(session.refreshTokenHash, refreshToken)))
+          throw new UnauthorizedException("Invalid refresh token");
+      } else if (!user.refreshTokenHash || !(await argon2.verify(user.refreshTokenHash, refreshToken))) {
+        throw new UnauthorizedException("Invalid refresh token");
+      }
+      const tokens = await this.issueTokens(user, repository, session);
       return { user: toPublicUser(user), ...tokens };
     });
   }
 
-  async logout(userId: string): Promise<void> {
-    await this.users.update({ id: userId }, { refreshTokenHash: null });
+  async logout(userId: string, sessionId?: string): Promise<void> {
+    if (sessionId) {
+      await this.dataSource.getRepository(AuthSession).update({ id: sessionId, userId }, { revokedAt: new Date(), refreshTokenHash: null });
+    } else {
+      await this.users.update({ id: userId }, { refreshTokenHash: null });
+    }
   }
 
   async listUsers(): Promise<PublicUser[]> {
@@ -146,12 +162,21 @@ export class AuthService {
   private async issueTokens(
     user: User,
     repository: Repository<User> = this.users,
+    existingSession?: AuthSession,
+    ip?: string,
+    userAgent?: string,
   ): Promise<TokenPair> {
+    const sessionRepository = repository.manager.getRepository(AuthSession);
+    const session = existingSession ?? await sessionRepository.save(sessionRepository.create({
+      userId: user.id, ip: ip ?? null, userAgent: userAgent?.slice(0, 500) ?? null,
+      refreshTokenHash: null, lastUsedAt: new Date(), revokedAt: null,
+    }));
     const accessToken = await this.jwt.signAsync(
-      { sub: user.id, type: "access", ver: user.authTokenVersion } satisfies {
+      { sub: user.id, type: "access", ver: user.authTokenVersion, sid: session.id } satisfies {
         sub: string;
         type: "access";
         ver: number;
+        sid: string;
       },
       {
         secret: this.config.getOrThrow<string>("JWT_ACCESS_SECRET"),
@@ -159,16 +184,15 @@ export class AuthService {
       },
     );
     const refreshToken = await this.jwt.signAsync(
-      { sub: user.id, type: "refresh", ver: user.authTokenVersion, jti: randomUUID() },
+      { sub: user.id, type: "refresh", ver: user.authTokenVersion, sid: session.id, jti: randomUUID() },
       {
         secret: this.config.getOrThrow<string>("JWT_REFRESH_SECRET"),
         expiresIn: this.config.getOrThrow<number>("JWT_REFRESH_TTL"),
       },
     );
-    await repository.update(
-      { id: user.id },
-      { refreshTokenHash: await argon2.hash(refreshToken) },
-    );
+    const refreshTokenHash = await argon2.hash(refreshToken);
+    await sessionRepository.update({ id: session.id }, { refreshTokenHash, lastUsedAt: new Date() });
+    await repository.update({ id: user.id }, { refreshTokenHash });
     return { accessToken, refreshToken };
   }
 }

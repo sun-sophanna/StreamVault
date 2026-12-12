@@ -5,6 +5,7 @@ export const catalogLanguage = (language: string): UserLocale =>
   language.startsWith("en") ? UserLocale.English : UserLocale.Khmer;
 export const imageUrl = (fileId: string, kind: "thumbnail" | "image") =>
   `${apiBase}/files/${encodeURIComponent(fileId)}/${kind}`;
+export const avatarUrl = (id: string) => `${apiBase}/avatars/${encodeURIComponent(id)}`;
 export const streamUrl = (path: string) => new URL(path, apiBase).toString();
 export const progressPercent = (position: number, duration: number | null) =>
   duration && duration > 0
