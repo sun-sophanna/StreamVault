@@ -26,7 +26,7 @@ export function AppShell() {
     (!announcement.startsAt || Date.parse(announcement.startsAt) <= now) &&
     (!announcement.endsAt || Date.parse(announcement.endsAt) >= now);
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="sv-public-shell min-h-screen bg-background text-foreground">
       <Navbar />
       <Toaster />
       {showAnnouncement && (

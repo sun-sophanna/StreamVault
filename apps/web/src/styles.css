@@ -1987,6 +1987,124 @@ input {
 /* Legacy pages use text-muted for copy; shadcn uses muted-foreground. */
 .text-muted { color: var(--sv-muted); }
 
+/* Public cinema palette. The theme provider keeps the site's configured accent. */
+:root:not([data-theme="light"]) .sv-public-shell {
+  --sv-bg: #12123a;
+  --sv-surface: #1c1d4c;
+  --sv-surface-raised: #292958;
+  --sv-text: #f7f7ff;
+  --sv-muted: #b9bad1;
+  --sv-border: rgb(255 255 255 / 0.08);
+  --sv-accent-ink: #b8adff;
+  --sv-radius-card: 0.75rem;
+  --sv-radius-panel: 0.75rem;
+  --sv-shadow-card: 0 18px 40px rgb(3 4 31 / 0.25);
+  background-image: linear-gradient(145deg, #12123a, #1b1b4b 64%, #14153a);
+}
+:root[data-theme="light"] .sv-public-shell {
+  --sv-bg: #f5f6ff;
+  --sv-surface: #fff;
+  --sv-surface-raised: #ebedff;
+  --sv-text: #191b3d;
+  --sv-muted: #5d6282;
+  --sv-border: rgb(36 40 100 / 0.12);
+  --sv-accent-ink: #5145bb;
+  --sv-radius-card: 0.75rem;
+  --sv-radius-panel: 0.75rem;
+  --sv-shadow-card: 0 18px 40px rgb(35 40 100 / 0.1);
+  background-image: linear-gradient(145deg, #f8f9ff, #edf0ff 70%, #fff);
+}
+.sv-public-shell .sv-navbar {
+  background: var(--sv-surface);
+  border-bottom: 1px solid var(--sv-border);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.1);
+  backdrop-filter: none;
+}
+.sv-public-shell .sv-navbar-inner { min-height: 4.75rem; gap: clamp(0.75rem, 1.5vw, 1.7rem); }
+.sv-public-shell .sv-brand { min-width: 0; max-width: 16rem; font-size: 1.17rem; letter-spacing: -0.025em; }
+.sv-brand-icon {
+  width: 2.45rem;
+  height: 2.45rem;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 0.75rem;
+  background: linear-gradient(135deg, #6366f1, #6d4aff);
+  color: white;
+  overflow: hidden;
+}
+.sv-brand-icon img { width: 100%; height: 100%; object-fit: contain; }
+.sv-public-shell .sv-nav-link {
+  position: relative;
+  padding: 0.55rem 0.35rem;
+  color: var(--sv-muted);
+  font-size: 0.77rem;
+  font-weight: 750;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+.sv-public-shell .sv-nav-link:hover,
+.sv-public-shell .sv-nav-active,
+.sv-public-shell .sv-nav-link[data-active="true"] { color: var(--sv-text); background: transparent; }
+.sv-public-shell .sv-nav-active::after,
+.sv-public-shell .sv-nav-link[data-active="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -0.7rem;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--sv-accent);
+}
+.sv-nav-search {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: clamp(7rem, 13vw, 12rem);
+  height: 2.4rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--sv-border);
+  border-radius: 0.75rem;
+  background: var(--sv-surface-raised);
+  color: var(--sv-muted);
+  text-align: left;
+  font-size: 0.8rem;
+}
+.sv-nav-search:hover, .sv-nav-search:focus-visible { border-color: var(--sv-accent); color: var(--sv-text); }
+.sv-nav-square {
+  display: grid;
+  width: 2.4rem;
+  height: 2.4rem;
+  flex: none;
+  place-items: center;
+  border: 1px solid var(--sv-border);
+  border-radius: 0.75rem;
+  color: var(--sv-text);
+}
+.sv-nav-square:hover { background: var(--sv-surface-raised); border-color: var(--sv-accent); }
+.sv-nav-list, .sv-nav-login {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.4rem;
+  padding: 0.35rem 0.85rem;
+  border-radius: 0.75rem;
+  background: var(--sv-accent);
+  color: var(--sv-on-accent);
+  white-space: nowrap;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+@media (max-width: 1180px) {
+  .sv-public-shell .sv-desktop-nav, .sv-public-shell .sv-desktop-control { display: none; }
+  .sv-public-shell .sv-mobile-trigger { display: grid; }
+  .sv-public-shell .sv-nav-search { width: 2.4rem; justify-content: center; padding: 0; }
+  .sv-public-shell .sv-nav-search span { display: none; }
+}
+@media (max-width: 600px) {
+  .sv-public-shell .sv-navbar-inner { padding-inline: 1rem; }
+  .sv-public-shell .sv-brand { max-width: 11rem; }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

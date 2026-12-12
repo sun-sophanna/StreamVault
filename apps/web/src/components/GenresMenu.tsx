@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./ui/dropdown-menu";
@@ -9,6 +10,7 @@ export function GenresMenu({ mobile = false, onNavigate }: { mobile?: boolean; o
   const { t, i18n } = useTranslation("common");
   const lang = catalogLanguage(i18n.language);
   const genres = useCatalogGenreTree(lang);
+  const [open, setOpen] = useState(false);
   const content = <>
     {genres.isLoading && <p className="sv-muted">{t("status.loading")}</p>}
     {genres.data?.map((genre) => <div key={genre.id} className="sv-mega-column">
@@ -29,13 +31,15 @@ export function GenresMenu({ mobile = false, onNavigate }: { mobile?: boolean; o
     </div>)}
   </>;
   if (mobile) return <details className="sv-mobile-genres">
-    <summary className="sv-nav-link cursor-pointer">{t("site.genres")}</summary>
+    <summary className="sv-nav-link cursor-pointer">{t("nav.browse")}</summary>
     <div className="sv-genres-accordion">{content}</div>
   </details>;
-  return <DropdownMenu>
-    <DropdownMenuTrigger className="sv-nav-link">{t("site.genres")} <span aria-hidden="true">⌄</span></DropdownMenuTrigger>
-    <DropdownMenuContent align="start" className="sv-mega-menu grid max-h-[70vh] max-w-[min(92vw,900px)] grid-cols-2 gap-4 overflow-y-auto p-5 sm:grid-cols-3">
+  return <span onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
+  <DropdownMenu open={open} onOpenChange={setOpen}>
+    <DropdownMenuTrigger className="sv-nav-link" data-active={open}>{t("nav.browse")} <span aria-hidden="true">⌄</span></DropdownMenuTrigger>
+    <DropdownMenuContent align="start" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}
+      className="sv-mega-menu grid max-h-[70vh] max-w-[min(92vw,900px)] grid-cols-2 gap-4 overflow-y-auto p-5 sm:grid-cols-3">
       {content}
     </DropdownMenuContent>
-  </DropdownMenu>;
+  </DropdownMenu></span>;
 }
