@@ -1,7 +1,7 @@
 import { Link, useNavigate } from "react-router-dom";
 import { useCallback, useEffect, useState } from "react";
 import useEmblaCarousel from "embla-carousel-react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Play } from "lucide-react";
 import { toast } from "sonner";
 import { motion, useReducedMotion } from "framer-motion";
 import { useTranslation } from "react-i18next";
@@ -122,12 +122,14 @@ export function PosterCard({
       }}
     >
       <Link to={path} aria-label={item.title} className="block">
-        <div className="relative aspect-[2/3] overflow-hidden rounded-[1.25rem] border border-white/10 bg-[#1a1724] shadow-[0_14px_36px_rgba(0,0,0,.22)] transition duration-300 group-hover:-translate-y-2 group-hover:border-[#6d4aff]/70 group-hover:shadow-[0_22px_46px_rgba(45,30,100,.38)] group-focus-visible:-translate-y-2">
+        <div className="sv-poster-frame relative aspect-[2/3] overflow-hidden border border-white/10 bg-[#1a1724]">
           <PosterImage
             fileId={item.posterFileId}
             alt={item.title}
             className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.05]"
           />
+          {item.qualityBadges?.[0] && <span className="sv-poster-quality">{item.qualityBadges[0]}</span>}
+          <span className="sv-poster-play" aria-hidden="true"><Play size={23} fill="currentColor" /></span>
           {preview && screenshots.length > 0 && (
             <img
               src={imageUrl(
@@ -166,12 +168,12 @@ export function PosterCard({
             </div>
           )}
         </div>
-        <h3 className="mt-4 line-clamp-2 min-h-[2.8em] text-base font-semibold leading-[1.6] break-words text-foreground group-hover:text-[var(--sv-accent-ink)]">
+        <h3 className="sv-poster-title mt-3 truncate text-sm font-bold leading-[1.6] text-foreground group-hover:text-[var(--sv-accent-ink)]">
           {item.title}
         </h3>
-        <p className="mt-0.5 text-xs text-muted">
-          {item.year ? formatNumber(item.year, lang) : t("meta.yearUnknown")} ·{" "}
-          {item.type === MediaType.Movie ? t("meta.movie") : t("meta.series")}
+        <p className="sv-poster-meta mt-1 flex flex-wrap gap-1.5 text-xs text-muted">
+          <span>{item.year ? formatNumber(item.year, lang) : t("meta.yearUnknown")}</span>
+          <span>{item.type === MediaType.Movie ? t("meta.movie") : t("meta.series")}</span>
         </p>
       </Link>
       {preview && (
@@ -302,7 +304,7 @@ export function PosterRow({
 
 export function PosterGrid({ items }: { items: CatalogMedia[] }) {
   return (
-    <div className="grid grid-cols-2 gap-x-3 gap-y-8 sm:grid-cols-3 sm:gap-x-5 lg:grid-cols-5 xl:grid-cols-6">
+    <div className="grid grid-cols-2 gap-x-3 gap-y-7 sm:grid-cols-3 sm:gap-x-5 md:grid-cols-4 lg:grid-cols-6 2xl:grid-cols-8">
       {items.map((item, index) => (
         <div key={item.id} className="min-w-0">
           <PosterCard item={item} index={index} fluid />
@@ -316,7 +318,7 @@ export function PosterSkeleton({ count = 6 }: { count?: number }) {
   return (
     <div
       aria-hidden="true"
-      className="grid grid-cols-2 gap-x-3 gap-y-8 sm:grid-cols-3 sm:gap-x-5 lg:grid-cols-5 xl:grid-cols-6"
+      className="grid grid-cols-2 gap-x-3 gap-y-7 sm:grid-cols-3 sm:gap-x-5 md:grid-cols-4 lg:grid-cols-6 2xl:grid-cols-8"
     >
       {Array.from({ length: count }, (_, index) => (
         <div key={index} className="animate-pulse">

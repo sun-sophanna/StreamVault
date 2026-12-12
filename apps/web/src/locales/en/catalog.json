@@ -56,6 +56,19 @@
     "exploreGenres": "Explore genres",
     "allTitles": "All titles"
   },
+  "listing": {
+    "new": "New releases",
+    "pageCount": "Page {{page}} of {{total}}",
+    "pagination": "Page navigation",
+    "infinite": "Infinite scroll",
+    "paged": "Show pages",
+    "sort": {
+      "popular": "Popular",
+      "rating": "Top Rated",
+      "newest": "New Releases",
+      "upcoming": "Upcoming"
+    }
+  },
   "search": {
     "eyebrow": "Discover",
     "title": "Search titles",

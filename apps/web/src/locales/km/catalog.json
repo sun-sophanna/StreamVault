@@ -56,6 +56,19 @@
     "exploreGenres": "រកមើលតាមប្រភេទ",
     "allTitles": "រឿងទាំងអស់"
   },
+  "listing": {
+    "new": "ភាពយន្តថ្មីៗ",
+    "pageCount": "ទំព័រ {{page}} នៃ {{total}}",
+    "pagination": "រុករកទំព័រ",
+    "infinite": "រំកិលមើលបន្ត",
+    "paged": "បង្ហាញជាទំព័រ",
+    "sort": {
+      "popular": "ពេញនិយម",
+      "rating": "វាយតម្លៃខ្ពស់",
+      "newest": "ចេញថ្មី",
+      "upcoming": "នឹងចេញ"
+    }
+  },
   "search": {
     "eyebrow": "រកមើល",
     "title": "ស្វែងរករឿង",

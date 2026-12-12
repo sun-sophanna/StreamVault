@@ -84,6 +84,9 @@ const CatalogHomePage = React.lazy(async () => ({
 const CatalogBrowsePage = React.lazy(async () => ({
   default: (await import("./features/catalog/BrowsePages")).CatalogBrowsePage,
 }));
+const CatalogListingPage = React.lazy(async () => ({
+  default: (await import("./features/catalog/CatalogListingPage")).CatalogListingPage,
+}));
 const CatalogSearchPage = React.lazy(async () => ({
   default: (await import("./features/catalog/SearchPage")).CatalogSearchPage,
 }));
@@ -189,6 +192,14 @@ async function renderApp(): Promise<void> {
                       element={
                         <React.Suspense fallback={<PublicRouteLoading />}>
                           <CatalogBrowsePage type={MediaType.Series} />
+                        </React.Suspense>
+                      }
+                    />
+                    <Route
+                      path="new"
+                      element={
+                        <React.Suspense fallback={<PublicRouteLoading />}>
+                          <CatalogListingPage kind="new" />
                         </React.Suspense>
                       }
                     />
