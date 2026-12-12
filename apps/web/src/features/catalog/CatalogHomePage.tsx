@@ -16,7 +16,11 @@ import { catalogLanguage, imageUrl } from "./catalogUtils";
 import { CatalogEmpty, CatalogError } from "./CatalogStates";
 import { PosterRow, PosterSkeleton } from "./CatalogCards";
 import { useSiteSettings } from "../settings/SiteConfigProvider";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import useEmblaCarousel from "embla-carousel-react";
+import Autoplay from "embla-carousel-autoplay";
+import Fade from "embla-carousel-fade";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import {
   motion,
   useReducedMotion,
@@ -133,7 +137,8 @@ function GenreRow({
   title?: string;
 }) {
   const media = useCatalogPages({ lang, genre: genre.slug, limit: 12 });
-  if (media.isPending || media.isError) return null;
+  if (media.isPending) return <section className="space-y-5"><h2 className="text-2xl font-semibold">{title || genre.name}</h2><PosterSkeleton /></section>;
+  if (media.isError) return null;
   const items = media.data.pages.flatMap((page) => page.items);
   return (
     <PosterRow
@@ -154,7 +159,8 @@ function CollectionRow({
   lang: ReturnType<typeof catalogLanguage>;
 }) {
   const media = useCatalogCollection(ids, lang);
-  if (media.isPending || media.isError) return null;
+  if (media.isPending) return <section className="space-y-5"><h2 className="text-2xl font-semibold">{title}</h2><PosterSkeleton /></section>;
+  if (media.isError) return null;
   return media.data.length ? (
     <PosterRow title={title} items={media.data} />
   ) : null;
@@ -170,6 +176,7 @@ function CuratedCollectionRow({
   lang: ReturnType<typeof catalogLanguage>;
 }) {
   const collection = useCatalogCollectionBySlug(slug, lang);
+  if (collection.isPending) return <section className="space-y-5"><h2 className="text-2xl font-semibold">{title}</h2><PosterSkeleton /></section>;
   if (!collection.data?.media.length) return null;
   return (
     <PosterRow
@@ -188,34 +195,31 @@ function HeroCarousel({
   title?: string;
 }) {
   const { t } = useTranslation("catalog");
-  const [index, setIndex] = useState(0);
-  const [progress, setProgress] = useState(0);
-  const progressRef = useRef(0);
-  const [paused, setPaused] = useState(false);
   const reduce = useReducedMotion();
+  const [viewport, carousel] = useEmblaCarousel({ loop: items.length > 1, watchDrag: !reduce }, [
+    Fade(),
+    Autoplay({ delay: 8000, stopOnMouseEnter: true, stopOnFocusIn: true, playOnInit: !reduce && items.length > 1 }),
+  ]);
+  const [index, setIndex] = useState(0);
+  const updateIndex = useCallback(() => setIndex(carousel?.selectedScrollSnap() ?? 0), [carousel]);
   useEffect(() => {
-    if (items.length < 2 || reduce || paused) return;
-    const timer = window.setInterval(() => {
-      if (document.hidden) return;
-      progressRef.current += 0.0125;
-      if (progressRef.current >= 1) {
-        progressRef.current = 0;
-        setIndex((value) => (value + 1) % items.length);
-      }
-      setProgress(progressRef.current);
-    }, 100);
-    return () => window.clearInterval(timer);
-  }, [items.length, paused, reduce]);
+    if (!carousel) return;
+    updateIndex();
+    carousel.on("select", updateIndex);
+    return () => { carousel.off("select", updateIndex); };
+  }, [carousel, updateIndex]);
   if (!items.length) return null;
   return (
-    <div
-      className="relative"
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
-      onFocusCapture={() => setPaused(true)}
-      onBlurCapture={() => setPaused(false)}
-    >
-      <HeroBanner item={items[index % items.length]!} title={title} />
+    <div className="relative">
+      <div ref={viewport} className="overflow-hidden rounded-[2rem]">
+        <div className="flex touch-pan-y">
+          {items.map((item) => (
+            <div key={item.id} className="min-w-0 flex-[0_0_100%]" aria-hidden={items[index]?.id !== item.id} inert={items[index]?.id !== item.id}>
+              <HeroBanner item={item} title={title} />
+            </div>
+          ))}
+        </div>
+      </div>
       {items.length > 1 && (
         <div className="absolute bottom-5 right-5 z-10 flex items-center gap-2">
           <div className="flex gap-1.5" aria-label={t("hero.slides")}>
@@ -225,51 +229,34 @@ function HeroCarousel({
                 type="button"
                 className="sv-hero-dot"
                 onClick={() => {
-                  setIndex(position);
-                  progressRef.current = 0;
-                  setProgress(0);
+                  carousel?.scrollTo(position);
                 }}
                 aria-label={t("hero.slide", { number: position + 1 })}
                 aria-current={position === index ? "true" : undefined}
               >
-                <span
-                  style={{
-                    width:
-                      position === index
-                        ? `${Math.max(8, progress * 100)}%`
-                        : position < index
-                          ? "100%"
-                          : "0%",
-                  }}
-                />
+                <span style={{ width: position === index ? "100%" : "0%" }} />
               </button>
             ))}
           </div>
           <button
             type="button"
             onClick={() => {
-              progressRef.current = 0;
-              setProgress(0);
-              setIndex(
-                (current) => (current - 1 + items.length) % items.length,
-              );
+              carousel?.scrollPrev();
             }}
             aria-label={t("hero.previous")}
             className="grid size-9 place-items-center rounded-full bg-black/60 text-white"
           >
-            ‹
+            <ChevronLeft size={18} />
           </button>
           <button
             type="button"
             onClick={() => {
-              progressRef.current = 0;
-              setProgress(0);
-              setIndex((current) => (current + 1) % items.length);
+              carousel?.scrollNext();
             }}
             aria-label={t("hero.next")}
             className="grid size-9 place-items-center rounded-full bg-black/60 text-white"
           >
-            ›
+            <ChevronRight size={18} />
           </button>
         </div>
       )}
@@ -303,7 +290,7 @@ export function CatalogHomePage() {
     <main className="mx-auto max-w-7xl space-y-12 px-5 py-6 sm:px-8 sm:py-8 lg:space-y-16 lg:px-12">
       {home.isPending ? (
         <>
-          <div className="h-[470px] animate-pulse rounded-[2rem] bg-white/[0.06] sm:h-[520px]" />
+          <div className="h-[470px] animate-pulse rounded-[2rem] bg-foreground/10 sm:h-[520px]" />
           <PosterSkeleton />
         </>
       ) : home.isError ? (

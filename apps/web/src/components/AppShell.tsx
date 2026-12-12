@@ -5,6 +5,7 @@ import { Navbar } from "./Navbar";
 import { useSiteSettings } from "../features/settings/SiteConfigProvider";
 import { useState } from "react";
 import { AdminLayout } from "../features/admin/AdminLayout";
+import { Toaster } from "./ui/sonner";
 
 export function AppShell() {
   const { t } = useTranslation("common");
@@ -27,6 +28,7 @@ export function AppShell() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <Navbar />
+      <Toaster />
       {showAnnouncement && (
         <aside className="flex items-center justify-center gap-4 bg-accent px-5 py-2 text-center text-sm font-semibold text-[var(--sv-on-accent)]">
           <span>{announcement.text[lang]}</span>

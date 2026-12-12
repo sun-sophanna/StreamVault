@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { Dialog, DialogContent, DialogTitle } from "./ui/dialog";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../features/auth/AuthProvider";
@@ -21,9 +21,7 @@ export function SearchOverlay({
   const { t, i18n } = useTranslation("catalog");
   const { user } = useAuth();
   const navigate = useNavigate();
-  const reduce = useReducedMotion();
   const input = useRef<HTMLInputElement>(null);
-  const dialog = useRef<HTMLElement>(null);
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
   const suggestions = useCatalogSuggest(
@@ -33,37 +31,7 @@ export function SearchOverlay({
   const history = useCatalogSearchHistory(open && Boolean(user));
   const trending = useCatalogTrendingSearches();
   const clear = useClearCatalogSearchHistory();
-  useEffect(() => {
-    if (!open) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    input.current?.focus();
-    const close = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-      if (event.key !== "Tab" || !dialog.current) return;
-      const focusable = Array.from(
-        dialog.current.querySelectorAll<HTMLElement>(
-          "a[href], button:not([disabled]), input:not([disabled])",
-        ),
-      );
-      if (!focusable.length) return;
-      if (event.shiftKey && document.activeElement === focusable[0]) {
-        event.preventDefault();
-        focusable.at(-1)?.focus();
-      } else if (
-        !event.shiftKey &&
-        document.activeElement === focusable.at(-1)
-      ) {
-        event.preventDefault();
-        focusable[0]?.focus();
-      }
-    };
-    document.addEventListener("keydown", close);
-    return () => {
-      document.removeEventListener("keydown", close);
-      document.body.style.overflow = previousOverflow;
-    };
-  }, [open, onClose]);
+  useEffect(() => { if (open) input.current?.focus(); }, [open]);
   useEffect(() => {
     const timer = window.setTimeout(() => setDebounced(query.trim()), 180);
     return () => window.clearTimeout(timer);
@@ -77,28 +45,10 @@ export function SearchOverlay({
     go(query.trim());
   };
   return (
-    <AnimatePresence>
-      {open && (
-        <motion.div
-          className="sv-overlay"
-          role="presentation"
-          initial={reduce ? false : { opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={reduce ? undefined : { opacity: 0 }}
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) onClose();
-          }}
-        >
-          <motion.section
-            ref={dialog}
-            role="dialog"
-            aria-modal="true"
-            aria-label={t("search.label")}
-            className="sv-search-dialog"
-            initial={reduce ? false : { y: -18, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={reduce ? undefined : { y: -12, opacity: 0 }}
-          >
+    <Dialog open={open} onOpenChange={(value) => { if (!value) onClose(); }}>
+      <DialogContent showCloseButton={false} aria-label={t("search.label")}
+        className="sv-search-dialog !max-w-[min(96vw,680px)] gap-0 overflow-hidden p-0">
+        <DialogTitle className="sr-only">{t("search.label")}</DialogTitle>
             <form onSubmit={submit} className="sv-search-field">
               <span aria-hidden="true">⌕</span>
               <input
@@ -190,9 +140,7 @@ export function SearchOverlay({
                 </>
               )}
             </div>
-          </motion.section>
-        </motion.div>
-      )}
-    </AnimatePresence>
+      </DialogContent>
+    </Dialog>
   );
 }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { Sheet, SheetContent, SheetTitle } from "../../components/ui/sheet";
+import { X } from "lucide-react";
 import { AgeRating, MediaType, QualityBadge } from "@streamvault/shared";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
@@ -87,7 +88,6 @@ export function CatalogSearchPage({
   const [params, setParams] = useSearchParams();
   const [draft, setDraft] = useState(params.get("q") ?? "");
   const [drawer, setDrawer] = useState(false);
-  const reduce = useReducedMotion();
   const more = useRef<HTMLDivElement>(null);
   const tree = useCatalogGenreTree(lang);
   const trending = useCatalogTrendingSearches();
@@ -455,39 +455,14 @@ export function CatalogSearchPage({
           )}
         </div>
       </div>
-      <AnimatePresence>
-        {drawer && (
-          <motion.div
-            className="sv-drawer-backdrop"
-            initial={reduce ? false : { opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={reduce ? undefined : { opacity: 0 }}
-            onMouseDown={(event) => {
-              if (event.target === event.currentTarget) setDrawer(false);
-            }}
-          >
-            <motion.aside
-              role="dialog"
-              aria-modal="true"
-              aria-label={t("filters.title")}
-              className="sv-filter-drawer"
-              initial={reduce ? false : { x: "-100%" }}
-              animate={{ x: 0 }}
-              exit={reduce ? undefined : { x: "-100%" }}
-            >
-              <button
-                type="button"
-                className="sv-drawer-close"
-                onClick={() => setDrawer(false)}
-                aria-label={t("actions.close")}
-              >
-                ×
-              </button>
-              {filters}
-            </motion.aside>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <Sheet open={drawer} onOpenChange={setDrawer}>
+        <SheetContent side="left" showCloseButton={false} className="w-[min(90vw,420px)] overflow-y-auto bg-background p-5">
+          <SheetTitle>{t("filters.title")}</SheetTitle>
+          <button type="button" onClick={() => setDrawer(false)} aria-label={t("actions.close")}
+            className="absolute right-4 top-4 rounded-lg p-2 hover:bg-muted/20"><X size={18} /></button>
+          {filters}
+        </SheetContent>
+      </Sheet>
     </main>
   );
 }

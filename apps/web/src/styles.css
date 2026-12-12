@@ -398,9 +398,7 @@ input {
   background: var(--sv-surface-raised);
 }
 .sv-mega-menu {
-  position: absolute;
-  left: -7rem;
-  top: 100%;
+  position: relative;
   z-index: 70;
   display: grid;
   grid-template-columns: repeat(3, minmax(10rem, 1fr));
@@ -460,7 +458,7 @@ input {
   width: min(44rem, calc(100vw - 2rem));
   max-height: min(85vh, 45rem);
   overflow: auto;
-  margin: min(12vh, 6rem) auto;
+  margin: 0;
   border: 1px solid var(--sv-border);
   border-radius: var(--sv-radius-panel);
   background: var(--sv-surface);
@@ -794,6 +792,10 @@ input {
 .sv-row-arrows button:hover {
   border-color: var(--sv-accent);
 }
+.sv-row-arrows button:disabled {
+  cursor: not-allowed;
+  opacity: 0.35;
+}
 .sv-title-section {
   margin-top: 3rem;
 }
@@ -902,6 +904,11 @@ input {
 .sv-gallery-thumbs button.active {
   border-color: var(--sv-accent);
 }
+.sv-gallery-thumbs button:focus-visible,
+.sv-hero-dot:focus-visible {
+  outline: 2px solid var(--sv-accent);
+  outline-offset: 2px;
+}
 .sv-gallery-thumbs img {
   width: 100%;
   height: 100%;
@@ -936,6 +943,25 @@ input {
 .sv-trailer-video {
   max-width: min(90vw, 70rem);
   max-height: 85vh;
+}
+.sv-public-lightbox,
+:root[data-theme="light"] .sv-public-lightbox,
+:root[data-theme="light"] .sv-public-lightbox .text-white {
+  color: #fff !important;
+}
+.sv-public-lightbox button {
+  min-width: 2.5rem;
+  min-height: 2.5rem;
+}
+@media (max-width: 640px) {
+  .sv-mega-menu {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: min(92vw, 30rem);
+  }
+  .sv-gallery-thumbs button {
+    width: 5rem;
+    height: 3.2rem;
+  }
 }
 .sv-season-select {
   display: flex;

@@ -1,8 +1,13 @@
 import { MediaType } from "@streamvault/shared";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
-import { useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { useEffect, useState } from "react";
+import useEmblaCarousel from "embla-carousel-react";
+import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { toast } from "sonner";
+import { Dialog, DialogContent, DialogTitle } from "../../components/ui/dialog";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/tabs";
+
 import { useAuth } from "../auth/AuthProvider";
 import { formatNumber } from "../../lib/formatters";
 import {
@@ -20,155 +25,61 @@ import { PosterRow } from "./CatalogCards";
 
 function ScreenshotGallery({ images }: { images: CatalogDetail["gallery"] }) {
   const { t } = useTranslation("catalog");
-  const reduce = useReducedMotion();
+  const [viewport, carousel] = useEmblaCarousel({ loop: images.length > 1 });
   const [index, setIndex] = useState(0);
   const [open, setOpen] = useState(false);
-  const startX = useRef(0);
-  const move = (direction: number) =>
-    setIndex(
-      (current) => (current + direction + images.length) % images.length,
-    );
   useEffect(() => {
-    if (!open) return;
-    const key = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
-      if (event.key === "ArrowLeft") move(-1);
-      if (event.key === "ArrowRight") move(1);
-    };
-    document.addEventListener("keydown", key);
-    return () => document.removeEventListener("keydown", key);
-  }, [open, images.length]);
+    if (!carousel) return;
+    const update = () => setIndex(carousel.selectedScrollSnap());
+    update();
+    carousel.on("select", update);
+    return () => { carousel.off("select", update); };
+  }, [carousel]);
   if (!images.length) return null;
   const current = images[index % images.length]!;
   return (
     <section className="sv-title-section">
-      <div className="sv-section-header">
-        <h2>{t("detail.gallery")}</h2>
-        <span>
-          {index + 1} / {images.length}
-        </span>
-      </div>
-      <div
-        className="sv-gallery-main"
-        tabIndex={0}
-        aria-label={t("detail.gallery")}
-        onKeyDown={(event) => {
-          if (event.key === "ArrowLeft") {
-            event.preventDefault();
-            move(-1);
-          }
-          if (event.key === "ArrowRight") {
-            event.preventDefault();
-            move(1);
-          }
-        }}
-        onTouchStart={(event) => {
-          startX.current = event.touches[0]?.clientX ?? 0;
-        }}
-        onTouchEnd={(event) => {
-          const delta =
-            (event.changedTouches[0]?.clientX ?? 0) - startX.current;
-          if (Math.abs(delta) > 40) move(delta < 0 ? 1 : -1);
-        }}
-      >
-        <button
-          type="button"
-          className="sv-gallery-image-button"
-          onClick={() => setOpen(true)}
-          aria-label={t("detail.openGallery")}
-        >
-          <img
-            src={imageUrl(current.fileId, "image")}
-            alt={current.caption || t("detail.screenshot")}
-            loading="lazy"
-          />
-        </button>
-        {images.length > 1 && (
-          <>
-            <button
-              type="button"
-              className="sv-gallery-arrow previous"
-              onClick={() => move(-1)}
-              aria-label={t("hero.previous")}
-            >
-              ‹
-            </button>
-            <button
-              type="button"
-              className="sv-gallery-arrow next"
-              onClick={() => move(1)}
-              aria-label={t("hero.next")}
-            >
-              ›
-            </button>
-          </>
-        )}
+      <div className="sv-section-header"><h2>{t("detail.gallery")}</h2><span>{index + 1} / {images.length}</span></div>
+      <div className="relative">
+        <div ref={viewport} className="overflow-hidden rounded-2xl">
+          <div className="flex touch-pan-y">
+            {images.map((image) => (
+              <button key={image.id} type="button" onClick={() => setOpen(true)}
+                aria-label={t("detail.openGallery")}
+                className="min-w-0 flex-[0_0_100%] overflow-hidden bg-muted/30">
+                <img src={imageUrl(image.fileId, "image")} alt={image.caption || t("detail.screenshot")}
+                  loading="lazy" className="aspect-video w-full object-cover" />
+              </button>
+            ))}
+          </div>
+        </div>
+        {images.length > 1 && <>
+          <button type="button" className="sv-gallery-arrow previous" onClick={() => carousel?.scrollPrev()} aria-label={t("hero.previous")}><ChevronLeft size={20} /></button>
+          <button type="button" className="sv-gallery-arrow next" onClick={() => carousel?.scrollNext()} aria-label={t("hero.next")}><ChevronRight size={20} /></button>
+        </>}
       </div>
       {current.caption && <p className="sv-muted">{current.caption}</p>}
       <div className="sv-gallery-thumbs">
-        {images.map((image, position) => (
-          <button
-            type="button"
-            key={image.id}
-            className={position === index ? "active" : ""}
-            onClick={() => setIndex(position)}
-            aria-label={t("detail.galleryImage", { number: position + 1 })}
-            aria-current={position === index ? "true" : undefined}
-          >
-            <img
-              src={imageUrl(image.fileId, "thumbnail")}
-              alt=""
-              loading="lazy"
-            />
-          </button>
-        ))}
+        {images.map((image, position) => <button type="button" key={image.id}
+          className={position === index ? "active" : ""} onClick={() => carousel?.scrollTo(position)}
+          aria-label={t("detail.galleryImage", { number: position + 1 })} aria-current={position === index ? "true" : undefined}>
+          <img src={imageUrl(image.fileId, "thumbnail")} alt="" loading="lazy" />
+        </button>)}
       </div>
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            className="sv-lightbox"
-            role="dialog"
-            aria-modal="true"
-            aria-label={t("detail.gallery")}
-            initial={reduce ? false : { opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={reduce ? undefined : { opacity: 0 }}
-            onMouseDown={(event) => {
-              if (event.target === event.currentTarget) setOpen(false);
-            }}
-          >
-            <button
-              type="button"
-              className="sv-lightbox-close"
-              onClick={() => setOpen(false)}
-              aria-label={t("actions.close")}
-            >
-              ×
-            </button>
-            <button
-              type="button"
-              onClick={() => move(-1)}
-              aria-label={t("hero.previous")}
-            >
-              ‹
-            </button>
-            <motion.img
-              key={current.id}
-              initial={reduce ? false : { opacity: 0 }}
-              animate={{ opacity: 1 }}
-              src={imageUrl(current.fileId, "image")}
-              alt={current.caption || t("detail.screenshot")}
-            />
-            <button
-              type="button"
-              onClick={() => move(1)}
-              aria-label={t("hero.next")}
-            >
-              ›
-            </button>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent showCloseButton={false} aria-label={t("detail.gallery")}
+          className="sv-public-lightbox !max-w-[min(96vw,1100px)] border-0 bg-black/95 p-3 text-white">
+          <DialogTitle className="sr-only">{t("detail.gallery")}</DialogTitle>
+          <div className="flex items-center justify-between gap-2">
+            <button type="button" onClick={() => carousel?.scrollPrev()} aria-label={t("hero.previous")}><ChevronLeft /></button>
+            <img src={imageUrl(current.fileId, "image")} alt={current.caption || t("detail.screenshot")}
+              className="max-h-[78vh] min-w-0 object-contain" />
+            <button type="button" onClick={() => carousel?.scrollNext()} aria-label={t("hero.next")}><ChevronRight /></button>
+          </div>
+          <button type="button" onClick={() => setOpen(false)} aria-label={t("actions.close")}
+            className="absolute right-4 top-4 rounded-full bg-black/70 p-2"><X size={18} /></button>
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }
@@ -188,7 +99,6 @@ export function TitlePage() {
   );
   const favorites = useFavorites(lang, Boolean(user));
   const toggle = useToggleFavorite();
-  const reduce = useReducedMotion();
   const [seasonId, setSeasonId] = useState("");
   const [trailerSrc, setTrailerSrc] = useState<string | null>(null);
   const trailerToken = useStreamToken();
@@ -205,19 +115,11 @@ export function TitlePage() {
   const selectedSeason =
     episodes.data?.find((season) => season.id === seasonId) ??
     episodes.data?.[0];
-  useEffect(() => {
-    if (!trailerSrc) return;
-    const close = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setTrailerSrc(null);
-    };
-    document.addEventListener("keydown", close);
-    return () => document.removeEventListener("keydown", close);
-  }, [trailerSrc]);
   if (detail.isPending)
     return (
       <main className="mx-auto max-w-7xl animate-pulse px-5 py-8 sm:px-8 lg:px-12">
-        <div className="h-[420px] rounded-[2rem] bg-white/[0.07]" />
-        <div className="mt-8 h-8 w-2/5 rounded bg-white/[0.07]" />
+        <div className="h-[420px] rounded-[2rem] bg-foreground/10" />
+        <div className="mt-8 h-8 w-2/5 rounded bg-foreground/10" />
       </main>
     );
   if (detail.isError || !item)
@@ -327,7 +229,10 @@ export function TitlePage() {
                   navigate("/login", { state: { from: location.pathname } });
                   return;
                 }
-                toggle.mutate(item.id);
+                toggle.mutate(item.id, {
+                  onSuccess: () => toast.success(t(isFavorite ? "actions.removeList" : "actions.addList")),
+                  onError: () => toast.error(t("states.error")),
+                });
               }}
               disabled={toggle.isPending}
               className="rounded-full border border-white/25 bg-white/10 px-6 py-3 font-semibold backdrop-blur hover:bg-white/20"
@@ -376,30 +281,20 @@ export function TitlePage() {
         <section className="mt-12">
           <h2 className="text-2xl font-semibold">{t("detail.episodes")}</h2>
           {episodes.isPending ? (
-            <div className="mt-6 h-24 animate-pulse rounded-2xl bg-white/[0.06]" />
+            <div className="mt-6 h-24 animate-pulse rounded-2xl bg-foreground/10" />
           ) : episodes.isError ? (
             <CatalogError retry={() => void episodes.refetch()} />
           ) : episodes.data?.length ? (
-            <div className="mt-6 space-y-8">
-              <label className="sv-season-select">
-                {t("detail.chooseSeason")}
-                <select
-                  value={selectedSeason?.id ?? ""}
-                  onChange={(event) => setSeasonId(event.target.value)}
-                >
-                  {episodes.data.map((season) => (
-                    <option key={season.id} value={season.id}>
-                      {t("detail.season", {
-                        number: formatNumber(season.number, lang),
-                      })}
-                    </option>
-                  ))}
-                </select>
-              </label>
+            <Tabs value={selectedSeason?.id ?? ""} onValueChange={(value) => setSeasonId(String(value))} className="mt-6">
+              <TabsList aria-label={t("detail.chooseSeason")}>
+                {episodes.data.map((season) => <TabsTrigger key={season.id} value={season.id}>
+                  {t("detail.season", { number: formatNumber(season.number, lang) })}
+                </TabsTrigger>)}
+              </TabsList>
               {[selectedSeason]
                 .filter((season) => season !== undefined)
                 .map((season) => (
-                  <div key={season.id}>
+                  <TabsContent key={season.id} value={season.id}>
                     <h3 className="mb-4 text-lg font-semibold text-[#c7baff]">
                       {t("detail.season", {
                         number: formatNumber(season.number, lang),
@@ -456,9 +351,9 @@ export function TitlePage() {
                         </button>
                       ))}
                     </div>
-                  </div>
+                  </TabsContent>
                 ))}
-            </div>
+            </Tabs>
           ) : (
             <p className="mt-5 text-zinc-400">{t("detail.noEpisodes")}</p>
           )}
@@ -479,38 +374,15 @@ export function TitlePage() {
           />
         </div>
       )}
-      <AnimatePresence>
-        {trailerSrc && (
-          <motion.div
-            className="sv-lightbox"
-            role="dialog"
-            aria-modal="true"
-            aria-label={t("detail.trailer")}
-            initial={reduce ? false : { opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={reduce ? undefined : { opacity: 0 }}
-            onMouseDown={(event) => {
-              if (event.target === event.currentTarget) setTrailerSrc(null);
-            }}
-          >
-            <button
-              type="button"
-              className="sv-lightbox-close"
-              onClick={() => setTrailerSrc(null)}
-              aria-label={t("actions.close")}
-            >
-              ×
-            </button>
-            <video
-              src={trailerSrc}
-              controls
-              autoPlay
-              playsInline
-              className="sv-trailer-video"
-            />
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <Dialog open={Boolean(trailerSrc)} onOpenChange={(value) => { if (!value) setTrailerSrc(null); }}>
+        <DialogContent showCloseButton={false} aria-label={t("detail.trailer")}
+          className="sv-public-lightbox !max-w-[min(96vw,1000px)] border-0 bg-black p-2">
+          <DialogTitle className="sr-only">{t("detail.trailer")}</DialogTitle>
+          {trailerSrc && <video src={trailerSrc} controls autoPlay playsInline className="aspect-video w-full" />}
+          <button type="button" onClick={() => setTrailerSrc(null)} aria-label={t("actions.close")}
+            className="absolute right-4 top-4 rounded-full bg-black/70 p-2 text-white"><X size={18} /></button>
+        </DialogContent>
+      </Dialog>
     </main>
   );
 }

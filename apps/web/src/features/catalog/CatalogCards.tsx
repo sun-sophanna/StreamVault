@@ -1,5 +1,8 @@
 import { Link, useNavigate } from "react-router-dom";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import useEmblaCarousel from "embla-carousel-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { toast } from "sonner";
 import { motion, useReducedMotion } from "framer-motion";
 import { useTranslation } from "react-i18next";
 import { MediaType } from "@streamvault/shared";
@@ -97,7 +100,7 @@ export function PosterCard({
     : `/title/${encodeURIComponent(item.slug)}`;
   return (
     <motion.article
-      className={`sv-poster-card group relative snap-start ${fluid ? "w-full min-w-0" : "w-36 shrink-0 sm:w-44 lg:w-48"}`}
+      className={`sv-poster-card group relative snap-start ${fluid ? "w-full min-w-0" : "w-40 shrink-0 sm:w-48 lg:w-52"}`}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => {
         setHovered(false);
@@ -199,7 +202,10 @@ export function PosterCard({
               aria-label={t("actions.addList")}
               disabled={favorite.isPending}
               onClick={() => {
-                if (user) favorite.mutate(item.id);
+                if (user) favorite.mutate(item.id, {
+                  onSuccess: () => toast.success(t("actions.addList")),
+                  onError: () => toast.error(t("states.error")),
+                });
                 else navigate("/login", { state: { from: path } });
               }}
             >
@@ -224,10 +230,19 @@ export function PosterRow({
   moreTo?: string;
 }) {
   const { t } = useTranslation("catalog");
-  const rail = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ x: number; scroll: number; moved: boolean } | null>(
-    null,
-  );
+  const [rail, carousel] = useEmblaCarousel({ align: "start", containScroll: "trimSnaps" });
+  const [canBack, setCanBack] = useState(false);
+  const [canForward, setCanForward] = useState(false);
+  const updateArrows = useCallback(() => {
+    setCanBack(carousel?.canScrollPrev() ?? false);
+    setCanForward(carousel?.canScrollNext() ?? false);
+  }, [carousel]);
+  useEffect(() => {
+    if (!carousel) return;
+    updateArrows();
+    carousel.on("select", updateArrows).on("reInit", updateArrows);
+    return () => { carousel.off("select", updateArrows).off("reInit", updateArrows); };
+  }, [carousel, updateArrows]);
   const reduce = useReducedMotion();
   if (!items.length) return null;
   return (
@@ -253,61 +268,24 @@ export function PosterRow({
         <div className="sv-row-arrows">
           <button
             type="button"
-            onClick={() =>
-              rail.current?.scrollBy({
-                left: -600,
-                behavior: reduce ? "instant" : "smooth",
-              })
-            }
+            onClick={() => carousel?.scrollPrev()}
+            disabled={!canBack}
             aria-label={t("rows.scrollBack")}
           >
-            ‹
+            <ChevronLeft size={18} />
           </button>
           <button
             type="button"
-            onClick={() =>
-              rail.current?.scrollBy({
-                left: 600,
-                behavior: reduce ? "instant" : "smooth",
-              })
-            }
+            onClick={() => carousel?.scrollNext()}
+            disabled={!canForward}
             aria-label={t("rows.scrollForward")}
           >
-            ›
+            <ChevronRight size={18} />
           </button>
         </div>
       </div>
-      <div
-        ref={rail}
-        className="sv-poster-rail -mx-5 flex snap-x gap-4 overflow-x-auto px-5 pb-6 sm:-mx-8 sm:px-8 lg:mx-0 lg:px-0"
-        onPointerDown={(event) => {
-          if (event.pointerType === "mouse")
-            drag.current = {
-              x: event.clientX,
-              scroll: event.currentTarget.scrollLeft,
-              moved: false,
-            };
-        }}
-        onPointerMove={(event) => {
-          if (!drag.current) return;
-          const distance = event.clientX - drag.current.x;
-          if (Math.abs(distance) > 6) {
-            drag.current.moved = true;
-            event.currentTarget.scrollLeft = drag.current.scroll - distance;
-          }
-        }}
-        onPointerUp={() => {
-          window.setTimeout(() => {
-            drag.current = null;
-          }, 0);
-        }}
-        onClickCapture={(event) => {
-          if (drag.current?.moved) {
-            event.preventDefault();
-            event.stopPropagation();
-          }
-        }}
-      >
+      <div ref={rail} className="-mx-5 overflow-hidden px-5 pb-6 sm:-mx-8 sm:px-8 lg:mx-0 lg:px-0">
+        <div className="flex gap-4 touch-pan-y">
         {items.map((item, index) => (
           <PosterCard
             key={item.id}
@@ -316,6 +294,7 @@ export function PosterRow({
             progress={progress?.find((row) => row.id === item.id)}
           />
         ))}
+        </div>
       </div>
     </motion.section>
   );
@@ -341,9 +320,9 @@ export function PosterSkeleton({ count = 6 }: { count?: number }) {
     >
       {Array.from({ length: count }, (_, index) => (
         <div key={index} className="animate-pulse">
-          <div className="aspect-[2/3] rounded-2xl bg-white/[0.07]" />
-          <div className="mt-3 h-4 w-4/5 rounded bg-white/[0.07]" />
-          <div className="mt-2 h-3 w-2/5 rounded bg-white/[0.05]" />
+          <div className="aspect-[2/3] rounded-2xl bg-foreground/10" />
+          <div className="mt-3 h-4 w-4/5 rounded bg-foreground/10" />
+          <div className="mt-2 h-3 w-2/5 rounded bg-foreground/5" />
         </div>
       ))}
     </div>
