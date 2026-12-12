@@ -18,6 +18,7 @@ import {
 } from "../../components/ui/card";
 import { Checkbox } from "../../components/ui/checkbox";
 import { Input } from "../../components/ui/input";
+import { DatePicker } from "../../components/ui/date-picker";
 import { Label } from "../../components/ui/label";
 import { Progress } from "../../components/ui/progress";
 import {
@@ -349,21 +350,11 @@ function ScanTab() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="import-from-date">{t("import.fromDate")}</Label>
-              <Input
-                id="import-from-date"
-                type="date"
-                value={fromDate}
-                onChange={(event) => setFromDate(event.target.value)}
-              />
+              <DatePicker id="import-from-date" value={fromDate} onChange={setFromDate} label={t("import.fromDate")} />
             </div>
             <div className="space-y-2">
               <Label htmlFor="import-to-date">{t("import.toDate")}</Label>
-              <Input
-                id="import-to-date"
-                type="date"
-                value={toDate}
-                onChange={(event) => setToDate(event.target.value)}
-              />
+              <DatePicker id="import-to-date" value={toDate} onChange={setToDate} label={t("import.toDate")} />
             </div>
           </div>
         </FormSection>

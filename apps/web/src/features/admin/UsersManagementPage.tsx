@@ -11,6 +11,7 @@ import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../../components/ui/dialog";
 import { Input } from "../../components/ui/input";
+import { DatePicker } from "../../components/ui/date-picker";
 import { Label } from "../../components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
 import { avatarUrl } from "../catalog/catalogUtils";
@@ -98,7 +99,7 @@ export function UsersManagementPage() {
         <Select value={filters.role ?? "all"} onValueChange={(value) => setFilter({ role: !value || value === "all" ? undefined : value })}><SelectTrigger className="w-36"><SelectValue placeholder={t("users.role")} /></SelectTrigger><SelectContent><SelectItem value="all">{t("usersManage.allRoles")}</SelectItem>{roles.data?.map((role) => <SelectItem key={role.id} value={role.id}>{role.name}</SelectItem>)}</SelectContent></Select>
         <Select value={filters.sort ?? "createdAt"} onValueChange={(value) => setFilter({ sort: value as UserFilters["sort"] })}><SelectTrigger className="w-40"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="createdAt">{t("users.joined")}</SelectItem><SelectItem value="lastLoginAt">{t("usersManage.lastActive")}</SelectItem><SelectItem value="email">{t("users.email")}</SelectItem><SelectItem value="displayName">{t("usersManage.name")}</SelectItem></SelectContent></Select>
       </div>
-      <div className="flex flex-wrap items-end gap-2 text-sm">{(["createdFrom", "createdTo", "lastLoginFrom", "lastLoginTo"] as const).map((key) => <label key={key} className="space-y-1"><span>{t(`usersManage.filters.${key}`)}</span><Input type="date" className="w-40" value={filters[key] ?? ""} onChange={(event) => setFilter({ [key]: event.target.value || undefined })} /></label>)}<Button variant="ghost" onClick={() => setFilters({ page: 1, pageSize: 20, sort: "createdAt", order: "DESC" })}>{t("usersManage.clear")}</Button></div>
+      <div className="flex flex-wrap items-end gap-2 text-sm">{(["createdFrom", "createdTo", "lastLoginFrom", "lastLoginTo"] as const).map((key) => <div key={key} className="w-44 space-y-1"><span>{t(`usersManage.filters.${key}`)}</span><DatePicker value={filters[key]} onChange={(value) => setFilter({ [key]: value || undefined })} label={t(`usersManage.filters.${key}`)} /></div>)}<Button variant="ghost" onClick={() => setFilters({ page: 1, pageSize: 20, sort: "createdAt", order: "DESC" })}>{t("usersManage.clear")}</Button></div>
       {activeFilters.length > 0 && <div className="flex flex-wrap gap-2" aria-label={t("usersManage.activeFilters")}>
         {activeFilters.map(({ key, label }) => <Button key={key} size="sm" variant="outline" onClick={() => setFilter({ [key]: undefined })} aria-label={`${t("usersManage.removeFilter")}: ${label}`}>{label} ×</Button>)}
       </div>}

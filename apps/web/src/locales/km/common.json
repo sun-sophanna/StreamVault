@@ -24,6 +24,7 @@
     "khmer": "ខ្មែរ",
     "english": "English"
   },
+  "datePicker": { "clear": "សម្អាតកាលបរិច្ឆេទ", "time": "ម៉ោង" },
   "actions": {
     "explore": "មើលបណ្ណាល័យ",
     "backHome": "ត្រឡប់ទៅទំព័រដើម"

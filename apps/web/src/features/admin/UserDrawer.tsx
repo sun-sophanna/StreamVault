@@ -7,6 +7,7 @@ import { adminToast } from "../../components/admin/toast";
 import { Button } from "../../components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "../../components/ui/avatar";
 import { Input } from "../../components/ui/input";
+import { DatePicker } from "../../components/ui/date-picker";
 import { Label } from "../../components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "../../components/ui/sheet";
@@ -110,7 +111,7 @@ export function UserDrawer({ user, onClose, onChange }: { user: AdminUser | null
           </section>
           <section className="space-y-2"><h3 className="font-semibold">{t("users.status")}</h3>
             <Input value={reason} onChange={(event) => setReason(event.target.value)} placeholder={t("usersManage.reason")} />
-            <Input type="date" value={until} onChange={(event) => setUntil(event.target.value)} aria-label={t("usersManage.until")} />
+            <DatePicker value={until} onChange={setUntil} label={t("usersManage.until")} />
             <div className="flex flex-wrap gap-2">
               {user.status !== "active" && <ConfirmDialog trigger={<Button variant="outline" disabled={user.id === currentUser?.id}>{t("usersManage.activate")}</Button>} title={t("usersManage.activate")} description={t("usersManage.statusConfirm")}
                 onConfirm={() => setStatus("active")} />}

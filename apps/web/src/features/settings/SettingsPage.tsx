@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { format } from "date-fns";
 import { useTranslation } from "react-i18next";
 import {
   Building2,
@@ -28,6 +29,7 @@ import { useSiteSettings } from "./SiteConfigProvider";
 import { PageHeader } from "../../components/admin/PageHeader";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
+import { DateTimePicker } from "../../components/ui/date-picker";
 import { Switch } from "../../components/ui/switch";
 import { Checkbox } from "../../components/ui/checkbox";
 import {
@@ -1061,26 +1063,24 @@ export function SettingsPage() {
                     />
                     <div className="grid gap-3 sm:grid-cols-2">
                       {(["startsAt", "endsAt"] as const).map((key) => (
-                        <Field key={key} label={t(`settings.${key}`)}>
-                          <Input
-                            type="datetime-local"
-                            className={field}
-                            value={
-                              draft.access.announcement[key]?.slice(0, 16) ?? ""
-                            }
-                            onChange={(event) =>
+                        <div key={key} className="flex flex-col gap-2 text-sm font-medium text-foreground">
+                          <span className="block leading-[1.6]">{t(`settings.${key}`)}</span>
+                          <DateTimePicker
+                            value={draft.access.announcement[key] ? format(new Date(draft.access.announcement[key]!), "yyyy-MM-dd'T'HH:mm") : ""}
+                            label={t(`settings.${key}`)}
+                            onChange={(value) =>
                               set("access", {
                                 ...draft.access,
                                 announcement: {
                                   ...draft.access.announcement,
-                                  [key]: event.target.value
-                                    ? new Date(event.target.value).toISOString()
+                                  [key]: value
+                                    ? new Date(value).toISOString()
                                     : null,
                                 },
                               })
                             }
                           />
-                        </Field>
+                        </div>
                       ))}
                     </div>
                   </div>

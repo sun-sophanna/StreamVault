@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { format } from "date-fns";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   AgeRating,
@@ -40,6 +41,7 @@ import { PageHeader } from "../../components/admin/PageHeader";
 import { StatusBadge } from "../../components/admin/StatusBadge";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
+import { DatePicker, DateTimePicker } from "../../components/ui/date-picker";
 import { Textarea } from "../../components/ui/textarea";
 import { Checkbox } from "../../components/ui/checkbox";
 import {
@@ -218,7 +220,7 @@ export function MediaEditorPage() {
         runtimeMinutes: item.runtimeMinutes ? String(item.runtimeMinutes) : "",
         ageRating: item.ageRating ?? "",
         mediaStatus: item.status ?? MediaStatus.Draft,
-        publishAt: item.publishAt?.slice(0, 16) ?? "",
+        publishAt: item.publishAt ? format(new Date(item.publishAt), "yyyy-MM-dd'T'HH:mm") : "",
         country: item.country ?? "",
         originalLanguage: item.originalLanguage ?? "",
         audioLanguages: item.audioLanguages?.join(", ") ?? "",
@@ -523,14 +525,12 @@ export function MediaEditorPage() {
                   className={`${mediaField} mt-1`}
                 />
               </label>
-              <label className="text-sm text-foreground">
+              <div className="text-sm text-foreground">
                 {t("wizard.releaseDate")}
-                <Input
-                  type="date"
-                  {...register("releaseDate")}
-                  className={`${mediaField} mt-1`}
-                />
-              </label>
+                <Controller control={control} name="releaseDate" render={({ field }) => (
+                  <DatePicker value={field.value} onChange={field.onChange} label={t("wizard.releaseDate")} className={`${mediaField} mt-1`} />
+                )} />
+              </div>
               <label className="text-sm text-foreground">
                 {t("wizard.runtime")}
                 <Input
@@ -591,14 +591,12 @@ export function MediaEditorPage() {
                   )}
                 />
               </label>
-              <label className="text-sm text-foreground">
+              <div className="text-sm text-foreground">
                 {t("wizard.scheduleAt")}
-                <Input
-                  type="datetime-local"
-                  {...register("publishAt")}
-                  className={`${mediaField} mt-1`}
-                />
-              </label>
+                <Controller control={control} name="publishAt" render={({ field }) => (
+                  <DateTimePicker value={field.value} onChange={field.onChange} label={t("wizard.scheduleAt")} className="mt-1" />
+                )} />
+              </div>
             </div>
           </section>
           {step === 1 && (
