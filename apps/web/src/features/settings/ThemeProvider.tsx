@@ -48,7 +48,7 @@ export function applyTheme(
     (channels[0]! * 299 + channels[1]! * 587 + channels[2]! * 114) / 1000;
   document.documentElement.style.setProperty(
     "--sv-on-accent",
-    luminance > 155 ? "#17151f" : "#ffffff",
+    luminance > 155 ? "#171717" : "#ffffff",
   );
   document.documentElement.style.setProperty(
     "--sv-radius",
@@ -66,7 +66,7 @@ export function applyTheme(
   );
   document.head
     .querySelector<HTMLMetaElement>('meta[name="theme-color"]')
-    ?.setAttribute("content", resolved === "light" ? "#f8f8fb" : "#09090d");
+    ?.setAttribute("content", resolved === "light" ? "#fafafa" : "#0a0a0a");
   return resolved;
 }
 

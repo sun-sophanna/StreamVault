@@ -17,9 +17,9 @@ StreamVault is a media library that uses Telegram channels as file storage. It i
 Verify these against package.json before relying on them, and fix this section if they differ.
 
 - Install: `pnpm i`
-- API dev: `pnpm --filter api start:dev`
-- Web dev: `pnpm --filter web dev`
-- Test one file: `pnpm --filter api test -- <file>`
+- API dev: `pnpm --filter @streamvault/api start:dev`
+- Web dev: `pnpm --filter @streamvault/web dev`
+- Test one file: `pnpm --filter @streamvault/api test -- <file>`
 - Full check (once at the end of a phase): `pnpm lint && pnpm typecheck && pnpm test && pnpm build`
 
 ## Code rules

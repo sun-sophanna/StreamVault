@@ -1,0 +1,484 @@
+import { useEffect, useState, type ReactNode } from "react";
+import {
+  Bell,
+  BookOpen,
+  Clapperboard,
+  Folder,
+  Home,
+  Import,
+  ListTodo,
+  LogOut,
+  ScrollText,
+  Search,
+  Settings,
+  Shield,
+  Tags,
+  User,
+  Users,
+  Layers,
+  Moon,
+  Languages,
+  Monitor,
+  Sun,
+  type LucideIcon,
+} from "lucide-react";
+import { UserRole } from "@streamvault/shared";
+import { useTranslation } from "react-i18next";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Button } from "../../components/ui/button";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "../../components/ui/breadcrumb";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "../../components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "../../components/ui/dropdown-menu";
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarInset,
+  SidebarMenu,
+  SidebarMenuBadge,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarProvider,
+  SidebarRail,
+  SidebarTrigger,
+  useSidebar,
+} from "../../components/ui/sidebar";
+import { Toaster } from "../../components/ui/sonner";
+import { TooltipProvider } from "../../components/ui/tooltip";
+import { adminToast } from "../../components/admin/toast";
+import { languageStorageKey } from "../../i18n";
+import { imageUrl } from "../catalog/catalogUtils";
+import { useAuth } from "../auth/AuthProvider";
+import { useSiteSettings } from "../settings/SiteConfigProvider";
+import { useTheme } from "../settings/ThemeProvider";
+import { useAdminDashboard } from "./api/workspaceHooks";
+import { adminToastEvent, CommandPalette } from "./AdminShell";
+
+type GroupId = "overview" | "content" | "people" | "system";
+type NavId =
+  | "dashboard"
+  | "library"
+  | "media"
+  | "collections"
+  | "genres"
+  | "import"
+  | "users"
+  | "roles"
+  | "settings"
+  | "jobs"
+  | "audit";
+const sections: Array<{
+  id: GroupId;
+  items: Array<{ id: NavId; path: string; icon: LucideIcon }>;
+}> = [
+  { id: "overview", items: [{ id: "dashboard", path: "/admin", icon: Home }] },
+  {
+    id: "content",
+    items: [
+      { id: "library", path: "/admin/library", icon: Folder },
+      { id: "media", path: "/admin/media", icon: Clapperboard },
+      { id: "collections", path: "/admin/collections", icon: Layers },
+      { id: "genres", path: "/admin/genres", icon: Tags },
+      { id: "import", path: "/admin/import", icon: Import },
+    ],
+  },
+  {
+    id: "people",
+    items: [
+      { id: "users", path: "/admin/users", icon: Users },
+      { id: "roles", path: "/admin/roles", icon: Shield },
+    ],
+  },
+  {
+    id: "system",
+    items: [
+      { id: "settings", path: "/admin/settings", icon: Settings },
+      { id: "jobs", path: "/admin/jobs", icon: ListTodo },
+      { id: "audit", path: "/admin/audit-log", icon: ScrollText },
+    ],
+  },
+];
+
+function savedSidebarOpen() {
+  return !document.cookie.split("; ").includes("sidebar_state=false");
+}
+
+function AdminNavigation({ failedJobs }: { failedJobs: number }) {
+  const { t } = useTranslation("admin");
+  const location = useLocation();
+  const { user } = useAuth();
+  const { setOpenMobile } = useSidebar();
+  return (
+    <SidebarContent>
+      {sections
+        .filter(
+          (section) => section.id !== "people" || user?.role === UserRole.Admin,
+        )
+        .map((section) => (
+          <SidebarGroup key={section.id}>
+            <SidebarGroupLabel>
+              {t(`adminLayout.groups.${section.id}`)}
+            </SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {section.items
+                  .filter(
+                    (item) =>
+                      user?.role === UserRole.Admin ||
+                      (item.id !== "settings" && item.id !== "audit"),
+                  )
+                  .map(({ id, path, icon: Icon }) => {
+                    const active =
+                      path === "/admin"
+                        ? location.pathname === path
+                        : location.pathname === path ||
+                          (path === "/admin/media" &&
+                            location.pathname.startsWith("/admin/media/"));
+                    return (
+                      <SidebarMenuItem key={id}>
+                        <SidebarMenuButton
+                          render={
+                            <Link
+                              to={path}
+                              onClick={() => setOpenMobile(false)}
+                            />
+                          }
+                          isActive={active}
+                          tooltip={t(`adminLayout.nav.${id}`)}
+                          aria-current={active ? "page" : undefined}
+                        >
+                          <Icon aria-hidden="true" />
+                          <span>{t(`adminLayout.nav.${id}`)}</span>
+                        </SidebarMenuButton>
+                        {id === "jobs" && failedJobs > 0 && (
+                          <SidebarMenuBadge
+                            aria-label={t("adminLayout.failedJobs", {
+                              count: failedJobs,
+                            })}
+                          >
+                            {failedJobs}
+                          </SidebarMenuBadge>
+                        )}
+                      </SidebarMenuItem>
+                    );
+                  })}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        ))}
+    </SidebarContent>
+  );
+}
+
+function AdminChrome({ children }: { children: ReactNode }) {
+  const { t, i18n } = useTranslation("admin");
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { branding, languages } = useSiteSettings();
+  const { mode, resolved, setMode } = useTheme();
+  const dashboard = useAdminDashboard();
+  const failedJobs = dashboard.data?.failedJobs ?? [];
+  const [palette, setPalette] = useState(false);
+  const [profile, setProfile] = useState(false);
+  const active =
+    sections
+      .flatMap((section) => section.items)
+      .find((item) => item.path === location.pathname) ??
+    sections
+      .flatMap((section) => section.items)
+      .find(
+        (item) =>
+          item.id === "media" && location.pathname.startsWith("/admin/media/"),
+      );
+  const logoId =
+    resolved === "dark"
+      ? (branding.logoDark ?? branding.logoLight)
+      : (branding.logoLight ?? branding.logoDark);
+  const currentLanguage = i18n.language.startsWith("en") ? "en" : "km";
+  const nextLanguage = currentLanguage === "en" ? "km" : "en";
+  const shortcut = navigator.platform.toLowerCase().includes("mac")
+    ? "⌘ K"
+    : "Ctrl K";
+  const toggleLanguage = () => {
+    if (!languages.enabled.includes(nextLanguage)) return;
+    try {
+      localStorage.setItem(languageStorageKey, nextLanguage);
+    } catch {
+      // Language still changes for this visit.
+    }
+    void i18n.changeLanguage(nextLanguage);
+  };
+  const toggleTheme = () =>
+    setMode(mode === "dark" ? "light" : mode === "light" ? "system" : "dark");
+  useEffect(() => {
+    const key = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setPalette((value) => !value);
+      }
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, []);
+  useEffect(() => {
+    const listener = (event: Event) => {
+      const detail = (event as CustomEvent<{ kind: "success" | "error" }>)
+        .detail;
+      if (detail.kind === "success") adminToast.success();
+      else adminToast.error();
+    };
+    window.addEventListener(adminToastEvent, listener);
+    return () => window.removeEventListener(adminToastEvent, listener);
+  }, []);
+  return (
+    <TooltipProvider>
+      <Sidebar collapsible="icon">
+        <SidebarHeader className="border-b border-sidebar-border">
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                render={<Link to="/admin" />}
+                size="lg"
+                tooltip={branding.siteName}
+              >
+                {logoId ? (
+                  <img
+                    src={imageUrl(logoId, "image")}
+                    alt=""
+                    className="size-8 rounded-md object-contain"
+                  />
+                ) : (
+                  <BookOpen
+                    className="size-8 rounded-md bg-primary p-1.5 text-primary-foreground"
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="truncate font-semibold">
+                  {branding.siteName}
+                </span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </SidebarHeader>
+        <AdminNavigation failedJobs={failedJobs.length} />
+        <SidebarFooter className="border-t border-sidebar-border">
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <SidebarMenuButton
+                      size="lg"
+                      tooltip={user?.email ?? t("adminLayout.profile")}
+                    />
+                  }
+                >
+                  <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground">
+                    {user?.email.charAt(0).toUpperCase() ?? (
+                      <User className="size-4" />
+                    )}
+                  </span>
+                  <span className="min-w-0 truncate">{user?.email}</span>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  side="top"
+                  align="start"
+                  className="min-w-56"
+                >
+                  <DropdownMenuLabel>{user?.email}</DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={() => setProfile(true)}>
+                    <User className="size-4" />
+                    {t("adminLayout.profile")}
+                  </DropdownMenuItem>
+                  {languages.enabled.length > 1 && (
+                    <DropdownMenuItem onClick={toggleLanguage}>
+                      <Languages className="size-4" />
+                      {t("adminLayout.language")}
+                    </DropdownMenuItem>
+                  )}
+                  <DropdownMenuItem onClick={toggleTheme}>
+                    <Moon className="size-4" />
+                    {t("adminLayout.theme")}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    onClick={() => void logout().then(() => navigate("/login"))}
+                  >
+                    <LogOut className="size-4" />
+                    {t("adminLayout.logout")}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </SidebarFooter>
+        <SidebarRail />
+      </Sidebar>
+      <SidebarInset className="min-w-0 bg-background">
+        <header className="sticky top-0 z-20 flex min-h-14 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur sm:px-5">
+          <SidebarTrigger aria-label={t("adminLayout.toggleSidebar")} />
+          <Breadcrumb className="min-w-0 flex-1">
+            <BreadcrumbList>
+              <BreadcrumbItem>
+                <BreadcrumbLink render={<Link to="/admin" />}>
+                  {t("adminLayout.nav.dashboard")}
+                </BreadcrumbLink>
+              </BreadcrumbItem>
+              {active && active.id !== "dashboard" && (
+                <>
+                  <BreadcrumbSeparator />
+                  <BreadcrumbItem>
+                    <BreadcrumbPage>
+                      {t(`adminLayout.nav.${active.id}`)}
+                    </BreadcrumbPage>
+                  </BreadcrumbItem>
+                </>
+              )}
+            </BreadcrumbList>
+          </Breadcrumb>
+          <Button
+            variant="outline"
+            className="hidden min-w-36 justify-start text-muted-foreground sm:flex"
+            onClick={() => setPalette(true)}
+          >
+            <Search className="size-4" />
+            {t("adminLayout.search")}
+            <kbd className="ml-auto text-xs">{shortcut}</kbd>
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="sm:hidden"
+            aria-label={t("adminLayout.search")}
+            onClick={() => setPalette(true)}
+          >
+            <Search />
+          </Button>
+          {languages.enabled.length > 1 && (
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={t("adminLayout.language")}
+              title={t("adminLayout.language")}
+              onClick={toggleLanguage}
+            >
+              <Languages />
+            </Button>
+          )}
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={t("adminLayout.theme")}
+            title={t("adminLayout.theme")}
+            onClick={toggleTheme}
+          >
+            {mode === "dark" ? (
+              <Moon />
+            ) : mode === "light" ? (
+              <Sun />
+            ) : (
+              <Monitor />
+            )}
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="relative"
+                  aria-label={
+                    failedJobs.length
+                      ? t("adminLayout.failedJobs", {
+                          count: failedJobs.length,
+                        })
+                      : t("adminLayout.notifications")
+                  }
+                />
+              }
+            >
+              <Bell />
+              {failedJobs.length > 0 && (
+                <span
+                  aria-hidden="true"
+                  className="absolute right-1 top-1 size-1.5 rounded-full bg-destructive"
+                />
+              )}
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-60">
+              <DropdownMenuLabel>
+                {t("adminLayout.notifications")}
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              {failedJobs.length ? (
+                failedJobs.slice(0, 5).map((job) => (
+                  <DropdownMenuItem
+                    key={job.id}
+                    onClick={() => navigate("/admin/jobs")}
+                  >
+                    {job.name}
+                  </DropdownMenuItem>
+                ))
+              ) : (
+                <DropdownMenuItem disabled>
+                  {t("adminLayout.noNotifications")}
+                </DropdownMenuItem>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </header>
+        <div className="min-w-0 flex-1">{children}</div>
+      </SidebarInset>
+      <CommandPalette open={palette} close={() => setPalette(false)} />
+      <Dialog open={profile} onOpenChange={setProfile}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("adminLayout.profile")}</DialogTitle>
+            <DialogDescription>{user?.email}</DialogDescription>
+          </DialogHeader>
+          <p className="text-sm">
+            {t("adminLayout.role")}:{" "}
+            {t(
+              `users.roles.${user?.role === UserRole.Admin ? "admin" : "editor"}`,
+            )}
+          </p>
+        </DialogContent>
+      </Dialog>
+      <Toaster />
+    </TooltipProvider>
+  );
+}
+
+export function AdminLayout({ children }: { children: ReactNode }) {
+  return (
+    <SidebarProvider defaultOpen={savedSidebarOpen()}>
+      <AdminChrome>{children}</AdminChrome>
+    </SidebarProvider>
+  );
+}

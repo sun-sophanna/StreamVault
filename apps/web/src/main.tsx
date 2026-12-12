@@ -118,6 +118,18 @@ function PublicRouteLoading() {
 const MediaEditorPage = React.lazy(async () => ({
   default: (await import("./features/admin/MediaEditorPage")).MediaEditorPage,
 }));
+const UiTestPage = React.lazy(async () => ({
+  default: (await import("./features/admin/UiTestPage")).UiTestPage,
+}));
+const RolesPage = React.lazy(async () => ({
+  default: (await import("./features/admin/AdminReferencePages")).RolesPage,
+}));
+const AuditLogPage = React.lazy(async () => ({
+  default: (await import("./features/admin/AdminReferencePages")).AuditLogPage,
+}));
+const JobsPage = React.lazy(async () => ({
+  default: (await import("./features/admin/AdminReferencePages")).JobsPage,
+}));
 function MediaRouteLoading() {
   const { t } = useTranslation("admin");
   return (
@@ -343,6 +355,46 @@ async function renderApp(): Promise<void> {
                         <ProtectedRoute>
                           <React.Suspense fallback={<MediaRouteLoading />}>
                             <CollectionsPage />
+                          </React.Suspense>
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path="admin/ui-test"
+                      element={
+                        <ProtectedRoute>
+                          <React.Suspense fallback={<MediaRouteLoading />}>
+                            <UiTestPage />
+                          </React.Suspense>
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path="admin/roles"
+                      element={
+                        <ProtectedRoute>
+                          <React.Suspense fallback={<MediaRouteLoading />}>
+                            <RolesPage />
+                          </React.Suspense>
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path="admin/jobs"
+                      element={
+                        <ProtectedRoute>
+                          <React.Suspense fallback={<MediaRouteLoading />}>
+                            <JobsPage />
+                          </React.Suspense>
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path="admin/audit-log"
+                      element={
+                        <ProtectedRoute>
+                          <React.Suspense fallback={<MediaRouteLoading />}>
+                            <AuditLogPage />
                           </React.Suspense>
                         </ProtectedRoute>
                       }

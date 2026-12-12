@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Navbar } from "./Navbar";
 import { useSiteSettings } from "../features/settings/SiteConfigProvider";
 import { useState } from "react";
-import { AdminShell } from "../features/admin/AdminShell";
+import { AdminLayout } from "../features/admin/AdminLayout";
 
 export function AppShell() {
   const { t } = useTranslation("common");
@@ -15,7 +15,7 @@ export function AppShell() {
   const outlet = useOutlet();
   const reduce = useReducedMotion();
   if (location.pathname.startsWith("/admin"))
-    return <AdminShell>{outlet}</AdminShell>;
+    return <AdminLayout>{outlet}</AdminLayout>;
   const lang = i18n.resolvedLanguage?.startsWith("en") ? "en" : "km";
   const now = Date.now();
   const announcement = access.announcement;

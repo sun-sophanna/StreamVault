@@ -28,6 +28,7 @@ const groups = [
       ["genres", "/admin/genres", "◇"],
       ["collections", "/admin/collections", "▧"],
       ["users", "/admin/users", "♧"],
+      ["roles", "/admin/roles", "♧"],
       ["trash", "/admin/trash", "♲"],
     ],
   },
@@ -36,12 +37,20 @@ const groups = [
     items: [
       ["settings", "/admin/settings", "⚙"],
       ["system", "/admin/system", "◉"],
+      ["jobs", "/admin/jobs", "◉"],
+      ["audit", "/admin/audit-log", "◉"],
     ],
   },
 ] as const;
 const allItems = [...groups[0].items, ...groups[1].items, ...groups[2].items];
 
-function CommandPalette({ open, close }: { open: boolean; close: () => void }) {
+export function CommandPalette({
+  open,
+  close,
+}: {
+  open: boolean;
+  close: () => void;
+}) {
   const { t, i18n } = useTranslation("admin");
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -107,7 +116,10 @@ function CommandPalette({ open, close }: { open: boolean; close: () => void }) {
   const matchingPages = allItems.filter(
     ([id]) =>
       (user?.role === UserRole.Admin ||
-        (id !== "users" && id !== "settings")) &&
+        (id !== "users" &&
+          id !== "roles" &&
+          id !== "settings" &&
+          id !== "audit")) &&
       (!query ||
         t(`shell.nav.${id}`)
           .toLocaleLowerCase()
