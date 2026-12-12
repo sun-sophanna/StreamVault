@@ -13,6 +13,18 @@ import { filesApi, CHUNK_BYTES } from "../files/api/filesApi";
 import { useAdminMedia } from "../admin/api/hooks";
 import { useSettingsGroup, useUpdateSettingsGroup } from "./api/hooks";
 import { useSiteSettings } from "./SiteConfigProvider";
+import { PageHeader } from "../../components/admin/PageHeader";
+import { Button } from "../../components/ui/button";
+import { Input } from "../../components/ui/input";
+import { Switch } from "../../components/ui/switch";
+import { Checkbox } from "../../components/ui/checkbox";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../../components/ui/select";
 
 const groups: SiteSettingsGroup[] = [
   "branding",
@@ -25,11 +37,11 @@ const groups: SiteSettingsGroup[] = [
   "access",
   "player",
 ];
-const field =
-  "w-full rounded-xl border border-[var(--sv-border)] bg-surface px-3 py-2 text-foreground outline-none focus:border-accent";
-const panel = "rounded-2xl border border-[var(--sv-border)] bg-surface p-5";
+const field = "w-full";
+const panel =
+  "rounded-xl border border-border bg-card p-5 text-card-foreground shadow-sm";
 const button =
-  "rounded-full border border-[var(--sv-border)] px-4 py-2 text-sm font-semibold hover:bg-[var(--sv-surface-raised)] disabled:opacity-50";
+  "rounded-lg border border-input bg-background px-4 py-2 text-sm font-medium hover:bg-accent hover:text-accent-foreground disabled:opacity-50";
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -37,6 +49,37 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
       <span>{label}</span>
       {children}
     </label>
+  );
+}
+function SettingsSelect<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: Array<{ value: T; label: string }>;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <Select<T>
+      value={value}
+      onValueChange={(next) => {
+        if (next) onChange(next);
+      }}
+    >
+      <SelectTrigger className="w-full" aria-label={label}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {options.map((option) => (
+          <SelectItem key={option.value} value={option.value}>
+            {option.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }
 function Toggle({
@@ -50,12 +93,7 @@ function Toggle({
 }) {
   return (
     <label className="flex items-center gap-3 text-sm font-semibold">
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={(event) => onChange(event.target.checked)}
-        className="size-4 accent-accent"
-      />
+      <Switch checked={checked} onCheckedChange={onChange} aria-label={label} />
       {label}
     </label>
   );
@@ -73,14 +111,14 @@ function LocalizedEditor({
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       <Field label={`${label} · ${t("settings.km")}`}>
-        <input
+        <Input
           className={field}
           value={value.km}
           onChange={(event) => onChange({ ...value, km: event.target.value })}
         />
       </Field>
       <Field label={`${label} · ${t("settings.en")}`}>
-        <input
+        <Input
           className={field}
           value={value.en}
           onChange={(event) => onChange({ ...value, en: event.target.value })}
@@ -149,7 +187,7 @@ function SettingsImagePicker({
       />
       <label className="sv-admin-secondary">
         {busy ? t("settings.uploadingImage") : t("settings.uploadImage")}
-        <input
+        <Input
           type="file"
           accept="image/*"
           className="sr-only"
@@ -158,7 +196,7 @@ function SettingsImagePicker({
         />
       </label>
       {error && (
-        <p role="alert" className="text-red-500">
+        <p role="alert" className="text-destructive">
           {t("media.actionError")}
         </p>
       )}
@@ -236,26 +274,25 @@ export function SettingsPage() {
     return (
       <main className="mx-auto max-w-3xl px-6 py-16">
         <h1 className="text-2xl font-semibold">{t("accessDeniedTitle")}</h1>
-        <p className="mt-3 text-muted">{t("accessDeniedBody")}</p>
+        <p className="mt-3 text-muted-foreground">{t("accessDeniedBody")}</p>
       </main>
     );
   return (
-    <main className="mx-auto max-w-7xl px-5 py-10 sm:px-8 lg:px-12">
-      <Link
-        to="/admin"
-        className="text-sm text-[var(--sv-accent-ink)] hover:underline"
-      >
+    <main className="mx-auto max-w-7xl space-y-6">
+      <Link to="/admin" className="text-sm text-primary hover:underline">
         {t("import.back")}
       </Link>
-      <h1 className="mt-4 text-3xl font-semibold">{t("settings.title")}</h1>
-      <p className="mt-2 text-muted">{t("settings.description")}</p>
-      <div className="mt-8 grid gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
+      <PageHeader
+        title={t("settings.title")}
+        description={t("settings.description")}
+      />
+      <div className="grid gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
         <nav
           aria-label={t("settings.groupsLabel")}
           className="flex gap-2 overflow-x-auto lg:flex-col"
         >
           {groups.map((item) => (
-            <button
+            <Button
               key={item}
               type="button"
               onClick={() => {
@@ -264,10 +301,10 @@ export function SettingsPage() {
                 setGroup(item);
                 setSaved(false);
               }}
-              className={`rounded-xl px-4 py-2 text-left text-sm font-semibold ${group === item ? "bg-accent text-[var(--sv-on-accent)]" : "bg-surface text-muted hover:text-foreground"}`}
+              className={`rounded-xl px-4 py-2 text-left text-sm font-semibold ${group === item ? "bg-primary text-primary-foreground" : "bg-card text-muted-foreground hover:text-foreground"}`}
             >
               {t(`settings.groups.${item}`)}
-            </button>
+            </Button>
           ))}
         </nav>
         <section className={`${panel} min-w-0 space-y-6`}>
@@ -276,27 +313,27 @@ export function SettingsPage() {
               {t(`settings.groups.${group}`)}
             </h2>
             {current.data && (
-              <p className="text-xs text-muted">
+              <p className="text-xs text-muted-foreground">
                 {t("settings.version", { version: current.data.version })}
               </p>
             )}
           </div>
           {current.isPending ? (
-            <p className="text-muted">{t("settings.loading")}</p>
+            <p className="text-muted-foreground">{t("settings.loading")}</p>
           ) : current.isError ? (
-            <button
+            <Button
               type="button"
               className={button}
               onClick={() => void current.refetch()}
             >
               {t("settings.loadError")}
-            </button>
+            </Button>
           ) : (
             <>
               {group === "branding" && (
                 <div className="space-y-5">
                   <Field label={t("settings.siteName")}>
-                    <input
+                    <Input
                       className={field}
                       value={draft.branding.siteName}
                       onChange={(event) =>
@@ -331,9 +368,9 @@ export function SettingsPage() {
               {group === "theme" && (
                 <div className="grid gap-5 sm:grid-cols-2">
                   <Field label={t("settings.accentColor")}>
-                    <input
+                    <Input
                       type="color"
-                      className="h-11 w-full rounded-xl border border-[var(--sv-border)] bg-surface"
+                      className="h-11 w-full rounded-xl border border-border bg-surface"
                       value={draft.theme.accentColor}
                       onChange={(event) =>
                         set("theme", {
@@ -344,58 +381,47 @@ export function SettingsPage() {
                     />
                   </Field>
                   <Field label={t("settings.defaultTheme")}>
-                    <select
-                      className={field}
+                    <SettingsSelect
+                      label={t("settings.defaultTheme")}
                       value={draft.theme.defaultTheme}
-                      onChange={(event) =>
-                        set("theme", {
-                          ...draft.theme,
-                          defaultTheme: event.target
-                            .value as SiteSettingsGroups["theme"]["defaultTheme"],
-                        })
+                      onChange={(defaultTheme) =>
+                        set("theme", { ...draft.theme, defaultTheme })
                       }
-                    >
-                      {(["dark", "light", "system"] as const).map((value) => (
-                        <option key={value} value={value}>
-                          {t(`settings.themeModes.${value}`)}
-                        </option>
-                      ))}
-                    </select>
+                      options={(["dark", "light", "system"] as const).map(
+                        (value) => ({
+                          value,
+                          label: t(`settings.themeModes.${value}`),
+                        }),
+                      )}
+                    />
                   </Field>
                   <Field label={t("settings.cornerRadius")}>
-                    <select
-                      className={field}
+                    <SettingsSelect
+                      label={t("settings.cornerRadius")}
                       value={draft.theme.cornerRadius}
-                      onChange={(event) =>
-                        set("theme", {
-                          ...draft.theme,
-                          cornerRadius: event.target
-                            .value as SiteSettingsGroups["theme"]["cornerRadius"],
-                        })
+                      onChange={(cornerRadius) =>
+                        set("theme", { ...draft.theme, cornerRadius })
                       }
-                    >
-                      {(["small", "medium", "large"] as const).map((value) => (
-                        <option key={value} value={value}>
-                          {t(`settings.radius.${value}`)}
-                        </option>
-                      ))}
-                    </select>
+                      options={(["small", "medium", "large"] as const).map(
+                        (value) => ({
+                          value,
+                          label: t(`settings.radius.${value}`),
+                        }),
+                      )}
+                    />
                   </Field>
                   <Field label={t("settings.fontChoice")}>
-                    <select
-                      className={field}
+                    <SettingsSelect
+                      label={t("settings.fontChoice")}
                       value={draft.theme.fontChoice}
-                      onChange={(event) =>
-                        set("theme", {
-                          ...draft.theme,
-                          fontChoice: event.target
-                            .value as SiteSettingsGroups["theme"]["fontChoice"],
-                        })
+                      onChange={(fontChoice) =>
+                        set("theme", { ...draft.theme, fontChoice })
                       }
-                    >
-                      <option value="inter">Inter</option>
-                      <option value="noto-sans-khmer">Noto Sans Khmer</option>
-                    </select>
+                      options={[
+                        { value: "inter", label: "Inter" },
+                        { value: "noto-sans-khmer", label: "Noto Sans Khmer" },
+                      ]}
+                    />
                   </Field>
                 </div>
               )}
@@ -435,7 +461,7 @@ export function SettingsPage() {
                           {t(`settings.sectionTypes.${section.type}`)}
                         </strong>
                         <div className="flex gap-2">
-                          <button
+                          <Button
                             className={button}
                             disabled={index === 0}
                             onClick={() => {
@@ -449,8 +475,8 @@ export function SettingsPage() {
                             type="button"
                           >
                             ↑
-                          </button>
-                          <button
+                          </Button>
+                          <Button
                             className={button}
                             disabled={index === draft.home.sections.length - 1}
                             onClick={() => {
@@ -464,8 +490,8 @@ export function SettingsPage() {
                             type="button"
                           >
                             ↓
-                          </button>
-                          <button
+                          </Button>
+                          <Button
                             className={button}
                             onClick={() =>
                               set("home", {
@@ -477,7 +503,7 @@ export function SettingsPage() {
                             type="button"
                           >
                             {t("settings.remove")}
-                          </button>
+                          </Button>
                         </div>
                       </div>
                       <div className="space-y-4">
@@ -509,7 +535,7 @@ export function SettingsPage() {
                         />
                         {section.type === "genre" && (
                           <Field label={t("settings.genreSlug")}>
-                            <input
+                            <Input
                               className={field}
                               value={section.genreSlug ?? ""}
                               onChange={(event) =>
@@ -530,7 +556,7 @@ export function SettingsPage() {
                         {section.type === "collection" && (
                           <div className="space-y-2">
                             <Field label={t("settings.collectionSlug")}>
-                              <input
+                              <Input
                                 className={field}
                                 value={section.collectionSlug ?? ""}
                                 onChange={(event) =>
@@ -551,37 +577,37 @@ export function SettingsPage() {
                             <span className="text-sm font-semibold">
                               {t("settings.collectionMedia")}
                             </span>
-                            <div className="max-h-52 space-y-2 overflow-y-auto rounded-xl border border-[var(--sv-border)] p-3">
+                            <div className="max-h-52 space-y-2 overflow-y-auto rounded-xl border border-border p-3">
                               {catalogMedia.data?.map((media) => (
                                 <label
                                   key={media.id}
                                   className="flex items-center gap-3 text-sm"
                                 >
-                                  <input
-                                    type="checkbox"
-                                    className="size-4 accent-accent"
+                                  <Checkbox
                                     checked={
                                       section.mediaIds?.includes(media.id) ??
                                       false
                                     }
-                                    onChange={(event) =>
+                                    onCheckedChange={(checked) =>
                                       set("home", {
                                         sections: draft.home.sections.map(
                                           (item) =>
                                             item.id === section.id
                                               ? {
                                                   ...item,
-                                                  mediaIds: event.target.checked
-                                                    ? [
-                                                        ...(item.mediaIds ??
-                                                          []),
-                                                        media.id,
-                                                      ]
-                                                    : (
-                                                        item.mediaIds ?? []
-                                                      ).filter(
-                                                        (id) => id !== media.id,
-                                                      ),
+                                                  mediaIds:
+                                                    checked === true
+                                                      ? [
+                                                          ...(item.mediaIds ??
+                                                            []),
+                                                          media.id,
+                                                        ]
+                                                      : (
+                                                          item.mediaIds ?? []
+                                                        ).filter(
+                                                          (id) =>
+                                                            id !== media.id,
+                                                        ),
                                                 }
                                               : item,
                                         ),
@@ -610,7 +636,7 @@ export function SettingsPage() {
                         "continue",
                       ] as const
                     ).map((type) => (
-                      <button
+                      <Button
                         key={type}
                         type="button"
                         className={button}
@@ -632,7 +658,7 @@ export function SettingsPage() {
                         }
                       >
                         + {t(`settings.sectionTypes.${type}`)}
-                      </button>
+                      </Button>
                     ))}
                   </div>
                 </div>
@@ -649,7 +675,7 @@ export function SettingsPage() {
                   {draft.menu.links.map((link, index) => (
                     <div key={link.id} className={`${panel} space-y-4`}>
                       <div className="flex justify-end gap-2">
-                        <button
+                        <Button
                           className={button}
                           type="button"
                           disabled={index === 0}
@@ -663,8 +689,8 @@ export function SettingsPage() {
                           }}
                         >
                           ↑
-                        </button>
-                        <button
+                        </Button>
+                        <Button
                           className={button}
                           type="button"
                           disabled={index === draft.menu.links.length - 1}
@@ -678,8 +704,8 @@ export function SettingsPage() {
                           }}
                         >
                           ↓
-                        </button>
-                        <button
+                        </Button>
+                        <Button
                           className={button}
                           type="button"
                           onClick={() =>
@@ -692,7 +718,7 @@ export function SettingsPage() {
                           }
                         >
                           {t("settings.remove")}
-                        </button>
+                        </Button>
                       </div>
                       <LocalizedEditor
                         label={t("settings.menuLabel")}
@@ -707,7 +733,7 @@ export function SettingsPage() {
                         }
                       />
                       <Field label={t("settings.href")}>
-                        <input
+                        <Input
                           className={field}
                           value={link.href}
                           onChange={(event) =>
@@ -743,7 +769,7 @@ export function SettingsPage() {
                       />
                     </div>
                   ))}
-                  <button
+                  <Button
                     type="button"
                     className={button}
                     onClick={() =>
@@ -763,7 +789,7 @@ export function SettingsPage() {
                     }
                   >
                     + {t("settings.addLink")}
-                  </button>
+                  </Button>
                 </div>
               )}
               {group === "seo" && (
@@ -787,7 +813,7 @@ export function SettingsPage() {
                       key={lang}
                       label={`${t("settings.keywords")} · ${t(`settings.${lang}`)}`}
                     >
-                      <input
+                      <Input
                         className={field}
                         value={draft.seo.keywords[lang].join(", ")}
                         onChange={(event) =>
@@ -827,7 +853,7 @@ export function SettingsPage() {
                     }
                   />
                   <Field label={t("settings.contactEmail")}>
-                    <input
+                    <Input
                       type="email"
                       className={field}
                       value={draft.socialFooter.contactEmail ?? ""}
@@ -844,7 +870,7 @@ export function SettingsPage() {
                       key={index}
                       className="grid gap-2 sm:grid-cols-[1fr_2fr_auto]"
                     >
-                      <input
+                      <Input
                         aria-label={t("settings.platform")}
                         placeholder={t("settings.platform")}
                         className={field}
@@ -861,7 +887,7 @@ export function SettingsPage() {
                           })
                         }
                       />
-                      <input
+                      <Input
                         aria-label={t("settings.socialUrl")}
                         placeholder="https://"
                         className={field}
@@ -878,7 +904,7 @@ export function SettingsPage() {
                           })
                         }
                       />
-                      <button
+                      <Button
                         type="button"
                         className={button}
                         onClick={() =>
@@ -891,10 +917,10 @@ export function SettingsPage() {
                         }
                       >
                         {t("settings.remove")}
-                      </button>
+                      </Button>
                     </div>
                   ))}
-                  <button
+                  <Button
                     type="button"
                     className={button}
                     onClick={() =>
@@ -908,7 +934,7 @@ export function SettingsPage() {
                     }
                   >
                     + {t("settings.addSocial")}
-                  </button>
+                  </Button>
                 </div>
               )}
               {group === "languages" && (
@@ -931,22 +957,20 @@ export function SettingsPage() {
                     />
                   ))}
                   <Field label={t("settings.defaultLanguage")}>
-                    <select
-                      className={field}
+                    <SettingsSelect
+                      label={t("settings.defaultLanguage")}
                       value={draft.languages.defaultLanguage}
-                      onChange={(event) =>
+                      onChange={(defaultLanguage) =>
                         set("languages", {
                           ...draft.languages,
-                          defaultLanguage: event.target.value as "km" | "en",
+                          defaultLanguage,
                         })
                       }
-                    >
-                      {draft.languages.enabled.map((lang) => (
-                        <option key={lang} value={lang}>
-                          {t(`settings.${lang}`)}
-                        </option>
-                      ))}
-                    </select>
+                      options={draft.languages.enabled.map((lang) => ({
+                        value: lang,
+                        label: t(`settings.${lang}`),
+                      }))}
+                    />
                   </Field>
                 </div>
               )}
@@ -1000,7 +1024,7 @@ export function SettingsPage() {
                     <div className="grid gap-3 sm:grid-cols-2">
                       {(["startsAt", "endsAt"] as const).map((key) => (
                         <Field key={key} label={t(`settings.${key}`)}>
-                          <input
+                          <Input
                             type="datetime-local"
                             className={field}
                             value={
@@ -1027,25 +1051,20 @@ export function SettingsPage() {
               {group === "player" && (
                 <div className="space-y-5">
                   <Field label={t("settings.defaultQuality")}>
-                    <select
-                      className={field}
+                    <SettingsSelect
+                      label={t("settings.defaultQuality")}
                       value={draft.player.defaultQuality}
-                      onChange={(event) =>
-                        set("player", {
-                          ...draft.player,
-                          defaultQuality: event.target
-                            .value as SiteSettingsGroups["player"]["defaultQuality"],
-                        })
+                      onChange={(defaultQuality) =>
+                        set("player", { ...draft.player, defaultQuality })
                       }
-                    >
-                      {(["auto", "480p", "720p", "1080p"] as const).map(
-                        (quality) => (
-                          <option key={quality} value={quality}>
-                            {quality === "auto" ? t("settings.auto") : quality}
-                          </option>
-                        ),
+                      options={(["auto", "480p", "720p", "1080p"] as const).map(
+                        (quality) => ({
+                          value: quality,
+                          label:
+                            quality === "auto" ? t("settings.auto") : quality,
+                        }),
                       )}
-                    </select>
+                    />
                   </Field>
                   <Toggle
                     label={t("settings.autoplayNext")}
@@ -1055,7 +1074,7 @@ export function SettingsPage() {
                     }
                   />
                   <Field label={t("settings.watermarkText")}>
-                    <input
+                    <Input
                       className={field}
                       value={draft.player.watermarkText}
                       onChange={(event) =>
@@ -1068,16 +1087,16 @@ export function SettingsPage() {
                   </Field>
                 </div>
               )}
-              <div className="sticky bottom-3 z-10 flex flex-wrap items-center gap-4 rounded-2xl border border-[var(--sv-border)] bg-surface/95 p-4 shadow-xl backdrop-blur">
-                <button
+              <div className="sticky bottom-3 z-10 flex flex-wrap items-center gap-4 rounded-2xl border border-border bg-card/95 p-4 shadow-xl backdrop-blur">
+                <Button
                   type="button"
                   disabled={update.isPending || !dirty}
                   onClick={() => void save()}
                   className="rounded-full bg-accent px-6 py-2.5 font-semibold text-[var(--sv-on-accent)] disabled:opacity-50"
                 >
                   {update.isPending ? t("settings.saving") : t("settings.save")}
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
                   className={button}
                   disabled={!dirty}
@@ -1090,7 +1109,7 @@ export function SettingsPage() {
                   }}
                 >
                   {t("settings.discard")}
-                </button>
+                </Button>
                 {dirty && (
                   <span className="text-sm text-amber-500">
                     {t("settings.unsaved")}
@@ -1102,7 +1121,7 @@ export function SettingsPage() {
                   </span>
                 )}
                 {update.isError && (
-                  <span role="alert" className="text-sm text-red-500">
+                  <span role="alert" className="text-sm text-destructive">
                     {t("settings.saveError")}
                   </span>
                 )}
