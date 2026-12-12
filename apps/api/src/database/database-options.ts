@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import type { DataSourceOptions } from "typeorm";
 import { User } from "../users/user.entity";
+import { Role } from "../users/role.entity";
 import { TelegramChannel } from "../telegram/telegram-channel.entity";
 import { TelegramFileChunk } from "../telegram/telegram-file-chunk.entity";
 import { TelegramLink } from "../telegram/telegram-link.entity";
@@ -43,6 +44,7 @@ export function databaseOptions(url: string): DataSourceOptions {
     installExtensions: false,
     entities: [
       User,
+      Role,
       TelegramChannel,
       TelegramFileChunk,
       TelegramLink,

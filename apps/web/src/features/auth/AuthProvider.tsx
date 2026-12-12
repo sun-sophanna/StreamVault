@@ -57,6 +57,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value = useMemo<AuthContextValue>(() => {
     const finishLogin = (user: AuthUser) => {
       queryClient.setQueryData(meQueryKey, user);
+      void queryClient.invalidateQueries({ queryKey: meQueryKey });
       setHasSession(true);
       return user;
     };

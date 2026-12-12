@@ -12,6 +12,19 @@ export enum UserRole {
   Viewer = "viewer",
 }
 
+export enum UserStatus {
+  Active = "active",
+  Suspended = "suspended",
+  Banned = "banned",
+}
+
+export enum UserCreatedVia {
+  Email = "email",
+  Telegram = "telegram",
+  Admin = "admin",
+  Invite = "invite",
+}
+
 export enum UserLocale {
   Khmer = "km",
   English = "en",
@@ -101,3 +114,4 @@ export enum MediaImageKind {
 }
 
 export * from "./site-settings";
+export * from "./permissions";

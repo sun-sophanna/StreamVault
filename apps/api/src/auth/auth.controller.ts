@@ -13,7 +13,7 @@ import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import { UserRole } from "@streamvault/shared";
 import { Throttle } from "@nestjs/throttler";
 import { AuthService } from "./auth.service";
-import { AuthenticatedRequest } from "./auth.types";
+import { AuthenticatedRequest, toPublicUser } from "./auth.types";
 import { LoginDto } from "./dto/login.dto";
 import { RefreshDto } from "./dto/refresh.dto";
 import { RegisterDto } from "./dto/register.dto";
@@ -21,11 +21,15 @@ import { PlayerPreferencesDto } from "./dto/player-preferences.dto";
 import { JwtAuthGuard } from "./jwt-auth.guard";
 import { Roles } from "./roles.decorator";
 import { RolesGuard } from "./roles.guard";
+import { PermissionService } from "./permission.service";
 
 @ApiTags("auth")
 @Controller("auth")
 export class AuthController {
-  constructor(@Inject(AuthService) private readonly auth: AuthService) {}
+  constructor(
+    @Inject(AuthService) private readonly auth: AuthService,
+    @Inject(PermissionService) private readonly permissions: PermissionService,
+  ) {}
 
   @Post("register")
   @Throttle({ default: { limit: 5, ttl: 15 * 60_000 } })
@@ -36,8 +40,8 @@ export class AuthController {
   @Post("login")
   @Throttle({ default: { limit: 10, ttl: 5 * 60_000 } })
   @HttpCode(200)
-  login(@Body() dto: LoginDto) {
-    return this.auth.login(dto);
+  login(@Body() dto: LoginDto, @Req() request: { ip?: string }) {
+    return this.auth.login(dto, request.ip);
   }
 
   @Post("refresh")
@@ -61,15 +65,10 @@ export class AuthController {
   @Get("me")
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
-  me(@Req() request: AuthenticatedRequest) {
+  async me(@Req() request: AuthenticatedRequest) {
     return {
-      id: request.user.id,
-      email: request.user.email,
-      role: request.user.role,
-      locale: request.user.locale,
-      createdAt: request.user.createdAt,
-      updatedAt: request.user.updatedAt,
-      playerPreferences: request.user.playerPreferences,
+      ...toPublicUser(request.user),
+      permissions: await this.permissions.forUser(request.user),
     };
   }
 

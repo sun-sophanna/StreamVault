@@ -9,8 +9,6 @@ import { EmptyState } from "../../components/admin/EmptyState";
 import {
   Card,
   CardContent,
-  CardHeader,
-  CardTitle,
 } from "../../components/ui/card";
 import {
   Table,
@@ -51,53 +49,6 @@ export function JobsPage() {
         onRetry={() => void dashboard.refetch()}
         emptyTitle={t("dashboard.noFailures")}
       />
-    </main>
-  );
-}
-
-export function RolesPage() {
-  const { t } = useTranslation("admin");
-  return (
-    <main className="space-y-6">
-      <PageHeader
-        title={t("adminLayout.nav.roles")}
-        description={t("users.permissions")}
-      />
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("users.permissions")}</CardTitle>
-        </CardHeader>
-        <CardContent className="overflow-x-auto">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("users.permission")}</TableHead>
-                {(["admin", "editor", "viewer"] as const).map((role) => (
-                  <TableHead key={role}>{t(`users.roles.${role}`)}</TableHead>
-                ))}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {(["files", "catalog", "settings", "users"] as const).map(
-                (permission) => (
-                  <TableRow key={permission}>
-                    <TableCell>
-                      {t(`users.permissionNames.${permission}`)}
-                    </TableCell>
-                    <TableCell>✓</TableCell>
-                    <TableCell>
-                      {permission === "files" || permission === "catalog"
-                        ? "✓"
-                        : "—"}
-                    </TableCell>
-                    <TableCell>—</TableCell>
-                  </TableRow>
-                ),
-              )}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
     </main>
   );
 }

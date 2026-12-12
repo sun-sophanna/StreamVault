@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { UserRole } from "@streamvault/shared";
+import { SYSTEM_ROLE_PERMISSIONS } from "@streamvault/shared";
 import { Link, Navigate, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "./AuthProvider";
@@ -20,7 +20,8 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
   if (!user) {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   }
-  if (user.role !== UserRole.Admin && user.role !== UserRole.Editor) {
+  const permissions = user.permissions ?? SYSTEM_ROLE_PERMISSIONS[user.role];
+  if (!permissions.some((permission) => permission !== "files.read")) {
     return (
       <main className="mx-auto flex min-h-[65vh] max-w-2xl flex-col items-start justify-center px-6">
         <h1 className="text-4xl font-semibold">

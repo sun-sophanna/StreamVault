@@ -279,6 +279,46 @@ test("register, login, refresh, logout, and admin role protection", async () => 
     .expect(200);
   assert.equal(usersForAdmin.body.length, 2);
   assert.equal(usersForAdmin.body[0].passwordHash, undefined);
+  const roles = await request(server)
+    .get("/admin/roles")
+    .set("Authorization", `Bearer ${adminRegistration.body.accessToken}`)
+    .expect(200);
+  assert.equal(roles.body.length, 3);
+  const customRole = await request(server)
+    .post("/admin/roles")
+    .set("Authorization", `Bearer ${adminRegistration.body.accessToken}`)
+    .send({ name: "user-manager", description: "Manages users", permissions: ["files.read", "users.manage"] })
+    .expect(201);
+  await request(server)
+    .patch(`/admin/users/${viewerRegistration.body.user.id}`)
+    .set("Authorization", `Bearer ${adminRegistration.body.accessToken}`)
+    .send({ roleId: customRole.body.id })
+    .expect(200);
+  const customMe = await request(server)
+    .get("/auth/me")
+    .set("Authorization", `Bearer ${viewerRegistration.body.accessToken}`)
+    .expect(200);
+  assert.deepEqual(customMe.body.permissions, ["files.read", "users.manage"]);
+  await request(server)
+    .get("/admin/users")
+    .set("Authorization", `Bearer ${viewerRegistration.body.accessToken}`)
+    .expect(200);
+  await request(server)
+    .get("/auth/users")
+    .set("Authorization", `Bearer ${viewerRegistration.body.accessToken}`)
+    .expect(403);
+  await request(server)
+    .post(`/admin/users/${viewerRegistration.body.user.id}/force-logout`)
+    .set("Authorization", `Bearer ${adminRegistration.body.accessToken}`)
+    .expect(201);
+  await request(server)
+    .get("/auth/me")
+    .set("Authorization", `Bearer ${viewerRegistration.body.accessToken}`)
+    .expect(401);
+  const freshViewerLogin = await request(server)
+    .post("/auth/login")
+    .send({ email: "viewer@example.com", password: "password-456" })
+    .expect(200);
   await request(server)
     .patch(`/admin/users/${adminRegistration.body.user.id}`)
     .set("Authorization", `Bearer ${adminRegistration.body.accessToken}`)
@@ -291,7 +331,7 @@ test("register, login, refresh, logout, and admin role protection", async () => 
     .expect(200);
   await request(server)
     .get("/auth/me")
-    .set("Authorization", `Bearer ${viewerRegistration.body.accessToken}`)
+    .set("Authorization", `Bearer ${freshViewerLogin.body.accessToken}`)
     .expect(401);
   await request(server)
     .post("/auth/login")

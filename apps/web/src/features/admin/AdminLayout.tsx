@@ -76,6 +76,7 @@ import { adminToast } from "../../components/admin/toast";
 import { languageStorageKey } from "../../i18n";
 import { imageUrl } from "../catalog/catalogUtils";
 import { useAuth } from "../auth/AuthProvider";
+import { usePermission } from "../auth/usePermission";
 import { useSiteSettings } from "../settings/SiteConfigProvider";
 import { useTheme } from "../settings/ThemeProvider";
 import { useAdminDashboard } from "./api/workspaceHooks";
@@ -134,13 +135,13 @@ function AdminNavigation({ failedJobs }: { failedJobs: number }) {
   const { t } = useTranslation("admin");
   const location = useLocation();
   const { user } = useAuth();
+  const canManageUsers = usePermission("users.manage");
+  const canManageRoles = usePermission("roles.manage");
   const { setOpenMobile } = useSidebar();
   return (
     <SidebarContent>
       {sections
-        .filter(
-          (section) => section.id !== "people" || user?.role === UserRole.Admin,
-        )
+        .filter((section) => section.id !== "people" || canManageUsers || canManageRoles)
         .map((section) => (
           <SidebarGroup key={section.id}>
             <SidebarGroupLabel>
@@ -151,6 +152,8 @@ function AdminNavigation({ failedJobs }: { failedJobs: number }) {
                 {section.items
                   .filter(
                     (item) =>
+                      item.id === "users" ? canManageUsers :
+                      item.id === "roles" ? canManageRoles :
                       user?.role === UserRole.Admin ||
                       (item.id !== "settings" && item.id !== "audit"),
                   )

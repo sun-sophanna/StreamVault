@@ -1,10 +1,16 @@
-import { UserLocale, UserRole, type PlayerPreferences } from "@streamvault/shared";
+import { UserCreatedVia, UserLocale, UserRole, UserStatus, type PlayerPreferences } from "@streamvault/shared";
 import { User } from "../users/user.entity";
 
 export interface PublicUser {
   id: string;
   email: string;
   role: UserRole;
+  roleId: string | null;
+  displayName: string | null;
+  avatarFileId: string | null;
+  status: UserStatus;
+  createdVia: UserCreatedVia;
+  mustChangePassword: boolean;
   locale: UserLocale;
   createdAt: Date;
   updatedAt: Date;
@@ -23,11 +29,13 @@ export interface AuthResult extends TokenPair {
 export interface AccessClaims {
   sub: string;
   type: "access";
+  ver?: number;
 }
 
 export interface RefreshClaims {
   sub: string;
   type: "refresh";
+  ver?: number;
 }
 
 export interface AuthenticatedRequest {
@@ -39,6 +47,12 @@ export function toPublicUser(user: User): PublicUser {
     id: user.id,
     email: user.email,
     role: user.role,
+    roleId: user.roleId,
+    displayName: user.displayName,
+    avatarFileId: user.avatarFileId,
+    status: user.status,
+    createdVia: user.createdVia,
+    mustChangePassword: user.mustChangePassword,
     locale: user.locale,
     createdAt: user.createdAt,
     updatedAt: user.updatedAt,

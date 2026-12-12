@@ -12,6 +12,7 @@ import { isUUID } from "class-validator";
 import { Repository } from "typeorm";
 import { User } from "../users/user.entity";
 import { AccessClaims, AuthenticatedRequest } from "./auth.types";
+import { isAccountBlocked } from "./account-status";
 
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
@@ -39,7 +40,8 @@ export class JwtAuthGuard implements CanActivate {
         throw new UnauthorizedException("Invalid access token");
       }
       const user = await this.users.findOneBy({ id: claims.sub });
-      if (user?.disabledAt) throw new UnauthorizedException("Account disabled");
+      if (user && (isAccountBlocked(user) || (claims.ver ?? 0) !== user.authTokenVersion))
+        throw new UnauthorizedException("Account disabled or session revoked");
       if (!user) {
         throw new UnauthorizedException("Invalid access token");
       }

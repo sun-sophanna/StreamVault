@@ -1,9 +1,16 @@
-import type { UserLocale, UserRole, PlayerPreferences } from "@streamvault/shared";
+import type { UserLocale, UserRole, PlayerPreferences, Permission, UserStatus, UserCreatedVia } from "@streamvault/shared";
 
 export interface AuthUser {
   id: string;
   email: string;
   role: UserRole;
+  roleId?: string | null;
+  permissions?: Permission[];
+  displayName?: string | null;
+  avatarFileId?: string | null;
+  status?: UserStatus;
+  createdVia?: UserCreatedVia;
+  mustChangePassword?: boolean;
   locale: UserLocale;
   createdAt: string;
   updatedAt: string;

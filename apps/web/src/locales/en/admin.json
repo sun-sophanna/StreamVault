@@ -105,6 +105,30 @@
       "processing": "Processing"
     }
   },
+  "roleManagement": {
+    "description": "Manage access with system and custom roles.",
+    "create": "Create role",
+    "duplicateTitle": "Duplicate role",
+    "createDescription": "Choose a name, then set permissions in the matrix.",
+    "name": "Role name",
+    "namePlaceholder": "e.g. curator",
+    "roleDescription": "Description",
+    "descriptionPlaceholder": "What this role can do",
+    "userCount": "{{count}} users",
+    "save": "Save {{name}}",
+    "duplicate": "Duplicate {{name}}",
+    "deleteConfirm": "Delete {{name}}? This cannot be undone.",
+    "permissions": {
+      "files": { "read": "Read files", "write": "Upload and edit files", "delete": "Delete files" },
+      "import": { "run": "Run imports" },
+      "media": { "manage": "Manage media" },
+      "catalog": { "publish": "Publish catalog" },
+      "settings": { "manage": "Manage site settings" },
+      "users": { "read": "View users", "manage": "Manage users" },
+      "roles": { "manage": "Manage roles" },
+      "analytics": { "view": "View analytics" }
+    }
+  },
   "workspace": {
     "selectAll": "Select all rows",
     "selectRow": "Select row",

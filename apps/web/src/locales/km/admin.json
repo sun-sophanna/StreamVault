@@ -105,6 +105,30 @@
       "processing": "កំពុងដំណើរការ"
     }
   },
+  "roleManagement": {
+    "description": "គ្រប់គ្រងសិទ្ធិដោយតួនាទីប្រព័ន្ធ និងតួនាទីផ្ទាល់ខ្លួន។",
+    "create": "បង្កើតតួនាទី",
+    "duplicateTitle": "ចម្លងតួនាទី",
+    "createDescription": "ជ្រើសឈ្មោះ រួចកំណត់សិទ្ធិក្នុងតារាង។",
+    "name": "ឈ្មោះតួនាទី",
+    "namePlaceholder": "ឧ. curator",
+    "roleDescription": "ការពិពណ៌នា",
+    "descriptionPlaceholder": "អ្វីដែលតួនាទីនេះអាចធ្វើបាន",
+    "userCount": "អ្នកប្រើ {{count}} នាក់",
+    "save": "រក្សាទុក {{name}}",
+    "duplicate": "ចម្លង {{name}}",
+    "deleteConfirm": "លុប {{name}}? មិនអាចស្ដារវិញបានទេ។",
+    "permissions": {
+      "files": { "read": "មើលឯកសារ", "write": "ផ្ទុកឡើង និងកែឯកសារ", "delete": "លុបឯកសារ" },
+      "import": { "run": "ដំណើរការនាំចូល" },
+      "media": { "manage": "គ្រប់គ្រងមេឌៀ" },
+      "catalog": { "publish": "បោះពុម្ពផ្សាយកាតាឡុក" },
+      "settings": { "manage": "គ្រប់គ្រងការកំណត់គេហទំព័រ" },
+      "users": { "read": "មើលអ្នកប្រើ", "manage": "គ្រប់គ្រងអ្នកប្រើ" },
+      "roles": { "manage": "គ្រប់គ្រងតួនាទី" },
+      "analytics": { "view": "មើលស្ថិតិ" }
+    }
+  },
   "workspace": {
     "selectAll": "ជ្រើសជួរទាំងអស់",
     "selectRow": "ជ្រើសជួរ",

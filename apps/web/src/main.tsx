@@ -122,7 +122,7 @@ const MediaEditorPage = React.lazy(async () => ({
   default: (await import("./features/admin/MediaEditorPage")).MediaEditorPage,
 }));
 const RolesPage = React.lazy(async () => ({
-  default: (await import("./features/admin/AdminReferencePages")).RolesPage,
+  default: (await import("./features/admin/RolesPage")).RolesPage,
 }));
 const AuditLogPage = React.lazy(async () => ({
   default: (await import("./features/admin/AdminReferencePages")).AuditLogPage,

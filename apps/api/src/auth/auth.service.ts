@@ -8,7 +8,7 @@ import { randomUUID } from "node:crypto";
 import { ConfigService } from "@nestjs/config";
 import { JwtService } from "@nestjs/jwt";
 import { InjectRepository } from "@nestjs/typeorm";
-import { UserLocale, UserRole } from "@streamvault/shared";
+import { UserLocale, UserRole, UserStatus } from "@streamvault/shared";
 import * as argon2 from "argon2";
 import { isUUID } from "class-validator";
 import { DataSource, QueryFailedError, Repository } from "typeorm";
@@ -25,6 +25,8 @@ import { RegisterDto } from "./dto/register.dto";
 import { SettingsService } from "../settings/settings.service";
 import { ForbiddenException } from "@nestjs/common";
 import { PlayerPreferencesDto } from "./dto/player-preferences.dto";
+import { isAccountBlocked } from "./account-status";
+import { Role } from "../users/role.entity";
 
 @Injectable()
 export class AuthService {
@@ -46,10 +48,13 @@ export class AuthService {
       user = await this.dataSource.transaction(async (manager) => {
         await manager.query("SELECT pg_advisory_xact_lock($1)", [7253201]);
         const count = await manager.count(User);
+        const role = count === 0 ? UserRole.Admin : UserRole.Viewer;
+        const roleRecord = await manager.getRepository(Role).findOneBy({ name: role });
         const created = manager.create(User, {
           email,
           passwordHash,
-          role: count === 0 ? UserRole.Admin : UserRole.Viewer,
+          role,
+          roleId: roleRecord?.id ?? null,
           locale: dto.locale ?? UserLocale.Khmer,
           refreshTokenHash: null,
         });
@@ -68,17 +73,26 @@ export class AuthService {
     return { user: toPublicUser(user), ...tokens };
   }
 
-  async login(dto: LoginDto): Promise<AuthResult> {
+  async login(dto: LoginDto, ip?: string): Promise<AuthResult> {
     const user = await this.users.findOneBy({
       email: dto.email.trim().toLowerCase(),
     });
     if (
       !user ||
-      user.disabledAt ||
+      isAccountBlocked(user) ||
       !(await argon2.verify(user.passwordHash, dto.password))
     ) {
       throw new UnauthorizedException("Invalid credentials");
     }
+    if (user.status === UserStatus.Suspended && user.statusUntil && user.statusUntil <= new Date()) {
+      user.status = UserStatus.Active;
+      user.statusReason = null;
+      user.statusUntil = null;
+      user.disabledAt = null;
+    }
+    user.lastLoginAt = new Date();
+    user.lastLoginIp = ip ?? null;
+    await this.users.save(user);
     const tokens = await this.issueTokens(user);
     return { user: toPublicUser(user), ...tokens };
   }
@@ -104,7 +118,8 @@ export class AuthService {
         .getOne();
       if (
         !user?.refreshTokenHash ||
-        user.disabledAt ||
+        isAccountBlocked(user) ||
+        (claims.ver ?? 0) !== user.authTokenVersion ||
         !(await argon2.verify(user.refreshTokenHash, refreshToken))
       ) {
         throw new UnauthorizedException("Invalid refresh token");
@@ -133,9 +148,10 @@ export class AuthService {
     repository: Repository<User> = this.users,
   ): Promise<TokenPair> {
     const accessToken = await this.jwt.signAsync(
-      { sub: user.id, type: "access" } satisfies {
+      { sub: user.id, type: "access", ver: user.authTokenVersion } satisfies {
         sub: string;
         type: "access";
+        ver: number;
       },
       {
         secret: this.config.getOrThrow<string>("JWT_ACCESS_SECRET"),
@@ -143,7 +159,7 @@ export class AuthService {
       },
     );
     const refreshToken = await this.jwt.signAsync(
-      { sub: user.id, type: "refresh", jti: randomUUID() },
+      { sub: user.id, type: "refresh", ver: user.authTokenVersion, jti: randomUUID() },
       {
         secret: this.config.getOrThrow<string>("JWT_REFRESH_SECRET"),
         expiresIn: this.config.getOrThrow<number>("JWT_REFRESH_TTL"),

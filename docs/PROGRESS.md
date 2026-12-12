@@ -1,11 +1,10 @@
 # Progress
 
 - Done: Phases 0–17 and Phase 18A admin kit and page migrations.
-- Done: Public site uses shadcn primitives, Embla carousels, and Vidstack playback.
-- Done: HLS token-in-path, UTF-8 SRT conversion, and saved player caption and quality preferences.
-- Done: Public cinema theme, settings-based brand navbar, Browse menu, mobile drawer, and search sheet.
-- Done: Movies, TV Shows, New, and genre listings share URL filters, sort pills, responsive poster grid, pagination, and infinite mode.
-- Done: Title page has backdrop play action, overlapping poster, facts, gallery, episodes, cast carousel, and similar titles.
-- Decision: Keep all existing public API contracts and settings-based accent; Upcoming maps to the existing newest search sort with a future-year filter.
-- Verification: Public web checks pass; the local PlayerPreferences migration is applied and login now returns 401 for invalid credentials instead of a server error.
-- Next: Apply the PlayerPreferences migration in other environments and visually verify public layouts and HLS playback when the browser host is available.
+- Done: Public site uses shadcn, Embla, Vidstack, cinema theme, responsive listings and title pages, and saved HLS/player preferences.
+- Decision: Public routes keep existing API contracts, i18n, light/dark themes, and settings-based branding.
+- Phase 18B in progress: User fields, system/custom roles, permissions guard, status login block, and token revocation are in place.
+- Phase 18B in progress: Role CRUD with grant limits and audits, safer user role/status changes, and admin role matrix are in place.
+- Decision: Legacy `user_role` and `disabled_at` remain during migration so existing login and role checks continue working.
+- Verification: Local user-management migration applied; auth E2E and account-status unit tests pass.
+- Next: User list filters and pagination, invites and email delivery, sessions, account self-service, bulk actions, and full user UI.
