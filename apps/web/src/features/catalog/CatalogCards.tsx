@@ -100,7 +100,7 @@ export function PosterCard({
     : `/title/${encodeURIComponent(item.slug)}`;
   return (
     <motion.article
-      className={`sv-poster-card group relative snap-start ${fluid ? "w-full min-w-0" : "w-40 shrink-0 sm:w-48 lg:w-56"}`}
+      className={`sv-poster-card group relative snap-start ${fluid ? "w-full min-w-0" : "w-40 shrink-0 sm:w-48 lg:w-52"}`}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => {
         setHovered(false);
@@ -254,7 +254,7 @@ export function PosterRow({
       transition={{ duration: 0.35 }}
     >
       <div className="flex items-center justify-between gap-4">
-        <h2 className="sv-row-title text-2xl font-bold tracking-tight sm:text-3xl">
+        <h2 className="sv-row-title text-xl font-bold tracking-tight sm:text-2xl">
           {title}
         </h2>
         {moreTo && (

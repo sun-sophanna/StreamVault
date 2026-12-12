@@ -293,7 +293,7 @@ input {
 }
 .sv-navbar-inner {
   max-width: 96rem;
-  min-height: 5rem;
+  min-height: 4.5rem;
   padding: 0.7rem clamp(1.25rem, 4vw, 3rem);
   margin: auto;
   display: flex;
@@ -540,8 +540,84 @@ input {
 }
 .sv-search-layout {
   display: grid;
-  grid-template-columns: minmax(13rem, 15rem) minmax(0, 1fr);
-  gap: 2rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+}
+.sv-search-page {
+  max-width: 96rem;
+}
+.sv-browse-intro {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  min-height: 14rem;
+  flex-direction: column;
+  justify-content: end;
+  overflow: hidden;
+  border-radius: 1.5rem;
+  padding: clamp(1.5rem, 4vw, 3rem);
+  background: linear-gradient(125deg, #241a42, #101019 75%);
+  color: #fff;
+}
+.sv-browse-intro::after {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  content: "";
+  background: linear-gradient(90deg, rgb(8 8 15 / 0.94), rgb(8 8 15 / 0.48)), linear-gradient(0deg, rgb(8 8 15 / 0.6), transparent);
+}
+.sv-browse-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.sv-browse-intro p,
+:root[data-theme="light"] .sv-browse-intro,
+:root[data-theme="light"] .sv-browse-intro p {
+  color: #fff !important;
+}
+.sv-browse-intro .sv-overline {
+  color: #c8baff;
+}
+.sv-browse-filterbar {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin: -0.5rem 0 1.5rem;
+}
+.sv-browse-genres {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  gap: 0.5rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.sv-browse-genres button,
+.sv-browse-more {
+  flex: none;
+  min-height: 2.5rem;
+  border: 1px solid var(--sv-border);
+  border-radius: 999px;
+  padding: 0.45rem 1rem;
+  background: var(--sv-surface);
+  color: var(--sv-text);
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.sv-browse-genres button:hover,
+.sv-browse-more:hover,
+.sv-browse-genres button.active {
+  border-color: var(--sv-accent);
+  background: color-mix(in srgb, var(--sv-accent) 16%, var(--sv-surface));
+  color: var(--sv-accent-ink);
+}
+.sv-browse-more {
+  border-radius: 0.75rem;
 }
 .sv-filter-sidebar {
   align-self: start;
@@ -668,9 +744,11 @@ input {
   place-items: center;
   padding: 2rem;
 }
-.sv-filter-trigger,
 .sv-drawer-backdrop {
   display: none;
+}
+.sv-filter-trigger {
+  display: inline-flex;
 }
 .sv-subgenre-tabs {
   display: flex;

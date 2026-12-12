@@ -139,7 +139,7 @@ export function TitlePage() {
   };
   return (
     <main className="sv-public-title mx-auto max-w-[96rem] px-4 pb-20 pt-5 sm:px-8 sm:pt-8 lg:px-12">
-      <div className="title-backdrop relative isolate flex min-h-[540px] items-end overflow-hidden rounded-[1.75rem] border border-white/10 bg-gradient-to-br from-[#362663] to-[#0b0a11] p-7 pb-12 shadow-[0_28px_90px_rgba(0,0,0,.3)] sm:min-h-[620px] sm:p-12 lg:min-h-[660px] lg:p-20">
+      <div className="title-backdrop relative isolate flex min-h-[430px] items-end overflow-hidden rounded-[1.75rem] border border-white/10 bg-gradient-to-br from-[#362663] to-[#0b0a11] p-7 pb-10 shadow-[0_28px_90px_rgba(0,0,0,.3)] sm:min-h-[470px] sm:p-10 lg:min-h-[520px] lg:p-14">
         {(item.backdropFileId ?? item.posterFileId) && (
           <img
             src={imageUrl(
@@ -159,7 +159,7 @@ export function TitlePage() {
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#c1b2ff]">
             {item.type === MediaType.Movie ? t("meta.movie") : t("meta.series")}
           </p>
-          <h1 className="mt-4 text-[clamp(2.8rem,6vw,5.5rem)] font-bold leading-[1.18] tracking-tight break-words">
+          <h1 className="mt-4 text-[clamp(2.4rem,5vw,4.5rem)] font-bold leading-[1.2] tracking-tight break-words">
             {item.title}
           </h1>
           {item.originalTitle && item.originalTitle !== item.title && (

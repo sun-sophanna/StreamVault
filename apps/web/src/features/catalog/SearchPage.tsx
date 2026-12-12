@@ -10,7 +10,7 @@ import {
   useCatalogTrendingSearches,
 } from "./api/hooks";
 import type { CatalogSearchParams } from "./api/catalogApi";
-import { catalogLanguage } from "./catalogUtils";
+import { catalogLanguage, imageUrl } from "./catalogUtils";
 import { PosterGrid, PosterSkeleton } from "./CatalogCards";
 import { CatalogEmpty, CatalogError } from "./CatalogStates";
 import { formatNumber } from "../../lib/formatters";
@@ -313,7 +313,14 @@ export function CatalogSearchPage({
   );
   return (
     <main className="sv-page sv-search-page">
-      <header className="sv-page-intro">
+      <header className={fixedType ? "sv-page-intro sv-browse-intro" : "sv-page-intro"}>
+        {fixedType && (items[0]?.backdropFileId ?? items[0]?.posterFileId) && (
+          <img
+            src={imageUrl((items[0].backdropFileId ?? items[0].posterFileId)!, items[0].backdropFileId ? "image" : "thumbnail")}
+            alt=""
+            className="sv-browse-backdrop"
+          />
+        )}
         <span className="sv-overline">
           {t(fixedType ? "browse.eyebrow" : "search.eyebrow")}
         </span>
@@ -332,7 +339,7 @@ export function CatalogSearchPage({
               : t("search.description")}
         </p>
       </header>
-      <form onSubmit={submit} className="sv-search-page-form">
+      {!fixedType && <form onSubmit={submit} className="sv-search-page-form">
         <input
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
@@ -342,14 +349,28 @@ export function CatalogSearchPage({
         <button type="submit" className="sv-pill sv-pill-accent">
           {t("actions.search")}
         </button>
-      </form>
+      </form>}
+      {fixedType && (
+        <div className="sv-browse-filterbar" aria-label={t("filters.genre")}>
+          <div className="sv-browse-genres">
+            <button type="button" className={!query.genreIds?.length ? "active" : ""}
+              aria-pressed={!query.genreIds?.length} onClick={() => set("genreIds", "")}>{t("filters.any")}</button>
+            {tree.data?.slice(0, 8).map((genre) => (
+              <button key={genre.id} type="button" className={query.genreIds?.includes(genre.id) ? "active" : ""}
+                aria-pressed={query.genreIds?.includes(genre.id) ?? false} onClick={() => toggle("genreIds", genre.id)}>{genre.name}</button>
+            ))}
+          </div>
+          <button type="button" className="sv-browse-more" onClick={() => setDrawer(true)}>
+            {t("filters.title")}{active.length ? ` · ${formatNumber(active.length, lang)}` : ""}
+          </button>
+        </div>
+      )}
       <div className="sv-search-layout">
-        <aside className="sv-filter-sidebar">{filters}</aside>
         <div className="sv-search-results">
           <div className="sv-results-toolbar">
             <button
               type="button"
-              className="sv-pill sv-filter-trigger"
+              className={fixedType ? "hidden" : "sv-pill sv-filter-trigger"}
               onClick={() => setDrawer(true)}
             >
               {t("filters.title")}

@@ -45,7 +45,7 @@ function HeroBanner({ item, title }: { item: CatalogMedia; title?: string }) {
   return (
     <section
       ref={target}
-      className="hero-banner relative isolate min-h-[540px] overflow-hidden rounded-[1.75rem] border border-white/10 bg-gradient-to-br from-[#392965] via-[#171322] to-[#09090d] shadow-[0_28px_90px_rgba(0,0,0,.36)] sm:min-h-[620px] lg:min-h-[680px]"
+      className="hero-banner relative isolate min-h-[420px] overflow-hidden rounded-[1.75rem] border border-white/10 bg-gradient-to-br from-[#392965] via-[#171322] to-[#09090d] shadow-[0_28px_90px_rgba(0,0,0,.36)] sm:min-h-[430px]"
       aria-roledescription={t("hero.carousel")}
     >
       {image && (
@@ -65,7 +65,7 @@ function HeroBanner({ item, title }: { item: CatalogMedia; title?: string }) {
         initial={reduce ? false : { opacity: 0, y: 18 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4 }}
-        className="flex min-h-[540px] max-w-3xl flex-col justify-end p-7 pb-16 sm:min-h-[620px] sm:p-12 sm:pb-20 lg:min-h-[680px] lg:p-20 lg:pb-24"
+        className="flex min-h-[420px] max-w-3xl flex-col justify-end p-7 pb-12 sm:min-h-[430px] sm:p-10 sm:pb-12 lg:p-12"
       >
         <span className="mb-5 w-fit rounded-full border border-white/25 bg-black/30 px-4 py-1.5 text-xs font-bold uppercase tracking-[0.18em] text-[#d1c7ff] backdrop-blur">
           {title || t("hero.featured")}
@@ -77,7 +77,7 @@ function HeroBanner({ item, title }: { item: CatalogMedia; title?: string }) {
             className="mb-4 max-h-36 max-w-[min(80vw,28rem)] object-contain object-left"
           />
         ) : (
-          <h1 className="max-w-2xl text-[clamp(2.8rem,6vw,5.5rem)] font-bold leading-[1.18] tracking-tight break-words">
+          <h1 className="max-w-2xl text-[clamp(2.4rem,5vw,4.5rem)] font-bold leading-[1.2] tracking-tight break-words">
             {item.title}
           </h1>
         )}
@@ -93,7 +93,7 @@ function HeroBanner({ item, title }: { item: CatalogMedia; title?: string }) {
           )}
         </div>
         {detail.data?.genres.length ? (
-          <div className="mt-3 flex flex-wrap gap-2">
+          <div className="mt-3 hidden flex-wrap gap-2 sm:flex">
             {detail.data.genres.slice(0, 3).map((genre) => (
               <Link
                 key={genre.id}
@@ -105,10 +105,10 @@ function HeroBanner({ item, title }: { item: CatalogMedia; title?: string }) {
             ))}
           </div>
         ) : null}
-        <p className="mt-6 line-clamp-3 max-w-xl text-base leading-[1.7] text-zinc-200 sm:text-lg">
+        <p className="mt-4 hidden max-w-xl text-sm leading-[1.7] text-zinc-200 sm:line-clamp-2 sm:text-base">
           {item.description}
         </p>
-        <div className="mt-9 flex flex-wrap gap-3">
+        <div className="mt-6 flex flex-wrap gap-3">
           <Link
             to={`/watch/${encodeURIComponent(item.slug)}`}
             className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-[#6d4aff] px-7 py-3 font-semibold text-white shadow-lg shadow-[#6d4aff]/25 transition hover:-translate-y-0.5 hover:bg-[#8062ff]"
@@ -288,10 +288,10 @@ export function CatalogHomePage() {
   const canManage =
     user?.role === UserRole.Admin || user?.role === UserRole.Editor;
   return (
-    <main className="sv-public-home mx-auto max-w-[96rem] space-y-14 px-4 py-5 sm:space-y-16 sm:px-8 sm:py-8 lg:space-y-20 lg:px-12">
+    <main className="sv-public-home mx-auto max-w-[96rem] space-y-10 px-4 py-5 sm:space-y-12 sm:px-8 sm:py-7 lg:space-y-14 lg:px-12">
       {home.isPending ? (
         <>
-          <div className="h-[540px] animate-pulse rounded-[1.75rem] bg-foreground/10 sm:h-[620px] lg:h-[680px]" />
+          <div className="h-[420px] animate-pulse rounded-[1.75rem] bg-foreground/10 sm:h-[430px]" />
           <PosterSkeleton />
         </>
       ) : home.isError ? (
