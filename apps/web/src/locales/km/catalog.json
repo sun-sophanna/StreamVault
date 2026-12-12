@@ -116,6 +116,17 @@
     }
   },
   "detail": {
+    "breadcrumb": "ទីតាំងទំព័រ",
+    "home": "ទំព័រដើម",
+    "watchNow": "មើលឥឡូវ",
+    "released": "ឆ្នាំចេញផ្សាយ",
+    "duration": "រយៈពេល",
+    "country": "ប្រទេស",
+    "language": "ភាសា",
+    "studio": "ស្ទូឌីយោ",
+    "genres": "ប្រភេទ",
+    "cast": "តួសម្តែង",
+    "unknown": "—",
     "episodes": "ភាគ",
     "season": "រដូវកាល {{number}}",
     "minutes": "{{number}} នាទី",

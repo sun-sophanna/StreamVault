@@ -1,6 +1,6 @@
 import { MediaType } from "@streamvault/shared";
 import { useTranslation } from "react-i18next";
-import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useEffect, useState } from "react";
 import useEmblaCarousel from "embla-carousel-react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
@@ -22,6 +22,7 @@ import type { CatalogDetail } from "./api/catalogApi";
 import { catalogLanguage, imageUrl } from "./catalogUtils";
 import { CatalogError } from "./CatalogStates";
 import { PosterRow } from "./CatalogCards";
+import { TitleHero } from "./TitleHero";
 
 function ScreenshotGallery({ images }: { images: CatalogDetail["gallery"] }) {
   const { t } = useTranslation("catalog");
@@ -100,6 +101,7 @@ export function TitlePage() {
   const favorites = useFavorites(lang, Boolean(user));
   const toggle = useToggleFavorite();
   const [seasonId, setSeasonId] = useState("");
+  const [castViewport, castCarousel] = useEmblaCarousel({ align: "start", containScroll: "trimSnaps" });
   const [trailerSrc, setTrailerSrc] = useState<string | null>(null);
   const trailerToken = useStreamToken();
   const item = detail.data;
@@ -139,140 +141,20 @@ export function TitlePage() {
   };
   return (
     <main className="sv-public-title mx-auto max-w-[96rem] px-4 pb-20 pt-5 sm:px-8 sm:pt-8 lg:px-12">
-      <div className="title-backdrop relative isolate flex min-h-[430px] items-end overflow-hidden rounded-[1.75rem] border border-white/10 bg-gradient-to-br from-[#362663] to-[#0b0a11] p-7 pb-10 shadow-[0_28px_90px_rgba(0,0,0,.3)] sm:min-h-[470px] sm:p-10 lg:min-h-[520px] lg:p-14">
-        {(item.backdropFileId ?? item.posterFileId) && (
-          <img
-            src={imageUrl(
-              (item.backdropFileId ?? item.posterFileId)!,
-              item.backdropFileId ? "image" : "thumbnail",
-            )}
-            alt=""
-            className="absolute inset-0 -z-20 h-full w-full object-cover opacity-85"
-          />
-        )}
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 -z-10 bg-gradient-to-r from-[#09090d]/95 via-[#09090d]/60 to-transparent"
-        />
-        <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-t from-[#09090d]/80 via-transparent to-transparent" />
-        <div className="max-w-3xl">
-          <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#c1b2ff]">
-            {item.type === MediaType.Movie ? t("meta.movie") : t("meta.series")}
-          </p>
-          <h1 className="mt-4 text-[clamp(2.4rem,5vw,4.5rem)] font-bold leading-[1.2] tracking-tight break-words">
-            {item.title}
-          </h1>
-          {item.originalTitle && item.originalTitle !== item.title && (
-            <p className="mt-2 text-sm text-zinc-200">{item.originalTitle}</p>
-          )}
-          <div className="mt-4 flex flex-wrap gap-3 text-sm text-zinc-200">
-            {item.year && <span>{formatNumber(item.year, lang)}</span>}
-            {item.rating !== null && (
-              <span>★ {formatNumber(item.rating, lang)}</span>
-            )}
-            {item.runtimeMinutes && (
-              <span>
-                {t("detail.minutes", {
-                  number: formatNumber(item.runtimeMinutes, lang),
-                })}
-              </span>
-            )}
-            {item.qualityBadges?.map((badge) => (
-              <span key={badge} className="sv-title-badge">
-                {badge}
-              </span>
-            ))}
-            {item.ageRating && (
-              <span className="sv-title-badge">{item.ageRating}</span>
-            )}
-            {item.genres.map((genre) => (
-              <Link
-                key={genre.id}
-                to={`/search?genreIds=${encodeURIComponent(genre.id)}`}
-                className="rounded-full bg-white/10 px-3 py-0.5 hover:bg-white/20"
-              >
-                {genre.name}
-              </Link>
-            ))}
-          </div>
-          <p className="mt-6 max-w-2xl whitespace-pre-line text-base text-zinc-200 leading-[1.75] sm:text-lg">
-            {item.description}
-          </p>
-          <div className="mt-9 flex flex-wrap gap-3">
-            <button
-              type="button"
-              onClick={() => play()}
-              disabled={!playFile}
-              className="min-h-12 rounded-xl bg-[#6d4aff] px-7 py-3 font-semibold hover:bg-[#8062ff] disabled:opacity-50"
-            >
-              ▶ {t("actions.play")}
-            </button>
-            {(item.trailerUrl || item.trailerFileId) && (
-              <button
-                type="button"
-                className="sv-pill sv-trailer-button"
-                onClick={() => {
-                  if (item.trailerUrl) setTrailerSrc(item.trailerUrl);
-                  else if (item.trailerFileId)
-                    trailerToken.mutate(item.trailerFileId, {
-                      onSuccess: (result) => setTrailerSrc(result.url),
-                    });
-                }}
-                disabled={trailerToken.isPending}
-              >
-                {t("detail.trailer")}
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                if (!user) {
-                  navigate("/login", { state: { from: location.pathname } });
-                  return;
-                }
-                toggle.mutate(item.id, {
-                  onSuccess: () => toast.success(t(isFavorite ? "actions.removeList" : "actions.addList")),
-                  onError: () => toast.error(t("states.error")),
-                });
-              }}
-              disabled={toggle.isPending}
-              className="min-h-12 rounded-xl border border-white/25 bg-white/10 px-7 py-3 font-semibold backdrop-blur hover:bg-white/20"
-            >
-              {isFavorite ? t("actions.removeList") : t("actions.addList")}
-            </button>
-          </div>
-        </div>
-      </div>
-      {item.people.length > 0 && (
-        <section className="sv-title-section">
-          <h2>{t("detail.castCrew")}</h2>
-          <div className="sv-people-row">
-            {item.people.map((credit) => (
-              <div
-                key={`${credit.person.id}-${credit.role}`}
-                className="sv-person-card"
-              >
-                {credit.person.photoFileId ? (
-                  <img
-                    src={imageUrl(credit.person.photoFileId, "thumbnail")}
-                    alt=""
-                    loading="lazy"
-                  />
-                ) : (
-                  <span aria-hidden="true">◉</span>
-                )}
-                <strong>{credit.person.name}</strong>
-                <small>
-                  {credit.characterName ||
-                    t(
-                      `detail.roles.${credit.role as "actor" | "director" | "writer"}`,
-                    )}
-                </small>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
+      <TitleHero item={item} lang={lang} canWatch={Boolean(playFile)}
+        trailerPending={trailerToken.isPending} favoritePending={toggle.isPending} isFavorite={isFavorite}
+        onWatch={() => play()} onTrailer={() => {
+          if (item.trailerUrl) setTrailerSrc(item.trailerUrl);
+          else if (item.trailerFileId) trailerToken.mutate(item.trailerFileId, {
+            onSuccess: (result) => setTrailerSrc(result.url),
+          });
+        }} onFavorite={() => {
+          if (!user) { navigate("/login", { state: { from: location.pathname } }); return; }
+          toggle.mutate(item.id, {
+            onSuccess: () => toast.success(t(isFavorite ? "actions.removeList" : "actions.addList")),
+            onError: () => toast.error(t("states.error")),
+          });
+        }} />
       <ScreenshotGallery
         images={item.gallery.filter(
           (image) => image.kind === "screenshot" || image.kind === "backdrop",
@@ -358,6 +240,41 @@ export function TitlePage() {
           ) : (
             <p className="mt-5 text-zinc-400">{t("detail.noEpisodes")}</p>
           )}
+        </section>
+      )}
+      {item.people.length > 0 && (
+        <section className="sv-title-section">
+          <div className="sv-section-header"><h2>{t("detail.castCrew")}</h2>
+            <div className="sv-row-arrows">
+              <button type="button" onClick={() => castCarousel?.scrollPrev()} aria-label={t("rows.scrollBack")}><ChevronLeft size={18} /></button>
+              <button type="button" onClick={() => castCarousel?.scrollNext()} aria-label={t("rows.scrollForward")}><ChevronRight size={18} /></button>
+            </div>
+          </div>
+          <div ref={castViewport} className="overflow-hidden"><div className="sv-people-row">
+            {item.people.map((credit) => (
+              <div
+                key={`${credit.person.id}-${credit.role}`}
+                className="sv-person-card"
+              >
+                {credit.person.photoFileId ? (
+                  <img
+                    src={imageUrl(credit.person.photoFileId, "thumbnail")}
+                    alt=""
+                    loading="lazy"
+                  />
+                ) : (
+                  <span aria-hidden="true">◉</span>
+                )}
+                <strong>{credit.person.name}</strong>
+                <small>
+                  {credit.characterName ||
+                    t(
+                      `detail.roles.${credit.role as "actor" | "director" | "writer"}`,
+                    )}
+                </small>
+              </div>
+            ))}
+          </div></div>
         </section>
       )}
       {similar.data?.pages[0]?.items && (
