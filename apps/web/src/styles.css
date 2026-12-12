@@ -2112,6 +2112,7 @@ input {
   color: var(--sv-text);
 }
 .sv-nav-square:hover { background: var(--sv-surface-raised); border-color: var(--sv-accent); }
+.sv-public-shell .sv-mobile-trigger { display: none; }
 .sv-nav-list, .sv-nav-login {
   display: inline-flex;
   align-items: center;
