@@ -1,6 +1,40 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
+import { ImageIcon, Video } from "lucide-react";
+import { ConfirmDialog } from "../../components/admin/ConfirmDialog";
+import { EmptyState } from "../../components/admin/EmptyState";
+import { FileThumbnail } from "../../components/admin/FileThumbnail";
+import { FormSection } from "../../components/admin/FormSection";
+import { PageHeader } from "../../components/admin/PageHeader";
+import { Alert, AlertDescription } from "../../components/ui/alert";
+import { Badge } from "../../components/ui/badge";
+import { Button } from "../../components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "../../components/ui/card";
+import { Checkbox } from "../../components/ui/checkbox";
+import { Input } from "../../components/ui/input";
+import { Label } from "../../components/ui/label";
+import { Progress } from "../../components/ui/progress";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../../components/ui/select";
+import { Skeleton } from "../../components/ui/skeleton";
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "../../components/ui/tabs";
+import { ToggleGroup, ToggleGroupItem } from "../../components/ui/toggle-group";
 import { formatDate, formatNumber } from "../../lib/formatters";
 import type { SupportedLanguage } from "../../i18n";
 import {
@@ -17,38 +51,37 @@ import {
 } from "./api/hooks";
 import type { ScanItem, ScanParams } from "./api/importApi";
 
-type Tab = "connect" | "scan" | "inbox";
-const field =
-  "w-full rounded-xl border border-white/10 bg-[#17151f] px-4 py-3 text-white outline-none focus:border-[#6d4aff]";
-const button =
-  "rounded-full bg-[#6d4aff] px-5 py-2.5 font-semibold text-white hover:bg-[#8062ff] disabled:cursor-not-allowed disabled:opacity-50";
-const secondary =
-  "rounded-full border border-white/15 px-5 py-2.5 font-semibold hover:bg-white/10 disabled:opacity-50";
-const card = "rounded-2xl border border-white/10 bg-white/[0.045] p-5";
-
-function languageOf(language: string): SupportedLanguage {
-  return language.startsWith("en") ? "en" : "km";
-}
-function sizeOf(bytes: number, language: SupportedLanguage): string {
-  const unit = bytes >= 1024 ** 3 ? "GB" : bytes >= 1024 ** 2 ? "MB" : "KB";
-  const divisor = unit === "GB" ? 1024 ** 3 : unit === "MB" ? 1024 ** 2 : 1024;
-  return `${formatNumber(Math.round((bytes / divisor) * 10) / 10, language)} ${unit}`;
-}
+const languageOf = (language: string): SupportedLanguage =>
+  language.startsWith("en") ? "en" : "km";
+const sizeOf = (
+  bytes: number,
+  language: SupportedLanguage,
+  units: { gb: string; mb: string; kb: string },
+) => {
+  const scale =
+    bytes >= 1024 ** 3 ? 1024 ** 3 : bytes >= 1024 ** 2 ? 1024 ** 2 : 1024;
+  const unit =
+    scale === 1024 ** 3 ? units.gb : scale === 1024 ** 2 ? units.mb : units.kb;
+  return `${formatNumber(Math.round((bytes / scale) * 10) / 10, language)} ${unit}`;
+};
 
 function ScanThumbnail({ source, item }: { source: string; item: ScanItem }) {
   const { data } = useThumbnailQuery(source, item.messageId);
   return (
-    <div className="flex h-36 items-center justify-center overflow-hidden rounded-xl bg-[#211b35]">
+    <div className="flex h-36 items-center justify-center overflow-hidden rounded-lg bg-muted">
       {data ? (
         <img
           src={data}
           alt={item.fileName}
-          className="h-full w-full object-cover"
+          className="size-full object-cover"
         />
+      ) : item.type === "video" ? (
+        <Video className="size-8 text-muted-foreground" aria-hidden="true" />
       ) : (
-        <span className="text-3xl text-[#a99aff]">
-          {item.type === "video" ? "▶" : "▧"}
-        </span>
+        <ImageIcon
+          className="size-8 text-muted-foreground"
+          aria-hidden="true"
+        />
       )}
     </div>
   );
@@ -75,39 +108,41 @@ function JobRow({ id }: { id: string }) {
             ? "import.statusDelayed"
             : "import.statusWaiting";
   return (
-    <div className={card}>
-      <div className="flex justify-between gap-4">
-        <span className="font-semibold">
-          {t("import.job")} {id.slice(0, 8)}
-        </span>
-        <span className="text-[#a99aff]">{t(statusKey)}</span>
-      </div>
-      <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/10">
-        <div
-          className="h-full rounded-full bg-[#6d4aff]"
-          style={{ width: `${percent}%` }}
-        />
-      </div>
-      {progress && (
-        <p className="mt-2 text-sm text-zinc-400">
-          {t("import.jobCounts", {
-            processed: formatNumber(
-              progress.processed,
-              languageOf(i18n.language),
-            ),
-            total: formatNumber(progress.total, languageOf(i18n.language)),
-            imported: formatNumber(
-              progress.imported,
-              languageOf(i18n.language),
-            ),
-            skipped: formatNumber(progress.skipped, languageOf(i18n.language)),
-          })}
-        </p>
-      )}
-      {job.isError && (
-        <p className="mt-2 text-sm text-red-300">{t("import.jobError")}</p>
-      )}
-    </div>
+    <Card>
+      <CardContent className="space-y-3 pt-5">
+        <div className="flex justify-between gap-4">
+          <span className="font-semibold">
+            {t("import.job")} {id.slice(0, 8)}
+          </span>
+          <Badge variant="secondary">{t(statusKey)}</Badge>
+        </div>
+        <Progress value={percent} aria-label={t("import.job")} />
+        {progress && (
+          <p className="text-sm text-muted-foreground">
+            {t("import.jobCounts", {
+              processed: formatNumber(
+                progress.processed,
+                languageOf(i18n.language),
+              ),
+              total: formatNumber(progress.total, languageOf(i18n.language)),
+              imported: formatNumber(
+                progress.imported,
+                languageOf(i18n.language),
+              ),
+              skipped: formatNumber(
+                progress.skipped,
+                languageOf(i18n.language),
+              ),
+            })}
+          </p>
+        )}
+        {job.isError && (
+          <p role="alert" className="text-sm text-destructive">
+            {t("import.jobError")}
+          </p>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 
@@ -120,85 +155,100 @@ function ConnectTab() {
   const botName = import.meta.env.VITE_TELEGRAM_BOT_USERNAME as
     string | undefined;
   return (
-    <section className="grid gap-6 lg:grid-cols-[1.2fr_0.8fr]">
-      <div className={card}>
-        <h2 className="text-2xl font-semibold">{t("import.connectTitle")}</h2>
-        <p className="mt-2 text-zinc-400">{t("import.connectBody")}</p>
-        <div className="mt-6 flex items-center gap-3">
-          <span
-            className={`h-2.5 w-2.5 rounded-full ${status.data?.linked ? "bg-emerald-400" : "bg-zinc-500"}`}
-          />
-          <span>
-            {status.data?.linked ? t("import.linked") : t("import.notLinked")}
-          </span>
-        </div>
-        {status.data?.linkedAt && (
-          <p className="mt-1 text-sm text-zinc-500">
-            {formatDate(
-              new Date(status.data.linkedAt),
-              languageOf(i18n.language),
-            )}
+    <div className="grid gap-4 lg:grid-cols-[1.2fr_0.8fr]">
+      <Card>
+        <CardHeader>
+          <CardTitle>{t("import.connectTitle")}</CardTitle>
+          <p className="text-sm text-muted-foreground">
+            {t("import.connectBody")}
           </p>
-        )}
-        <button
-          className={`${button} mt-7`}
-          disabled={code.isPending}
-          onClick={() => code.mutate()}
-        >
-          {t("import.createCode")}
-        </button>
-        {code.isError && (
-          <p className="mt-3 text-sm text-red-300">{t("import.codeError")}</p>
-        )}
-        {code.data && (
-          <div className="mt-6 rounded-2xl border border-[#6d4aff]/40 bg-[#6d4aff]/10 p-5">
-            <p className="text-sm text-zinc-300">{t("import.sendCommand")}</p>
-            <div className="mt-3 flex flex-wrap items-center gap-3">
-              <code className="rounded-xl bg-black/30 px-4 py-3 text-lg text-white">
-                {command}
-              </code>
-              <button
-                className={secondary}
-                onClick={() => {
-                  void navigator.clipboard
-                    .writeText(command)
-                    .then(() => setCopied(true));
-                }}
-              >
-                {copied ? t("import.copied") : t("import.copy")}
-              </button>
-            </div>
-            <p className="mt-3 text-sm text-zinc-400">
-              {t("import.codeExpires", {
-                date: formatDate(
-                  new Date(code.data.expiresAt),
-                  languageOf(i18n.language),
-                ),
-              })}
-            </p>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex items-center gap-2">
+            <span
+              className={`size-2.5 rounded-full ${status.data?.linked ? "bg-emerald-500" : "bg-muted-foreground"}`}
+              aria-hidden="true"
+            />
+            {status.data?.linked ? t("import.linked") : t("import.notLinked")}
           </div>
-        )}
-      </div>
-      <div className={card}>
-        <h3 className="text-lg font-semibold">{t("import.howToForward")}</h3>
-        <p className="mt-3 text-zinc-400">{t("import.forwardHelp")}</p>
-        {botName && (
-          <a
-            className="mt-5 inline-block text-[#a99aff] underline"
-            href={`https://t.me/${botName.replace(/^@/, "")}`}
-            target="_blank"
-            rel="noreferrer"
-          >
-            @{botName.replace(/^@/, "")}
-          </a>
-        )}
-      </div>
-    </section>
+          {status.data?.linkedAt && (
+            <p className="text-sm text-muted-foreground">
+              {formatDate(
+                new Date(status.data.linkedAt),
+                languageOf(i18n.language),
+              )}
+            </p>
+          )}
+          <Button disabled={code.isPending} onClick={() => code.mutate()}>
+            {t("import.createCode")}
+          </Button>
+          {code.isError && (
+            <p role="alert" className="text-sm text-destructive">
+              {t("import.codeError")}
+            </p>
+          )}
+          {code.data && (
+            <div className="space-y-3 rounded-lg border bg-muted/30 p-4">
+              <p className="text-sm">{t("import.sendCommand")}</p>
+              <div className="flex flex-wrap items-center gap-3">
+                <code className="rounded-lg bg-muted px-3 py-2 text-base">
+                  {command}
+                </code>
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    void navigator.clipboard
+                      .writeText(command)
+                      .then(() => setCopied(true));
+                  }}
+                >
+                  {copied ? t("import.copied") : t("import.copy")}
+                </Button>
+              </div>
+              <p className="text-sm text-muted-foreground">
+                {t("import.codeExpires", {
+                  date: formatDate(
+                    new Date(code.data.expiresAt),
+                    languageOf(i18n.language),
+                  ),
+                })}
+              </p>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>{t("import.howToForward")}</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <p className="text-sm text-muted-foreground">
+            {t("import.forwardHelp")}
+          </p>
+          {botName && (
+            <a
+              className="text-primary underline"
+              href={`https://t.me/${botName.replace(/^@/, "")}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              @{botName.replace(/^@/, "")}
+            </a>
+          )}
+        </CardContent>
+      </Card>
+    </div>
   );
 }
 
 function ScanTab() {
   const { t, i18n } = useTranslation("admin");
+  const language = languageOf(i18n.language);
+  const units = {
+    gb: t("files.unitGb"),
+    mb: t("files.unitMb"),
+    kb: t("files.unitKb"),
+  };
   const [source, setSource] = useState("");
   const [type, setType] = useState<"" | "video" | "image">("");
   const [minSize, setMinSize] = useState("");
@@ -234,115 +284,112 @@ function ScanTab() {
     setSelected((old) =>
       old.includes(id) ? old.filter((item) => item !== id) : [...old, id],
     );
+  const runScan = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!source.trim()) return;
+    setSelected([]);
+    setParams({
+      source: source.trim(),
+      type: type || undefined,
+      minSize: minSize ? Math.round(Number(minSize) * 1024 * 1024) : undefined,
+      fromDate: fromDate ? `${fromDate}T00:00:00Z` : undefined,
+      toDate: toDate ? `${toDate}T23:59:59Z` : undefined,
+    });
+  };
   return (
-    <div className="space-y-7">
-      <form
-        className={card}
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!source.trim()) return;
-          setSelected([]);
-          setParams({
-            source: source.trim(),
-            type: type || undefined,
-            minSize: minSize
-              ? Math.round(Number(minSize) * 1024 * 1024)
-              : undefined,
-            fromDate: fromDate ? `${fromDate}T00:00:00Z` : undefined,
-            toDate: toDate ? `${toDate}T23:59:59Z` : undefined,
-          });
-        }}
-      >
-        <h2 className="text-2xl font-semibold">{t("import.scanTitle")}</h2>
-        <p className="mt-2 text-zinc-400">{t("import.scanBody")}</p>
-        <div className="mt-5 grid gap-4 md:grid-cols-2 lg:grid-cols-5">
-          <label className="lg:col-span-2">
-            <span className="mb-1 block text-sm text-zinc-300">
-              {t("import.channel")}
-            </span>
-            <input
-              className={field}
-              value={source}
-              onChange={(event) => setSource(event.target.value)}
-              placeholder={t("import.channelPlaceholder")}
-              required
-            />
-          </label>
-          <label>
-            <span className="mb-1 block text-sm text-zinc-300">
-              {t("import.type")}
-            </span>
-            <select
-              className={field}
-              value={type}
-              onChange={(event) => setType(event.target.value as typeof type)}
-            >
-              <option value="">{t("import.allTypes")}</option>
-              <option value="video">{t("import.video")}</option>
-              <option value="image">{t("import.image")}</option>
-            </select>
-          </label>
-          <label>
-            <span className="mb-1 block text-sm text-zinc-300">
-              {t("import.minSize")}
-            </span>
-            <input
-              className={field}
-              type="number"
-              min="0"
-              value={minSize}
-              onChange={(event) => setMinSize(event.target.value)}
-            />
-          </label>
-          <div className="flex items-end">
-            <button className={`${button} w-full`} disabled={scan.isFetching}>
+    <div className="space-y-6">
+      <form onSubmit={runScan}>
+        <FormSection
+          title={t("import.scanTitle")}
+          description={t("import.scanBody")}
+          actions={
+            <Button type="submit" disabled={scan.isFetching}>
               {t("import.scan")}
-            </button>
+            </Button>
+          }
+        >
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+            <div className="space-y-2 xl:col-span-2">
+              <Label htmlFor="import-source">{t("import.channel")}</Label>
+              <Input
+                id="import-source"
+                value={source}
+                onChange={(event) => setSource(event.target.value)}
+                placeholder={t("import.channelPlaceholder")}
+                required
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="import-type">{t("import.type")}</Label>
+              <Select
+                value={type || "all"}
+                onValueChange={(value) =>
+                  setType(value === "video" || value === "image" ? value : "")
+                }
+              >
+                <SelectTrigger id="import-type">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">{t("import.allTypes")}</SelectItem>
+                  <SelectItem value="video">{t("import.video")}</SelectItem>
+                  <SelectItem value="image">{t("import.image")}</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="import-min-size">{t("import.minSize")}</Label>
+              <Input
+                id="import-min-size"
+                type="number"
+                min="0"
+                value={minSize}
+                onChange={(event) => setMinSize(event.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="import-from-date">{t("import.fromDate")}</Label>
+              <Input
+                id="import-from-date"
+                type="date"
+                value={fromDate}
+                onChange={(event) => setFromDate(event.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="import-to-date">{t("import.toDate")}</Label>
+              <Input
+                id="import-to-date"
+                type="date"
+                value={toDate}
+                onChange={(event) => setToDate(event.target.value)}
+              />
+            </div>
           </div>
-          <label>
-            <span className="mb-1 block text-sm text-zinc-300">
-              {t("import.fromDate")}
-            </span>
-            <input
-              className={field}
-              type="date"
-              value={fromDate}
-              onChange={(event) => setFromDate(event.target.value)}
-            />
-          </label>
-          <label>
-            <span className="mb-1 block text-sm text-zinc-300">
-              {t("import.toDate")}
-            </span>
-            <input
-              className={field}
-              type="date"
-              value={toDate}
-              onChange={(event) => setToDate(event.target.value)}
-            />
-          </label>
-        </div>
+        </FormSection>
       </form>
       {scan.isError && (
-        <p className="rounded-xl border border-red-400/30 bg-red-400/10 p-4 text-red-200">
-          {t("import.scanError")}
-        </p>
+        <Alert role="alert">
+          <AlertDescription>{t("import.scanError")}</AlertDescription>
+        </Alert>
       )}
       {params && (
-        <section>
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-xl font-semibold">{t("import.results")}</h2>
-            <div className="flex gap-2">
-              <button
-                className={secondary}
+            <div className="flex flex-wrap gap-2">
+              <Button
+                size="sm"
+                variant="outline"
                 onClick={() =>
                   setSelected(available.map((item) => item.messageId))
                 }
               >
                 {t("import.selectAll")}
-              </button>
-              <button
-                className={secondary}
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
                 onClick={() =>
                   setSelected((old) => [
                     ...new Set([
@@ -355,136 +402,157 @@ function ScanTab() {
                 }
               >
                 {t("import.selectPage")}
-              </button>
-              <button className={secondary} onClick={() => setSelected([])}>
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setSelected([])}>
                 {t("import.clear")}
-              </button>
+              </Button>
             </div>
           </div>
-          {scan.isLoading && (
-            <p className="text-zinc-400">{t("import.loading")}</p>
+          {scan.isLoading ? (
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              {Array.from({ length: 4 }, (_, index) => (
+                <Skeleton key={index} className="h-56" />
+              ))}
+            </div>
+          ) : !items.length ? (
+            <EmptyState title={t("import.noResults")} />
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              {items.map((item) => (
+                <Card
+                  key={item.messageId}
+                  className="cursor-pointer"
+                  onClick={() => {
+                    if (!item.alreadyImported) toggle(item.messageId);
+                  }}
+                >
+                  <CardContent className="space-y-3 pt-4">
+                    <ScanThumbnail source={params.source} item={item} />
+                    <div className="flex items-start gap-3">
+                      <Checkbox
+                        aria-label={item.fileName}
+                        disabled={item.alreadyImported}
+                        checked={selectedSet.has(item.messageId)}
+                        onCheckedChange={() => toggle(item.messageId)}
+                        onClick={(event) => event.stopPropagation()}
+                      />
+                      <div className="min-w-0">
+                        <p
+                          className="break-words font-medium"
+                          title={item.fileName}
+                        >
+                          {item.fileName}
+                        </p>
+                        <p className="text-sm text-muted-foreground">
+                          {sizeOf(item.size, language, units)}
+                          {item.durationSec
+                            ? ` · ${t("import.duration", { seconds: formatNumber(item.durationSec, language) })}`
+                            : ""}
+                        </p>
+                        {item.alreadyImported && (
+                          <Badge variant="secondary" className="mt-2">
+                            {t("import.alreadyImported")}
+                          </Badge>
+                        )}
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
           )}
-          {!scan.isLoading && !items.length && (
-            <p className="text-zinc-400">{t("import.noResults")}</p>
-          )}
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {items.map((item) => (
-              <label key={item.messageId} className={`${card} cursor-pointer`}>
-                <ScanThumbnail source={params.source} item={item} />
-                <div className="mt-3 flex items-start gap-3">
-                  <input
-                    type="checkbox"
-                    className="mt-1 accent-[#6d4aff]"
-                    disabled={item.alreadyImported}
-                    checked={selectedSet.has(item.messageId)}
-                    onChange={() => toggle(item.messageId)}
-                  />
-                  <div className="min-w-0">
-                    <p
-                      className="break-words font-semibold"
-                      title={item.fileName}
-                    >
-                      {item.fileName}
-                    </p>
-                    <p className="text-sm text-zinc-400">
-                      {sizeOf(item.size, languageOf(i18n.language))}
-                      {item.durationSec
-                        ? ` · ${t("import.duration", { seconds: formatNumber(item.durationSec, languageOf(i18n.language)) })}`
-                        : ""}
-                    </p>
-                    {item.alreadyImported && (
-                      <span className="mt-2 inline-block rounded-full bg-[#6d4aff]/20 px-3 py-1 text-xs text-[#b6a9ff]">
-                        {t("import.alreadyImported")}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </label>
-            ))}
-          </div>
           {scan.hasNextPage && (
             <div ref={loadMoreRef}>
-              <button
-                className={`${secondary} mt-5`}
+              <Button
+                variant="outline"
                 disabled={scan.isFetchingNextPage}
                 onClick={() => void scan.fetchNextPage()}
               >
                 {scan.isFetchingNextPage
                   ? t("import.loading")
                   : t("import.loadMore")}
-              </button>
+              </Button>
             </div>
           )}
         </section>
       )}
-      <section className={card}>
-        <h2 className="text-xl font-semibold">{t("import.importPanel")}</h2>
-        <p className="mt-1 text-zinc-400">
-          {t("import.selectedCount", { count: selected.length })}
-        </p>
-        <div className="mt-5 grid gap-4 md:grid-cols-2">
-          <label>
-            <span className="mb-1 block text-sm">
+      <FormSection
+        title={t("import.importPanel")}
+        description={t("import.selectedCount", { count: selected.length })}
+        actions={
+          <Button
+            disabled={!params || !selected.length || start.isPending}
+            onClick={() => {
+              if (!params) return;
+              start.mutate(
+                {
+                  source: params.source,
+                  messageIds: selected,
+                  folderId: folderId || null,
+                  mode,
+                },
+                {
+                  onSuccess: (result) => {
+                    setJobs((old) => [result.id, ...old]);
+                    setSelected([]);
+                  },
+                },
+              );
+            }}
+          >
+            {t("import.start")}
+          </Button>
+        }
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-2">
+            <Label htmlFor="import-destination">
               {t("import.destination")}
-            </span>
-            <select
-              className={field}
-              value={folderId}
-              onChange={(event) => setFolderId(event.target.value)}
+            </Label>
+            <Select
+              value={folderId || "root"}
+              onValueChange={(value) =>
+                setFolderId(value === "root" ? "" : (value ?? ""))
+              }
             >
-              <option value="">{t("import.rootFolder")}</option>
-              {folders.data?.map((folder) => (
-                <option value={folder.id} key={folder.id}>
-                  {folder.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <div>
-            <span className="mb-1 block text-sm">{t("import.mode")}</span>
-            <div className="flex gap-2">
-              {(["copy", "reference"] as const).map((value) => (
-                <button
-                  key={value}
-                  className={mode === value ? button : secondary}
-                  onClick={() => setMode(value)}
-                >
-                  {t(`import.${value}`)}
-                </button>
-              ))}
-            </div>
+              <SelectTrigger id="import-destination">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="root">{t("import.rootFolder")}</SelectItem>
+                {folders.data?.map((folder) => (
+                  <SelectItem key={folder.id} value={folder.id}>
+                    {folder.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-2">
+            <Label>{t("import.mode")}</Label>
+            <ToggleGroup
+              value={[mode]}
+              onValueChange={(value) =>
+                setMode(value.includes("reference") ? "reference" : "copy")
+              }
+              aria-label={t("import.mode")}
+            >
+              <ToggleGroupItem value="copy">{t("import.copy")}</ToggleGroupItem>
+              <ToggleGroupItem value="reference">
+                {t("import.reference")}
+              </ToggleGroupItem>
+            </ToggleGroup>
           </div>
         </div>
-        <p className="mt-3 text-sm text-zinc-400">
+        <p className="text-sm text-muted-foreground">
           {t(mode === "copy" ? "import.copyHelp" : "import.referenceHelp")}
         </p>
-        <button
-          className={`${button} mt-5`}
-          disabled={!params || !selected.length || start.isPending}
-          onClick={() => {
-            if (!params) return;
-            start.mutate(
-              {
-                source: params.source,
-                messageIds: selected,
-                folderId: folderId || null,
-                mode,
-              },
-              {
-                onSuccess: (result) => {
-                  setJobs((old) => [result.id, ...old]);
-                  setSelected([]);
-                },
-              },
-            );
-          }}
-        >
-          {t("import.start")}
-        </button>
         {start.isError && (
-          <p className="mt-2 text-red-300">{t("import.startError")}</p>
+          <p role="alert" className="text-sm text-destructive">
+            {t("import.startError")}
+          </p>
         )}
-      </section>
+      </FormSection>
       {jobs.length > 0 && (
         <section className="space-y-3">
           <h2 className="text-xl font-semibold">{t("import.jobs")}</h2>
@@ -499,6 +567,12 @@ function ScanTab() {
 
 function InboxTab() {
   const { t, i18n } = useTranslation("admin");
+  const language = languageOf(i18n.language);
+  const units = {
+    gb: t("files.unitGb"),
+    mb: t("files.unitMb"),
+    kb: t("files.unitKb"),
+  };
   const [page, setPage] = useState(1);
   const [destinations, setDestinations] = useState<Record<string, string>>({});
   const inbox = useInboxQuery(page);
@@ -507,104 +581,126 @@ function InboxTab() {
   const remove = useDeleteFileMutation();
   return (
     <section className="space-y-4">
-      <div>
-        <h2 className="text-2xl font-semibold">{t("import.inboxTitle")}</h2>
-        <p className="text-zinc-400">{t("import.inboxBody")}</p>
-      </div>
-      {!inbox.data?.items.length && (
-        <p className={card}>{t("import.inboxEmpty")}</p>
-      )}
-      {inbox.data?.items.map((file) => (
-        <div
-          key={file.id}
-          className={`${card} flex flex-wrap items-center gap-4`}
-        >
-          <div className="h-16 w-24 overflow-hidden rounded-lg bg-[#211b35]">
-            {file.mime.startsWith("image/") && (
-              <img
-                src={`${import.meta.env.VITE_API_URL ?? "http://localhost:3000"}/files/${file.id}/image`}
-                alt=""
-                className="h-full w-full object-cover"
+      <PageHeader
+        title={t("import.inboxTitle")}
+        description={t("import.inboxBody")}
+      />
+      {inbox.isPending ? (
+        <Skeleton className="h-48" />
+      ) : inbox.isError ? (
+        <Alert role="alert">
+          <AlertDescription>{t("files.loadError")}</AlertDescription>
+        </Alert>
+      ) : !inbox.data?.items.length ? (
+        <EmptyState title={t("import.inboxEmpty")} />
+      ) : (
+        inbox.data.items.map((file) => (
+          <Card key={file.id}>
+            <CardContent className="flex flex-wrap items-center gap-4 pt-5">
+              <FileThumbnail
+                fileId={file.id}
+                name={file.name}
+                kind={
+                  file.mime.startsWith("image/")
+                    ? "image"
+                    : file.mime.startsWith("video/")
+                      ? "video"
+                      : "file"
+                }
+                className="size-16"
               />
-            )}
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="break-words font-semibold">{file.name}</p>
-            <p className="text-sm text-zinc-400">
-              {sizeOf(Number(file.size), languageOf(i18n.language))} ·{" "}
-              {formatDate(new Date(file.createdAt), languageOf(i18n.language))}
-            </p>
-          </div>
-          <select
-            className={`${field} max-w-52`}
-            aria-label={t("import.destination")}
-            value={destinations[file.id] ?? ""}
-            onChange={(event) =>
-              setDestinations((old) => ({
-                ...old,
-                [file.id]: event.target.value,
-              }))
-            }
-          >
-            <option value="">{t("import.chooseFolder")}</option>
-            {folders.data
-              ?.filter((folder) => folder.name !== "Inbox")
-              .map((folder) => (
-                <option value={folder.id} key={folder.id}>
-                  {folder.name}
-                </option>
-              ))}
-          </select>
-          <button
-            className={secondary}
-            disabled={!destinations[file.id] || move.isPending}
-            onClick={() =>
-              move.mutate({
-                id: file.id,
-                folderId: destinations[file.id] ?? null,
-              })
-            }
-          >
-            {t("import.move")}
-          </button>
-          <Link
-            className={secondary}
-            to={`/admin/media/new?fileId=${encodeURIComponent(file.id)}`}
-          >
-            {t("import.createMovie")}
-          </Link>
-          <button
-            className="rounded-full border border-red-400/30 px-5 py-2.5 text-red-200 hover:bg-red-400/10"
-            disabled={remove.isPending}
-            onClick={() => {
-              if (window.confirm(t("import.deleteConfirm")))
-                remove.mutate(file.id);
-            }}
-          >
-            {t("import.delete")}
-          </button>
-        </div>
-      ))}
+              <div className="min-w-0 flex-1">
+                <p className="break-words font-medium">{file.name}</p>
+                <p className="text-sm text-muted-foreground">
+                  {sizeOf(Number(file.size), language, units)} ·{" "}
+                  {formatDate(new Date(file.createdAt), language)}
+                </p>
+              </div>
+              <Select
+                value={destinations[file.id] ?? "choose"}
+                onValueChange={(value) =>
+                  setDestinations((old) => ({
+                    ...old,
+                    [file.id]: value === "choose" ? "" : (value ?? ""),
+                  }))
+                }
+              >
+                <SelectTrigger
+                  aria-label={t("import.destination")}
+                  className="min-w-40"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="choose">
+                    {t("import.chooseFolder")}
+                  </SelectItem>
+                  {folders.data
+                    ?.filter((folder) => folder.name !== "Inbox")
+                    .map((folder) => (
+                      <SelectItem key={folder.id} value={folder.id}>
+                        {folder.name}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+              <Button
+                variant="outline"
+                disabled={!destinations[file.id] || move.isPending}
+                onClick={() =>
+                  move.mutate({
+                    id: file.id,
+                    folderId: destinations[file.id] ?? null,
+                  })
+                }
+              >
+                {t("import.move")}
+              </Button>
+              <Button
+                variant="outline"
+                render={
+                  <Link
+                    to={`/admin/media/new?fileId=${encodeURIComponent(file.id)}`}
+                  />
+                }
+              >
+                {t("import.createMovie")}
+              </Button>
+              <ConfirmDialog
+                trigger={
+                  <Button variant="destructive" disabled={remove.isPending}>
+                    {t("import.delete")}
+                  </Button>
+                }
+                title={t("import.delete")}
+                description={t("import.deleteConfirm")}
+                destructive
+                onConfirm={() => remove.mutateAsync(file.id)}
+              />
+            </CardContent>
+          </Card>
+        ))
+      )}
       {inbox.data && inbox.data.pages > 1 && (
         <div className="flex items-center gap-3">
-          <button
-            className={secondary}
+          <Button
+            variant="outline"
             disabled={page === 1}
             onClick={() => setPage(page - 1)}
           >
             {t("import.previous")}
-          </button>
+          </Button>
           <span>
-            {formatNumber(page, languageOf(i18n.language))} /{" "}
-            {formatNumber(inbox.data.pages, languageOf(i18n.language))}
+            {formatNumber(page, language)} /{" "}
+            {formatNumber(inbox.data.pages, language)}
           </span>
-          <button
-            className={secondary}
+          <Button
+            variant="outline"
             disabled={page >= inbox.data.pages}
             onClick={() => setPage(page + 1)}
           >
             {t("import.next")}
-          </button>
+          </Button>
         </div>
       )}
     </section>
@@ -613,49 +709,33 @@ function InboxTab() {
 
 export function ImportPage() {
   const { t } = useTranslation("admin");
-  const [tab, setTab] = useState<Tab>("connect");
   return (
-    <main className="mx-auto max-w-7xl px-6 py-12 sm:px-8 lg:px-12">
-      <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-xs font-bold tracking-[0.24em] text-[#a99aff]">
-            {t("eyebrow")}
-          </p>
-          <h1 className="mt-2 text-4xl font-semibold">{t("import.title")}</h1>
-          <p className="mt-2 text-zinc-400">{t("import.description")}</p>
-        </div>
-        <Link to="/admin" className={secondary}>
-          {t("import.back")}
-        </Link>
-      </div>
-      <nav
-        className="mb-8 flex flex-wrap gap-2 rounded-2xl border border-white/10 bg-white/5 p-2"
-        aria-label={t("import.tabs")}
-      >
-        {(["connect", "scan", "inbox"] as const).map((value) => (
-          <button
-            key={value}
-            className={tab === value ? button : secondary}
-            aria-current={tab === value ? "page" : undefined}
-            onClick={() => setTab(value)}
-          >
-            {t(
-              value === "connect"
-                ? "import.tabConnect"
-                : value === "scan"
-                  ? "import.tabScan"
-                  : "import.tabInbox",
-            )}
-          </button>
-        ))}
-      </nav>
-      {tab === "connect" ? (
-        <ConnectTab />
-      ) : tab === "scan" ? (
-        <ScanTab />
-      ) : (
-        <InboxTab />
-      )}
+    <main className="sv-admin-page space-y-6">
+      <PageHeader
+        title={t("import.title")}
+        description={t("import.description")}
+        actions={
+          <Button variant="outline" render={<Link to="/admin" />}>
+            {t("import.back")}
+          </Button>
+        }
+      />
+      <Tabs defaultValue="connect">
+        <TabsList aria-label={t("import.tabs")}>
+          <TabsTrigger value="connect">{t("import.tabConnect")}</TabsTrigger>
+          <TabsTrigger value="scan">{t("import.tabScan")}</TabsTrigger>
+          <TabsTrigger value="inbox">{t("import.tabInbox")}</TabsTrigger>
+        </TabsList>
+        <TabsContent value="connect">
+          <ConnectTab />
+        </TabsContent>
+        <TabsContent value="scan">
+          <ScanTab />
+        </TabsContent>
+        <TabsContent value="inbox">
+          <InboxTab />
+        </TabsContent>
+      </Tabs>
     </main>
   );
 }
