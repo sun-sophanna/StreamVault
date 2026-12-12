@@ -5,6 +5,7 @@ import {
   HttpCode,
   Inject,
   Post,
+  Patch,
   Req,
   UseGuards,
 } from "@nestjs/common";
@@ -16,6 +17,7 @@ import { AuthenticatedRequest } from "./auth.types";
 import { LoginDto } from "./dto/login.dto";
 import { RefreshDto } from "./dto/refresh.dto";
 import { RegisterDto } from "./dto/register.dto";
+import { PlayerPreferencesDto } from "./dto/player-preferences.dto";
 import { JwtAuthGuard } from "./jwt-auth.guard";
 import { Roles } from "./roles.decorator";
 import { RolesGuard } from "./roles.guard";
@@ -67,7 +69,18 @@ export class AuthController {
       locale: request.user.locale,
       createdAt: request.user.createdAt,
       updatedAt: request.user.updatedAt,
+      playerPreferences: request.user.playerPreferences,
     };
+  }
+
+  @Patch("player-preferences")
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  playerPreferences(
+    @Req() request: AuthenticatedRequest,
+    @Body() dto: PlayerPreferencesDto,
+  ) {
+    return this.auth.savePlayerPreferences(request.user.id, dto);
   }
 
   @Get("users")

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { MediaPlayer, MediaProvider, Poster, Track, useMediaState, type MediaPlayerInstance } from "@vidstack/react";
 import { DefaultVideoLayout, defaultLayoutIcons, type DefaultLayoutTranslations } from "@vidstack/react/player/layouts/default";
 import "@vidstack/react/player/styles/default/theme.css";
@@ -8,6 +8,10 @@ import { getTokens } from "../../lib/authStorage";
 import { useSaveProgress, useStreamToken } from "../catalog/api/hooks";
 import type { CatalogSubtitle } from "../catalog/api/catalogApi";
 import { streamUrl } from "../catalog/catalogUtils";
+import { Settings2 } from "lucide-react";
+import { usePlayerPreferences } from "./usePlayerPreferences";
+import { CaptionSettingsDialog } from "./CaptionSettingsDialog";
+import { shiftWebVtt, toWebVtt } from "./captionText";
 
 interface PlayerProps {
   fileId: string;
@@ -26,19 +30,23 @@ interface PlayerProps {
 interface Source { url: string; hls: boolean; version: number }
 interface SignedTrack { id: string; url: string; label: string; locale: string }
 
-function asWebVtt(raw: string): string {
-  const content = raw.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
-  return /^WEBVTT(?:\s|$)/.test(content)
-    ? content
-    : `WEBVTT\n\n${content.replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, "$1.$2")}`;
-}
-
 export function VideoPlayer({ fileId, mediaId, episodeId, title, poster, subtitles,
   resumeAt, nextEpisode, autoplayNext, defaultQuality, watermarkText, thumbnailsVttUrl }: PlayerProps) {
   const { t } = useTranslation("player");
   const player = useRef<MediaPlayerInstance>(null);
   const qualities = useMediaState("qualities", player);
-  const appliedQualityVersion = useRef(-1);
+  const quality = useMediaState("quality", player);
+  const autoQuality = useMediaState("autoQuality", player);
+  const textTracks = useMediaState("textTracks", player);
+  const { preferences, update: updatePreferences } = usePlayerPreferences(defaultQuality);
+  const preferencesRef = useRef(preferences);
+  preferencesRef.current = preferences;
+  const updatePreferencesRef = useRef(updatePreferences);
+  updatePreferencesRef.current = updatePreferences;
+  const appliedQualityChoice = useRef("");
+  const hasAppliedLanguage = useRef(false);
+  const suppressTrackChange = useRef(false);
+  const suppressQualityChange = useRef(false);
   const sourceRequest = useRef(0);
   const retryCount = useRef(0);
   const directFallback = useRef<string | null>(null);
@@ -49,6 +57,10 @@ export function VideoPlayer({ fileId, mediaId, episodeId, title, poster, subtitl
   const saveTimer = useRef<number | null>(null);
   const [source, setSource] = useState<Source | null>(null);
   const [tracks, setTracks] = useState<SignedTrack[]>([]);
+  const [localTrack, setLocalTrack] = useState<SignedTrack | null>(null);
+  const [localActive, setLocalActive] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [localText, setLocalText] = useState<string | null>(null);
   const [error, setError] = useState(false);
   const streamToken = useStreamToken();
   const subtitleToken = useStreamToken();
@@ -80,7 +92,7 @@ export function VideoPlayer({ fileId, mediaId, episodeId, title, poster, subtitl
 
   useEffect(() => {
     retryCount.current = 0;
-    appliedQualityVersion.current = -1;
+    appliedQualityChoice.current = "";
     restorePosition.current = initialResume.current;
     setSource(null);
     setError(false);
@@ -89,14 +101,46 @@ export function VideoPlayer({ fileId, mediaId, episodeId, title, poster, subtitl
   }, [issueSource]);
 
   useEffect(() => {
-    if (!source || defaultQuality === "auto" || appliedQualityVersion.current === source.version || !qualities.length) return;
-    const target = Number.parseInt(defaultQuality, 10);
+    const choiceKey = `${source?.version}:${preferences.quality}`;
+    if (!source || appliedQualityChoice.current === choiceKey || !qualities.length) return;
+    suppressQualityChange.current = true;
+    if (preferences.quality === "auto") {
+      player.current?.qualities.autoSelect();
+      appliedQualityChoice.current = choiceKey;
+      queueMicrotask(() => { suppressQualityChange.current = false; });
+      return;
+    }
+    const target = Number.parseInt(preferences.quality, 10);
     const choice = [...qualities].filter((entry) => entry.height <= target).sort((a, b) => b.height - a.height)[0];
     if (choice) {
       choice.selected = true;
-      appliedQualityVersion.current = source.version;
+      appliedQualityChoice.current = choiceKey;
     }
-  }, [defaultQuality, qualities, source]);
+    queueMicrotask(() => { suppressQualityChange.current = false; });
+  }, [preferences.quality, qualities, source]);
+
+  useEffect(() => {
+    if (import.meta.env.DEV && source) {
+      console.info("[player] player.qualities", player.current?.qualities.toArray().map(({ height, bitrate }) => ({ height, bitrate })) ?? []);
+    }
+  }, [qualities, source]);
+
+  useEffect(() => {
+    const list = player.current?.qualities;
+    if (!source || !list) return;
+    const changed = () => {
+      if (suppressQualityChange.current || list.length < 2) return;
+      const next = list.auto ? "auto" : `${list.selected?.height ?? ""}p`;
+      if (!["auto", "480p", "720p", "1080p"].includes(next) || next === preferencesRef.current.quality) return;
+      updatePreferencesRef.current({ ...preferencesRef.current, quality: next as typeof preferences.quality });
+    };
+    list.addEventListener("change", changed);
+    list.addEventListener("auto-change", changed);
+    return () => {
+      list.removeEventListener("change", changed);
+      list.removeEventListener("auto-change", changed);
+    };
+  }, [source, preferences.quality]);
 
   useEffect(() => {
     let cancelled = false;
@@ -105,11 +149,16 @@ export function VideoPlayer({ fileId, mediaId, episodeId, title, poster, subtitl
     void Promise.all(subtitles.map(async (entry): Promise<SignedTrack | null> => {
       try {
         const signed = await subtitleMutationRef.current(entry.fileId);
-        const response = await fetch(streamUrl(signed.url));
-        if (!response.ok) return null;
-        const url = URL.createObjectURL(new Blob([asWebVtt(await response.text())], { type: "text/vtt" }));
-        if (cancelled) { URL.revokeObjectURL(url); return null; }
-        urls.push(url);
+        const signedUrl = streamUrl(signed.vttUrl ?? signed.url);
+        let url = signedUrl;
+        if (preferences.captions.delaySeconds || !signed.vttUrl) {
+          const response = await fetch(signedUrl);
+          if (!response.ok) return null;
+          const vtt = signed.vttUrl ? await response.text() : toWebVtt(await response.text());
+          url = URL.createObjectURL(new Blob([shiftWebVtt(vtt, preferences.captions.delaySeconds)], { type: "text/vtt" }));
+          if (cancelled) { URL.revokeObjectURL(url); return null; }
+          urls.push(url);
+        }
         return { id: entry.id, url, label: entry.label, locale: entry.locale };
       } catch { return null; }
     })).then((result) => {
@@ -119,7 +168,35 @@ export function VideoPlayer({ fileId, mediaId, episodeId, title, poster, subtitl
       cancelled = true;
       urls.forEach((url) => URL.revokeObjectURL(url));
     };
-  }, [subtitles]);
+  }, [subtitles, preferences.captions.delaySeconds]);
+
+  useEffect(() => {
+    if (!localText) { setLocalTrack(null); return; }
+    const url = URL.createObjectURL(new Blob([shiftWebVtt(localText, preferences.captions.delaySeconds)], { type: "text/vtt" }));
+    setLocalTrack({ id: "local", url, label: t("captionSettings.local"), locale: "local" });
+    return () => URL.revokeObjectURL(url);
+  }, [localText, preferences.captions.delaySeconds, t]);
+
+  useEffect(() => {
+    const list = player.current?.textTracks;
+    if (!list || !textTracks.length) return;
+    suppressTrackChange.current = true;
+    for (const track of list) {
+      if (track.kind !== "subtitles" && track.kind !== "captions") continue;
+      const active = localActive
+        ? String(track.id) === "local"
+        : preferences.subtitleLanguage !== "off" && String(track.language) === preferences.subtitleLanguage;
+      track.mode = active ? "showing" : "disabled";
+    }
+    hasAppliedLanguage.current = true;
+    queueMicrotask(() => { suppressTrackChange.current = false; });
+  }, [textTracks, tracks, localTrack, localActive, preferences.subtitleLanguage, source?.version]);
+
+  const uploadLocal = async (file: File) => {
+    if (!/\.(?:srt|vtt)$/i.test(file.name) || file.size > 2 * 1024 * 1024) throw new Error("Unsupported subtitle file");
+    setLocalText(toWebVtt(await file.text()));
+    setLocalActive(true);
+  };
 
   const retrySource = useCallback(() => {
     if (retryCount.current >= 1) {
@@ -166,11 +243,37 @@ export function VideoPlayer({ fileId, mediaId, episodeId, title, poster, subtitl
     return () => { window.clearInterval(interval); window.removeEventListener("pagehide", pageHide); persist(true); };
   }, [episodeId, mediaId, persist]);
 
+  const color = { white: "#fff", yellow: "#ffe66b", cyan: "#8ee9ff" }[preferences.captions.textColor];
+  const alpha = preferences.captions.background === "none" ? 0 : preferences.captions.background === "solid" ? 1 : preferences.captions.backgroundOpacity / 100;
+  const family = { khmer: '"Noto Sans Khmer", sans-serif', sans: "sans-serif", serif: "serif", mono: "monospace" }[preferences.captions.fontFamily];
+  const shadow = preferences.captions.edge === "shadow" ? "0 2px 3px #000" : preferences.captions.edge === "outline" ? "-1px -1px #000, 1px -1px #000, -1px 1px #000, 1px 1px #000" : "none";
+  const playerStyle = {
+    "--media-user-text-color": color,
+    "--media-user-text-bg": `rgba(0, 0, 0, ${alpha})`,
+    "--media-user-font-size": { S: 0.8, M: 1, L: 1.25, XL: 1.5 }[preferences.captions.fontSize],
+    "--media-user-font-family": family,
+    "--media-user-text-shadow": shadow,
+    "--media-cue-line-height": "calc(var(--cue-font-size) * 1.6)",
+    "--sv-caption-bottom": `${preferences.captions.verticalPosition}%`,
+  } as CSSProperties & Record<`--${string}`, string | number>;
+  const qualityHeights = [...new Set(qualities.map((entry) => entry.height))].sort((a, b) => b - a);
+  const qualityHint = !source?.hls ? t("captionSettings.directStream") : t("captionSettings.qualityUnavailable");
+
   return (
+    <div>
     <div className="video-player relative aspect-video overflow-hidden rounded-2xl border border-white/10 bg-black shadow-2xl shadow-black/40">
       {source && (
         <MediaPlayer key={source.version} ref={player} title={title} src={{ src: source.url, type: source.hls ? "application/x-mpegurl" : "video/mp4" }}
-          autoPlay playsInline aspectRatio="16/9" className="h-full w-full"
+          autoPlay playsInline aspectRatio="16/9" className="h-full w-full" style={playerStyle}
+          onTextTrackChange={(track) => {
+            if (!hasAppliedLanguage.current || suppressTrackChange.current) return;
+            if (String(track?.id) === "local") { setLocalActive(true); return; }
+            setLocalActive(false);
+            const language = String(track?.language ?? "off");
+            if (language !== "off" && language !== "km" && language !== "en") return;
+            if (language !== preferencesRef.current.subtitleLanguage)
+              updatePreferencesRef.current({ ...preferencesRef.current, subtitleLanguage: language });
+          }}
           onTimeUpdate={(detail) => { currentTime.current = detail.currentTime; }}
           onPause={() => persist(true)}
           onEnded={() => { persist(true); if (autoplayNext) nextEpisode?.(); }}
@@ -186,13 +289,28 @@ export function VideoPlayer({ fileId, mediaId, episodeId, title, poster, subtitl
           <MediaProvider>
             {poster && <Poster src={poster} alt={title} className="absolute inset-0 h-full w-full object-contain" />}
             {tracks.map((track) => <Track key={track.id} src={track.url} kind="subtitles" label={track.label} lang={track.locale} />)}
+            {localTrack && <Track key={localTrack.url} id="local" src={localTrack.url} kind="subtitles" label={localTrack.label} lang="local" />}
           </MediaProvider>
-          <DefaultVideoLayout icons={defaultLayoutIcons} colorScheme="dark" translations={t("vidstack", { returnObjects: true }) as DefaultLayoutTranslations} thumbnails={thumbnailsVttUrl} seekStep={10} playbackRates={[0.5, 0.75, 1, 1.25, 1.5, 2]} />
+          <DefaultVideoLayout icons={defaultLayoutIcons} colorScheme="dark" translations={t("vidstack", { returnObjects: true }) as DefaultLayoutTranslations} thumbnails={thumbnailsVttUrl} seekStep={10} playbackRates={[0.5, 0.75, 1, 1.25, 1.5, 2]}
+            slots={{ settingsMenuItemsEnd: <button type="button" className="vds-menu-item" onClick={() => setSettingsOpen(true)}><Settings2 size={18} /> {t("captionSettings.settings")}</button> }} />
         </MediaPlayer>
       )}
       {watermarkText && <span className="pointer-events-none absolute right-4 top-4 z-10 rounded-lg bg-black/45 px-3 py-1 text-xs font-semibold text-white/80">{watermarkText}</span>}
       {error && <div role="alert" className="absolute inset-0 z-20 grid place-items-center bg-black/85 p-6 text-center"><div><p className="text-rose-200">{t("errors.playback")}</p><button type="button" onClick={() => { retryCount.current = 0; setError(false); void issueSource(); }} className="mt-4 rounded-full bg-primary px-5 py-2 font-semibold text-primary-foreground">{t("actions.retry")}</button></div></div>}
       {!source && !error && <div className="absolute inset-0 grid place-items-center bg-black/70 text-zinc-300">{t("actions.loading")}</div>}
+    </div>
+    <div className="mt-3 flex items-center justify-between gap-3 text-sm text-muted-foreground">
+      <span>{source && (source.hls && qualityHeights.length > 1
+        ? quality?.height ? t(autoQuality ? "captionSettings.autoPlaying" : "captionSettings.currentQuality", { level: quality.height }) : t("controls.auto")
+        : qualityHint)}</span>
+      <button type="button" className="inline-flex shrink-0 items-center gap-2 rounded-lg border border-border px-3 py-2 text-foreground hover:border-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary" onClick={() => setSettingsOpen(true)}>
+        <Settings2 size={16} />{t("captionSettings.settings")}
+      </button>
+    </div>
+    <CaptionSettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} preferences={preferences} onChange={updatePreferences}
+      languages={[...new Set(subtitles.map((entry) => entry.locale))]} hasLocalTrack={Boolean(localTrack)} localActive={localActive}
+      onLocalActiveChange={setLocalActive} onUpload={uploadLocal} qualities={qualityHeights} autoQuality={autoQuality}
+      playingHeight={quality?.height ?? null} isHls={Boolean(source?.hls)} />
     </div>
   );
 }

@@ -17,6 +17,23 @@ export enum UserLocale {
   English = "en",
 }
 
+export interface CaptionPreferences {
+  fontSize: "S" | "M" | "L" | "XL";
+  textColor: "white" | "yellow" | "cyan";
+  background: "none" | "semi" | "solid";
+  backgroundOpacity: number;
+  fontFamily: "khmer" | "sans" | "serif" | "mono";
+  edge: "none" | "shadow" | "outline";
+  verticalPosition: number;
+  delaySeconds: number;
+}
+
+export interface PlayerPreferences {
+  quality: "auto" | "480p" | "720p" | "1080p";
+  subtitleLanguage: "off" | "km" | "en";
+  captions: CaptionPreferences;
+}
+
 export enum FileStatus {
   Uploading = "uploading",
   Ready = "ready",

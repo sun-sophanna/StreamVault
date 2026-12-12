@@ -24,6 +24,7 @@ import { LoginDto } from "./dto/login.dto";
 import { RegisterDto } from "./dto/register.dto";
 import { SettingsService } from "../settings/settings.service";
 import { ForbiddenException } from "@nestjs/common";
+import { PlayerPreferencesDto } from "./dto/player-preferences.dto";
 
 @Injectable()
 export class AuthService {
@@ -120,6 +121,11 @@ export class AuthService {
   async listUsers(): Promise<PublicUser[]> {
     const users = await this.users.find({ order: { createdAt: "ASC" } });
     return users.map(toPublicUser);
+  }
+
+  async savePlayerPreferences(userId: string, dto: PlayerPreferencesDto): Promise<PlayerPreferencesDto> {
+    await this.users.update({ id: userId }, { playerPreferences: dto });
+    return dto;
   }
 
   private async issueTokens(

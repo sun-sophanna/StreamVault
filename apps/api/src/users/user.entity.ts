@@ -1,4 +1,4 @@
-import { UserLocale, UserRole } from "@streamvault/shared";
+import { UserLocale, UserRole, type PlayerPreferences } from "@streamvault/shared";
 import {
   Column,
   CreateDateColumn,
@@ -37,6 +37,9 @@ export class User {
 
   @Column({ name: "refresh_token_hash", type: "varchar", nullable: true })
   refreshTokenHash!: string | null;
+
+  @Column({ name: "player_preferences", type: "jsonb", default: () => "'{}'::jsonb" })
+  playerPreferences!: Partial<PlayerPreferences>;
 
   @Column({ name: "disabled_at", type: "timestamptz", nullable: true })
   disabledAt!: Date | null;

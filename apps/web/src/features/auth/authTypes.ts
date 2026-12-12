@@ -1,4 +1,4 @@
-import type { UserLocale, UserRole } from "@streamvault/shared";
+import type { UserLocale, UserRole, PlayerPreferences } from "@streamvault/shared";
 
 export interface AuthUser {
   id: string;
@@ -7,6 +7,7 @@ export interface AuthUser {
   locale: UserLocale;
   createdAt: string;
   updatedAt: string;
+  playerPreferences?: Partial<PlayerPreferences>;
 }
 
 export interface AuthResponse {

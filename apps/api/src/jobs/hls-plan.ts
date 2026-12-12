@@ -49,9 +49,12 @@ export function hlsMasterPlaylist(renditions: HlsRendition[]): string {
   ].join("\n");
 }
 
-export function signHlsPlaylist(
+export function hlsMasterPath(token: string, fileId: string): string {
+  return `/hls/${encodeURIComponent(token)}/${fileId}/master.m3u8`;
+}
+
+export function validateHlsPlaylist(
   playlist: string,
-  token: string,
   kind: "master" | "variant",
 ): string {
   const allowed =
@@ -63,7 +66,7 @@ export function signHlsPlaylist(
     .map((line) => {
       if (!line || line.startsWith("#")) return line;
       if (!allowed.test(line)) throw new Error("Invalid HLS playlist asset");
-      return `${line}?token=${encodeURIComponent(token)}`;
+      return line;
     })
     .join("\n");
 }

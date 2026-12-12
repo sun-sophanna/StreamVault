@@ -1,4 +1,4 @@
-import { UserLocale, UserRole } from "@streamvault/shared";
+import { UserLocale, UserRole, type PlayerPreferences } from "@streamvault/shared";
 import { User } from "../users/user.entity";
 
 export interface PublicUser {
@@ -8,6 +8,7 @@ export interface PublicUser {
   locale: UserLocale;
   createdAt: Date;
   updatedAt: Date;
+  playerPreferences: Partial<PlayerPreferences>;
 }
 
 export interface TokenPair {
@@ -41,5 +42,6 @@ export function toPublicUser(user: User): PublicUser {
     locale: user.locale,
     createdAt: user.createdAt,
     updatedAt: user.updatedAt,
+    playerPreferences: user.playerPreferences,
   };
 }

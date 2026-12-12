@@ -272,6 +272,7 @@ export const catalogApi = {
         expiresIn: number;
         url: string;
         hlsUrl?: string;
+        vttUrl?: string;
       }>(`/stream/${fileId}/token`)
     ).data,
 };

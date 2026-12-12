@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Controller,
   Get,
   Headers,
@@ -28,6 +29,8 @@ import { Roles } from "../auth/roles.decorator";
 import { RolesGuard } from "../auth/roles.guard";
 import { FileEntity } from "../files/file.entity";
 import { User } from "../users/user.entity";
+import { hlsMasterPath } from "../jobs/hls-plan";
+import { subtitleToVtt } from "./subtitle-vtt";
 import { TelegramService } from "../telegram/telegram.service";
 import { RangeCacheService } from "./range-cache.service";
 import { parseByteRange } from "./range";
@@ -73,10 +76,37 @@ export class StreamingController {
       url: `/stream/${fileId}?token=${encodeURIComponent(token)}`,
       ...(file.hlsStatus === HlsStatus.Ready
         ? {
-            hlsUrl: `/hls/${fileId}/master.m3u8?token=${encodeURIComponent(token)}`,
+            hlsUrl: hlsMasterPath(token, fileId),
           }
         : {}),
+      ...(/\.(?:srt|vtt)$/i.test(file.name)
+        ? { vttUrl: `/stream/${fileId}/captions.vtt?token=${encodeURIComponent(token)}` }
+        : {}),
     };
+  }
+
+  @Get(":fileId/captions.vtt")
+  @SkipThrottle()
+  async captions(
+    @Param("fileId", ParseUUIDPipe) fileId: string,
+    @Query("token") token: string | undefined,
+    @Res() response: ServerResponse,
+  ): Promise<void> {
+    const file = await this.authorizedFile(fileId, token);
+    if (!/\.(?:srt|vtt)$/i.test(file.name) || Number(file.size) > 2 * 1024 * 1024)
+      throw new BadRequestException("Unsupported subtitle file");
+    const chunks: Buffer[] = [];
+    const source = await this.telegram.downloadRange(
+      file.channelId!, file.telegramMessageId!, 0, Number(file.size) - 1,
+      file.telegramFileId, Number(file.size),
+    );
+    for await (const chunk of source) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+    let vtt: string;
+    try { vtt = subtitleToVtt(Buffer.concat(chunks).toString("utf8")); }
+    catch { throw new BadRequestException("Invalid subtitle file"); }
+    response.setHeader("Content-Type", "text/vtt; charset=utf-8");
+    response.setHeader("Cache-Control", "private, no-store");
+    response.end(vtt);
   }
 
   @Get(":fileId")
@@ -89,24 +119,7 @@ export class StreamingController {
     @Req() request: IncomingMessage,
     @Res() response: ServerResponse,
   ): Promise<void> {
-    if (!token) throw new UnauthorizedException("Missing stream token");
-    let claims: StreamClaims;
-    try {
-      claims = await this.jwt.verifyAsync<StreamClaims>(token, {
-        secret: this.config.getOrThrow<string>("JWT_ACCESS_SECRET"),
-      });
-    } catch {
-      throw new UnauthorizedException("Invalid stream token");
-    }
-    if (claims.type !== "stream" || claims.fileId !== fileId || !claims.sub)
-      throw new UnauthorizedException("Invalid stream token");
-    const user = await this.users.findOneBy({ id: claims.sub });
-    if (
-      !user ||
-      ![UserRole.Admin, UserRole.Editor, UserRole.Viewer].includes(user.role)
-    )
-      throw new UnauthorizedException("Stream access revoked");
-    const file = await this.readyFile(fileId);
+    const file = await this.authorizedFile(fileId, token);
     const size = Number(file.size);
     const range = parseByteRange(rangeHeader, size);
     response.setHeader("Accept-Ranges", "bytes");
@@ -157,6 +170,27 @@ export class StreamingController {
       request.off("aborted", onClose);
       response.off("close", onClose);
     }
+  }
+
+  private async authorizedFile(fileId: string, token?: string): Promise<FileEntity> {
+    if (!token) throw new UnauthorizedException("Missing stream token");
+    let claims: StreamClaims;
+    try {
+      claims = await this.jwt.verifyAsync<StreamClaims>(token, {
+        secret: this.config.getOrThrow<string>("JWT_ACCESS_SECRET"),
+      });
+    } catch {
+      throw new UnauthorizedException("Invalid stream token");
+    }
+    if (claims.type !== "stream" || claims.fileId !== fileId || !claims.sub)
+      throw new UnauthorizedException("Invalid stream token");
+    const user = await this.users.findOneBy({ id: claims.sub });
+    if (
+      !user ||
+      ![UserRole.Admin, UserRole.Editor, UserRole.Viewer].includes(user.role)
+    )
+      throw new UnauthorizedException("Stream access revoked");
+    return this.readyFile(fileId);
   }
 
   private async readyFile(id: string): Promise<FileEntity> {

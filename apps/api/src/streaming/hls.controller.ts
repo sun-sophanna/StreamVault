@@ -6,7 +6,6 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
-  Query,
   Res,
   UnauthorizedException,
   UseGuards,
@@ -27,7 +26,7 @@ import { FileEntity } from "../files/file.entity";
 import { HlsJobsService } from "../jobs/hls-jobs.service";
 import { HlsStorageService } from "../jobs/hls-storage.service";
 import type { HlsAsset } from "../jobs/hls-storage.service";
-import { signHlsPlaylist } from "../jobs/hls-plan";
+import { validateHlsPlaylist } from "../jobs/hls-plan";
 import { User } from "../users/user.entity";
 
 interface StreamClaims {
@@ -49,32 +48,32 @@ export class HlsController {
     @Inject(HlsStorageService) private readonly storage: HlsStorageService,
   ) {}
 
-  @Get(":fileId/master.m3u8")
+  @Get(":token/:fileId/master.m3u8")
   master(
+    @Param("token") token: string,
     @Param("fileId", ParseUUIDPipe) fileId: string,
-    @Query("token") token: string | undefined,
     @Res() response: ServerResponse,
   ): Promise<void> {
     return this.playlist(fileId, "master.m3u8", token, response);
   }
 
-  @Get(":fileId/:variant/index.m3u8")
+  @Get(":token/:fileId/:variant/index.m3u8")
   variant(
+    @Param("token") token: string,
     @Param("fileId", ParseUUIDPipe) fileId: string,
     @Param("variant") variant: string,
-    @Query("token") token: string | undefined,
     @Res() response: ServerResponse,
   ): Promise<void> {
     this.assertVariant(variant);
     return this.playlist(fileId, `${variant}/index.m3u8`, token, response);
   }
 
-  @Get(":fileId/:variant/:segment")
+  @Get(":token/:fileId/:variant/:segment")
   async segment(
+    @Param("token") token: string,
     @Param("fileId", ParseUUIDPipe) fileId: string,
     @Param("variant") variant: string,
     @Param("segment") segment: string,
-    @Query("token") token: string | undefined,
     @Res() response: ServerResponse,
   ): Promise<void> {
     this.assertVariant(variant);
@@ -112,11 +111,10 @@ export class HlsController {
       if (text.length > 1024 * 1024)
         throw new NotFoundException("HLS playlist is too large");
     }
-    let signed: string;
+    let validated: string;
     try {
-      signed = signHlsPlaylist(
+      validated = validateHlsPlaylist(
         text,
-        token!,
         asset === "master.m3u8" ? "master" : "variant",
       );
     } catch {
@@ -124,7 +122,7 @@ export class HlsController {
     }
     response.setHeader("Content-Type", "application/vnd.apple.mpegurl");
     response.setHeader("Cache-Control", "private, no-store");
-    response.end(signed);
+    response.end(validated);
   }
 
   private assertVariant(value: string): void {

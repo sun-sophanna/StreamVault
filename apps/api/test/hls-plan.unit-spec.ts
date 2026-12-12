@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   hlsMasterPlaylist,
+  hlsMasterPath,
   planHlsRenditions,
-  signHlsPlaylist,
+  validateHlsPlaylist,
 } from "../src/jobs/hls-plan";
 
 test("HLS rendition planner uses only heights at or below the source", () => {
@@ -22,17 +23,17 @@ test("HLS rendition planner uses only heights at or below the source", () => {
   );
 });
 
-test("HLS playlist links carry the token and reject unexpected paths", () => {
+test("HLS token path preserves relative variants and segments", () => {
   const token = "signed.token+value";
-  assert.match(
-    signHlsPlaylist("#EXTM3U\n480p/index.m3u8\n", token, "master"),
-    /480p\/index\.m3u8\?token=signed\.token%2Bvalue/,
-  );
-  assert.match(
-    signHlsPlaylist("#EXTM3U\nsegment_00000.ts\n", token, "variant"),
-    /segment_00000\.ts\?token=signed\.token%2Bvalue/,
-  );
-  assert.throws(() => signHlsPlaylist("../private.txt", token, "variant"));
+  const fileId = "0353dd9b-adf3-4cb4-8943-0794fc0d76bf";
+  const master = new URL(hlsMasterPath(token, fileId), "https://example.test");
+  const variant = new URL("480p/index.m3u8", master);
+  const segment = new URL("segment_00000.ts", variant);
+  assert.equal(variant.pathname, `/hls/signed.token%2Bvalue/${fileId}/480p/index.m3u8`);
+  assert.equal(segment.pathname, `/hls/signed.token%2Bvalue/${fileId}/480p/segment_00000.ts`);
+  assert.equal(validateHlsPlaylist("#EXTM3U\n480p/index.m3u8\n", "master"), "#EXTM3U\n480p/index.m3u8\n");
+  assert.equal(validateHlsPlaylist("#EXTM3U\nsegment_00000.ts\n", "variant"), "#EXTM3U\nsegment_00000.ts\n");
+  assert.throws(() => validateHlsPlaylist("../private.txt", "variant"));
 });
 
 test("HLS rendition planner preserves aspect ratio with even dimensions", () => {
