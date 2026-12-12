@@ -3,6 +3,7 @@ import {
   Bell,
   BookOpen,
   Clapperboard,
+  ChevronsUpDown,
   Folder,
   Home,
   Import,
@@ -26,6 +27,7 @@ import { UserRole } from "@streamvault/shared";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "../../components/ui/button";
+import { Avatar, AvatarFallback } from "../../components/ui/avatar";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -258,7 +260,7 @@ function AdminChrome({ children }: { children: ReactNode }) {
   return (
     <TooltipProvider>
       <Sidebar collapsible="icon">
-        <SidebarHeader className="border-b border-sidebar-border">
+        <SidebarHeader className="h-16 justify-center border-b border-sidebar-border py-0">
           <SidebarMenu>
             <SidebarMenuItem>
               <SidebarMenuButton
@@ -294,16 +296,31 @@ function AdminChrome({ children }: { children: ReactNode }) {
                   render={
                     <SidebarMenuButton
                       size="lg"
+                      className="h-14 rounded-lg border border-sidebar-border bg-sidebar-accent/40 px-2 hover:bg-sidebar-accent group-data-[collapsible=icon]:border-0 group-data-[collapsible=icon]:bg-transparent"
                       tooltip={user?.email ?? t("adminLayout.profile")}
+                      aria-label={t("adminLayout.profile")}
                     />
                   }
                 >
-                  <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground">
-                    {user?.email.charAt(0).toUpperCase() ?? (
-                      <User className="size-4" />
-                    )}
+                  <Avatar className="size-8">
+                    <AvatarFallback className="bg-primary/10 font-semibold text-primary">
+                      {user?.email?.charAt(0).toUpperCase() || (
+                        <User className="size-4" />
+                      )}
+                    </AvatarFallback>
+                  </Avatar>
+                  <span className="min-w-0 flex-1 space-y-0.5 group-data-[collapsible=icon]:hidden">
+                    <span className="block truncate text-sm font-medium leading-none">
+                      {user?.email}
+                    </span>
+                    <span className="block text-xs leading-none text-sidebar-foreground/60">
+                      {t(`users.roles.${user?.role ?? "viewer"}`)}
+                    </span>
                   </span>
-                  <span className="min-w-0 truncate">{user?.email}</span>
+                  <ChevronsUpDown
+                    className="size-4 shrink-0 text-sidebar-foreground/60 group-data-[collapsible=icon]:hidden"
+                    aria-hidden="true"
+                  />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent
                   side="top"
@@ -341,7 +358,7 @@ function AdminChrome({ children }: { children: ReactNode }) {
         <SidebarRail />
       </Sidebar>
       <SidebarInset className="min-w-0 bg-background">
-        <header className="sticky top-0 z-20 flex min-h-14 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur sm:px-5">
+        <header className="sticky top-0 z-20 flex h-16 min-h-16 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur sm:px-5">
           <SidebarTrigger aria-label={t("adminLayout.toggleSidebar")} />
           <Breadcrumb className="min-w-0 flex-1">
             <BreadcrumbList>
@@ -466,9 +483,7 @@ function AdminChrome({ children }: { children: ReactNode }) {
           </DialogHeader>
           <p className="text-sm">
             {t("adminLayout.role")}:{" "}
-            {t(
-              `users.roles.${user?.role === UserRole.Admin ? "admin" : "editor"}`,
-            )}
+            {t(`users.roles.${user?.role ?? "viewer"}`)}
           </p>
         </DialogContent>
       </Dialog>
