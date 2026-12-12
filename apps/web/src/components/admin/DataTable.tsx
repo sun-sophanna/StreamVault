@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useId, useMemo, useState, type ReactNode } from "react";
 import {
   flexRender,
   getCoreRowModel,
@@ -23,13 +23,13 @@ import { useTranslation } from "react-i18next";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-} from "../ui/dropdown-menu";
+  Popover,
+  PopoverContent,
+  PopoverTitle,
+  PopoverTrigger,
+} from "../ui/popover";
 import { Input } from "../ui/input";
+import { Label } from "../ui/label";
 import { Skeleton } from "../ui/skeleton";
 import {
   Table,
@@ -79,6 +79,7 @@ export function DataTable<T extends { id: string }>({
   visibilityStorageKey,
 }: DataTableProps<T>) {
   const { t, i18n } = useTranslation("admin");
+  const columnControlId = useId();
   const [sorting, setSorting] = useState<SortingState>([]);
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
   const [visibility, setVisibility] = useState<VisibilityState>(() => {
@@ -166,6 +167,14 @@ export function DataTable<T extends { id: string }>({
   const selected = table.getSelectedRowModel().rows.map((row) => row.original);
   const clear = () => table.resetRowSelection();
   const locale = i18n.language.startsWith("en") ? "en-US" : "km-KH";
+  const setColumnVisible = (id: string, checked: boolean) => {
+    setVisibility((old) => {
+      const next = { ...old, [id]: checked };
+      if (visibilityStorageKey)
+        localStorage.setItem(visibilityStorageKey, JSON.stringify(next));
+      return next;
+    });
+  };
 
   return (
     <div className="space-y-3">
@@ -198,31 +207,42 @@ export function DataTable<T extends { id: string }>({
             />
           ) : null;
         })}
-        <DropdownMenu>
-          <DropdownMenuTrigger render={<Button variant="outline" />}>
+        <Popover>
+          <PopoverTrigger render={<Button variant="outline" />}>
             <Columns3 className="size-4" />
             {t("workspace.columns")}
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuLabel>{t("workspace.columns")}</DropdownMenuLabel>
+          </PopoverTrigger>
+          <PopoverContent align="end" className="w-56 p-3">
+            <PopoverTitle className="mb-2">
+              {t("workspace.columns")}
+            </PopoverTitle>
             {table
               .getAllLeafColumns()
               .filter((column) => column.getCanHide())
               .map((column) => (
-                <DropdownMenuCheckboxItem
+                <div
                   key={column.id}
-                  checked={column.getIsVisible()}
-                  onCheckedChange={(checked) =>
-                    column.toggleVisibility(checked)
-                  }
+                  className="flex items-center gap-2 rounded-md px-1 py-1.5 hover:bg-accent"
                 >
-                  {typeof column.columnDef.header === "string"
-                    ? column.columnDef.header
-                    : column.id}
-                </DropdownMenuCheckboxItem>
+                  <Checkbox
+                    id={`${columnControlId}-${column.id}`}
+                    checked={column.getIsVisible()}
+                    onCheckedChange={(checked) =>
+                      setColumnVisible(column.id, checked === true)
+                    }
+                  />
+                  <Label
+                    htmlFor={`${columnControlId}-${column.id}`}
+                    className="min-w-0 flex-1 cursor-pointer"
+                  >
+                    {typeof column.columnDef.header === "string"
+                      ? column.columnDef.header
+                      : column.id}
+                  </Label>
+                </div>
               ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
+          </PopoverContent>
+        </Popover>
       </div>
       {selected.length > 0 && (
         <div
