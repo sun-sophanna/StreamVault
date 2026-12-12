@@ -114,12 +114,13 @@ export function RegisterPage() {
       <form
         noValidate
         onSubmit={(event) => void submit(event)}
-        className="space-y-5"
+        className="sv-auth-fields"
       >
         <AuthField
           id="email"
           type="email"
           label={t("register.email")}
+          placeholder={t("register.emailPlaceholder")}
           value={email}
           onChange={setEmail}
           autoComplete="email"
@@ -129,6 +130,7 @@ export function RegisterPage() {
           id="password"
           type="password"
           label={t("register.password")}
+          placeholder={t("register.passwordPlaceholder")}
           value={password}
           onChange={setPassword}
           autoComplete="new-password"
@@ -138,6 +140,7 @@ export function RegisterPage() {
           id="confirm-password"
           type="password"
           label={t("register.confirmPassword")}
+          placeholder={t("register.confirmPasswordPlaceholder")}
           value={confirmPassword}
           onChange={setConfirmPassword}
           autoComplete="new-password"

@@ -90,12 +90,13 @@ export function LoginPage() {
       <form
         noValidate
         onSubmit={(event) => void submit(event)}
-        className="space-y-5"
+        className="sv-auth-fields"
       >
         <AuthField
           id="email"
           type="email"
           label={t("login.email")}
+          placeholder={t("login.emailPlaceholder")}
           value={email}
           onChange={setEmail}
           autoComplete="email"
@@ -105,6 +106,7 @@ export function LoginPage() {
           id="password"
           type="password"
           label={t("login.password")}
+          placeholder={t("login.passwordPlaceholder")}
           value={password}
           onChange={setPassword}
           autoComplete="current-password"

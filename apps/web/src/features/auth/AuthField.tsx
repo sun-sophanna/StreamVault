@@ -7,6 +7,7 @@ import { Label } from "../../components/ui/label";
 interface AuthFieldProps {
   id: string;
   label: string;
+  placeholder: string;
   type: "email" | "password";
   value: string;
   onChange: (value: string) => void;
@@ -14,7 +15,7 @@ interface AuthFieldProps {
   error?: string;
 }
 
-export function AuthField({ id, label, type, value, onChange, autoComplete, error }: AuthFieldProps) {
+export function AuthField({ id, label, placeholder, type, value, onChange, autoComplete, error }: AuthFieldProps) {
   const { t } = useTranslation("auth");
   const [visible, setVisible] = useState(false);
   return <div className="sv-auth-field">
@@ -22,7 +23,7 @@ export function AuthField({ id, label, type, value, onChange, autoComplete, erro
     <div className="sv-auth-input-wrap">
       {type === "email" ? <Mail size={18} aria-hidden="true" /> : <LockKeyhole size={18} aria-hidden="true" />}
       <Input id={id} name={id} type={type === "password" && visible ? "text" : type}
-        value={value} onChange={(event) => onChange(event.target.value)} autoComplete={autoComplete}
+        value={value} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} autoComplete={autoComplete}
         aria-invalid={Boolean(error)} aria-describedby={error ? `${id}-error` : undefined}
         className="sv-auth-input" />
       {type === "password" && <button type="button" className="sv-auth-visibility"

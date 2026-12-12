@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
+import { ChevronDown } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./ui/dropdown-menu";
 import { useCatalogGenreTree } from "../features/catalog/api/hooks";
 import { catalogLanguage } from "../features/catalog/catalogUtils";
@@ -35,12 +36,12 @@ export function GenresMenu({ mobile = false, onNavigate }: { mobile?: boolean; o
     </div>)}
   </>;
   if (mobile) return <details className="sv-mobile-genres">
-    <summary className="sv-nav-link cursor-pointer">{t("nav.browse")}</summary>
+    <summary className="sv-nav-link sv-browse-trigger cursor-pointer">{t("nav.browse")}<ChevronDown size={14} aria-hidden="true" /></summary>
     <div className="sv-genres-accordion">{content}</div>
   </details>;
   return <span onMouseEnter={openMenu} onMouseLeave={closeMenu}>
   <DropdownMenu open={open} onOpenChange={setOpen}>
-    <DropdownMenuTrigger className="sv-nav-link" data-active={open}>{t("nav.browse")} <span aria-hidden="true">⌄</span></DropdownMenuTrigger>
+    <DropdownMenuTrigger className="sv-nav-link sv-browse-trigger" data-active={open}>{t("nav.browse")}<ChevronDown size={14} aria-hidden="true" /></DropdownMenuTrigger>
     <DropdownMenuContent align="start" onMouseEnter={openMenu} onMouseLeave={closeMenu}
       className="sv-public-menu sv-mega-menu grid max-h-[70vh] max-w-[min(92vw,900px)] grid-cols-2 gap-4 overflow-y-auto p-5 sm:grid-cols-3">
       {content}
