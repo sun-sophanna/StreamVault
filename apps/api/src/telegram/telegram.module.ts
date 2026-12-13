@@ -52,6 +52,6 @@ import { TelegramStorageListener } from "./telegram-storage-listener.service";
     TelegramRateLimiter,
     TelegramStorageListener,
   ],
-  exports: [TelegramService, MediaIndexService],
+  exports: [TelegramService, MediaIndexService, TelegramImportService, TelegramImportQueue, TelegramRateLimiter],
 })
 export class TelegramModule {}

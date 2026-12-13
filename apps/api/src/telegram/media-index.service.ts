@@ -45,6 +45,10 @@ export class MediaIndexService {
     );
   }
 
+  async findImported(uniqueId: string): Promise<FileEntity | null> {
+    return this.files.findOne({ where: { telegramUniqueId: uniqueId }, withDeleted: true });
+  }
+
   async findDuplicate(
     channelId: string,
     uniqueId: string,

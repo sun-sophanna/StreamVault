@@ -20,6 +20,7 @@ import { AdminDashboardModule } from "./admin-dashboard/admin-dashboard.module";
 import { AdminUsersModule } from "./admin-users/admin-users.module";
 import { TrashModule } from "./trash/trash.module";
 import { MeModule } from "./users/me.module";
+import { TelegramBrowserModule } from "./telegram-browser/telegram-browser.module";
 
 @Module({
   imports: [
@@ -31,6 +32,7 @@ import { MeModule } from "./users/me.module";
         TRUST_PROXY: Joi.boolean().default(false),
         CORS_ORIGIN: Joi.string().uri().default("http://localhost:5173"),
         WEB_PUBLIC_URL: Joi.string().uri().optional(),
+        API_PUBLIC_URL: Joi.string().uri().optional(),
         SMTP_HOST: Joi.string().optional(),
         SMTP_PORT: Joi.number().port().default(587),
         SMTP_SECURE: Joi.boolean().default(false),
@@ -129,6 +131,7 @@ import { MeModule } from "./users/me.module";
     AuthModule,
     MeModule,
     TelegramModule,
+    TelegramBrowserModule,
     FilesModule,
     StreamingModule,
     JobsModule,
