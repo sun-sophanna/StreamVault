@@ -64,7 +64,7 @@ export function UserDrawer({ user, onClose, onChange }: { user: AdminUser | null
     adminToast.success();
   };
   return <Sheet open={Boolean(user)} onOpenChange={(open) => { if (!open) onClose(); }}>
-    <SheetContent className="w-full overflow-y-auto p-5 sm:max-w-xl" showCloseButton>
+    <SheetContent className="overflow-y-auto p-5" style={{ width: "100%", maxWidth: "42rem" }} showCloseButton>
       <SheetHeader className="p-0"><SheetTitle>{user?.displayName || user?.email}</SheetTitle>
         <SheetDescription>{user?.email}</SheetDescription></SheetHeader>
       {user && <Tabs defaultValue="profile" className="mt-5">
