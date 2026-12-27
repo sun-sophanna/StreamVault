@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { usePlatform } from ".";
 import { useSiteSettings } from "../features/settings/SiteConfigProvider";
 
-export function MiniAppNavigation() {
+export function PublicBottomNavigation() {
   const platform = usePlatform();
   const location = useLocation();
   const navigate = useNavigate();
@@ -28,9 +28,12 @@ export function MiniAppNavigation() {
     { to: "/my-list", label: t("nav.myList"), icon: Bookmark },
     { to: "/account", label: t("nav.profile"), icon: UserRound },
   ];
-  return <nav aria-label={t("nav.main")} className={`fixed inset-x-0 bottom-0 z-50 grid ${feed.enabled && feed.showInMenu ? "grid-cols-5" : "grid-cols-4"} border-t border-border bg-card/95 pl-[max(0.5rem,var(--tg-viewport-safe-area-inset-left,var(--tg-safe-left,0px)))] pr-[max(0.5rem,var(--tg-viewport-safe-area-inset-right,var(--tg-safe-right,0px)))] pb-[max(0.25rem,var(--tg-viewport-safe-area-inset-bottom,var(--tg-safe-bottom,0px)))] backdrop-blur-lg`}>
-    {tabs.map(({ to, label, icon: Icon }) => <NavLink key={to} to={to} end={to === "/"} onClick={() => platform.haptic()} className={({ isActive }) => `flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-lg text-[11px] leading-[1.6] ${isActive ? "text-primary" : "text-muted-foreground"}`}>
-      <Icon className="size-5" aria-hidden="true" /><span>{label}</span>
+  return <nav aria-label={t("nav.main")} className={`sv-bottom-nav ${feed.enabled && feed.showInMenu ? "grid-cols-5" : "grid-cols-4"}`}>
+    {tabs.map(({ to, label, icon: Icon }) => <NavLink key={to} to={to} end={to === "/"} onClick={() => platform.haptic("selection")} className={({ isActive }) => {
+      const browsing = to === "/search" && /^\/(movies|series|new|genre)(\/|$)/.test(location.pathname);
+      return `sv-bottom-tab ${isActive || browsing ? "sv-bottom-tab-active" : ""}`;
+    }}>
+      <Icon className="size-5 shrink-0" aria-hidden="true" /><span className="max-w-full truncate">{label}</span>
     </NavLink>)}
   </nav>;
 }

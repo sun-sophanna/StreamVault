@@ -28,15 +28,17 @@ interface PlayerProps {
   watermarkText: string;
   thumbnailsVttUrl?: string;
   startMuted?: boolean;
+  pauseWhenHidden?: boolean;
 }
 interface Source { url: string; hls: boolean; version: number }
 interface SignedTrack { id: string; url: string; label: string; locale: string }
 
 export function VideoPlayer({ fileId, mediaId, episodeId, title, poster, subtitles,
-  resumeAt, nextEpisode, autoplayNext, defaultQuality, watermarkText, thumbnailsVttUrl, startMuted = false }: PlayerProps) {
+  resumeAt, nextEpisode, autoplayNext, defaultQuality, watermarkText, thumbnailsVttUrl, startMuted = false, pauseWhenHidden = false }: PlayerProps) {
   const { t } = useTranslation("player");
   const platform = usePlatform();
   const player = useRef<MediaPlayerInstance>(null);
+  const playerContainer = useRef<HTMLDivElement>(null);
   const qualities = useMediaState("qualities", player);
   const quality = useMediaState("quality", player);
   const autoQuality = useMediaState("autoQuality", player);
@@ -248,6 +250,15 @@ export function VideoPlayer({ fileId, mediaId, episodeId, title, poster, subtitl
     return () => { window.clearInterval(interval); window.removeEventListener("pagehide", pageHide); persist(true); };
   }, [episodeId, mediaId, persist]);
 
+  useEffect(() => {
+    if (!pauseWhenHidden || !source || !playerContainer.current) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry && !entry.isIntersecting) void player.current?.pause();
+    });
+    observer.observe(playerContainer.current);
+    return () => observer.disconnect();
+  }, [pauseWhenHidden, source]);
+
   const color = { white: "#fff", yellow: "#ffe66b", cyan: "#8ee9ff" }[preferences.captions.textColor];
   const alpha = preferences.captions.background === "none" ? 0 : preferences.captions.background === "solid" ? 1 : preferences.captions.backgroundOpacity / 100;
   const family = { khmer: '"Noto Sans Khmer", sans-serif', sans: "sans-serif", serif: "serif", mono: "monospace" }[preferences.captions.fontFamily];
@@ -266,7 +277,7 @@ export function VideoPlayer({ fileId, mediaId, episodeId, title, poster, subtitl
 
   return (
     <div>
-    <div className="video-player relative aspect-video overflow-hidden rounded-2xl border border-white/10 bg-black shadow-2xl shadow-black/40">
+    <div ref={playerContainer} className="video-player relative aspect-video overflow-hidden rounded-2xl border border-white/10 bg-black shadow-2xl shadow-black/40">
       {source && (
         <MediaPlayer key={source.version} ref={player} title={title} src={{ src: source.url, type: source.hls ? "application/x-mpegurl" : "video/mp4" }}
           autoPlay playsInline muted={startMuted} aspectRatio="16/9" className="h-full w-full" style={playerStyle}

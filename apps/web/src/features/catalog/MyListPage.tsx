@@ -9,7 +9,7 @@ import { CatalogEmpty, CatalogError } from "./CatalogStates";
 export function MyListPage() {
   const { t, i18n } = useTranslation("catalog");
   const { user, status } = useAuth();
-  const favorites = useFavorites(catalogLanguage(i18n.language), Boolean(user));
+  const favorites = useFavorites(catalogLanguage(i18n.language), user?.id ?? null);
   return (
     <main className="mx-auto min-h-[70vh] max-w-7xl px-5 py-10 sm:px-8 lg:px-12">
       <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#ab9aff]">

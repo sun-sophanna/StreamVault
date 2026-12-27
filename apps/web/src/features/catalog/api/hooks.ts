@@ -106,11 +106,11 @@ export const useCatalogGenres = (lang: UserLocale) =>
     queryKey: ["catalog-genres", lang],
     queryFn: () => catalogApi.genres(lang),
   });
-export const useFavorites = (lang: UserLocale, enabled: boolean) =>
+export const useFavorites = (lang: UserLocale, userId: string | null) =>
   useQuery({
-    queryKey: ["favorites", lang],
+    queryKey: ["favorites", lang, userId],
     queryFn: () => catalogApi.favorites(lang),
-    enabled,
+    enabled: Boolean(userId),
   });
 export const useContinueWatching = (lang: UserLocale, enabled: boolean) =>
   useQuery({

@@ -3,7 +3,7 @@ import { Sheet, SheetContent, SheetTitle } from "../../components/ui/sheet";
 import { X } from "lucide-react";
 import { AgeRating, MediaType, QualityBadge } from "@streamvault/shared";
 import { useTranslation } from "react-i18next";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   useCatalogGenreTree,
   useCatalogSearch,
@@ -350,6 +350,11 @@ export function CatalogSearchPage({
           {t("actions.search")}
         </button>
       </form>}
+      {!fixedType && <nav className="sv-mobile-browse-links" aria-label={t("browse.eyebrow")}>
+        <Link to="/movies" className="sv-pill">{t("browse.movies")}</Link>
+        <Link to="/series" className="sv-pill">{t("browse.series")}</Link>
+        <Link to="/new" className="sv-pill">{t("listing.new")}</Link>
+      </nav>}
       {fixedType && (
         <div className="sv-browse-filterbar" aria-label={t("filters.genre")}>
           <div className="sv-browse-genres">

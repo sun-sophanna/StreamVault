@@ -10,7 +10,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/ta
 
 import { useAuth } from "../auth/AuthProvider";
 import { usePlatform } from "../../platform";
-import { miniAppLink } from "../../platform/MiniAppNavigation";
+import { miniAppLink } from "../../platform/PublicBottomNavigation";
 import { formatNumber } from "../../lib/formatters";
 import {
   useCatalogDetail,
@@ -100,7 +100,7 @@ export function TitlePage() {
     lang,
     detail.data?.type === MediaType.Series,
   );
-  const favorites = useFavorites(lang, Boolean(user));
+  const favorites = useFavorites(lang, user?.id ?? null);
   const toggle = useToggleFavorite();
   const [seasonId, setSeasonId] = useState("");
   const [castViewport, castCarousel] = useEmblaCarousel({ align: "start", containScroll: "trimSnaps" });

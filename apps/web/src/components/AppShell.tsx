@@ -7,7 +7,7 @@ import { useState } from "react";
 import { AdminLayout } from "../features/admin/AdminLayout";
 import { Toaster } from "./ui/sonner";
 import { usePlatform } from "../platform";
-import { MiniAppNavigation } from "../platform/MiniAppNavigation";
+import { PublicBottomNavigation } from "../platform/PublicBottomNavigation";
 
 export function AppShell() {
   const platform = usePlatform();
@@ -30,7 +30,8 @@ export function AppShell() {
     (!announcement.endsAt || Date.parse(announcement.endsAt) >= now);
   return (
     <div className={`sv-public-shell min-h-screen bg-background text-foreground ${platform.isMiniApp ? "pb-20" : ""}`}>
-      {platform.isMiniApp ? <MiniAppNavigation /> : <Navbar />}
+      {!platform.isMiniApp && <Navbar />}
+      <PublicBottomNavigation />
       <Toaster />
       {!platform.isMiniApp && showAnnouncement && (
         <aside className="flex items-center justify-center gap-4 bg-accent px-5 py-2 text-center text-sm font-semibold text-[var(--sv-on-accent)]">

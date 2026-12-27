@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Film, Menu, Search, Shuffle, UserRound, X } from "lucide-react";
+import { Film, LayoutGrid, Search, Shuffle, UserRound, X } from "lucide-react";
 import { SYSTEM_ROLE_PERMISSIONS } from "@streamvault/shared";
 import { useAuth } from "../features/auth/AuthProvider";
 import { useSiteSettings } from "../features/settings/SiteConfigProvider";
@@ -37,6 +37,7 @@ export function Navbar() {
     { to: "/new", label: t("nav.new") },
     ...(feed.enabled && feed.showInMenu ? [{ to: "/feed", label: t("nav.feed") }] : []),
   ];
+  const browseLinks = links.filter((link) => ["/movies", "/series", "/new"].includes(link.to));
   const randomTitle = () => {
     const candidates = [...(home.data?.trending ?? []), ...(home.data?.new ?? [])];
     if (!candidates.length) { navigate("/movies?sort=popular"); return; }
@@ -44,7 +45,7 @@ export function Navbar() {
     if (chosen) navigate(`/title/${encodeURIComponent(chosen.slug)}`);
   };
   return <>
-    <header className="sv-navbar">
+    <header className="sv-navbar" data-overlay-open={drawerOpen || searchOpen}>
       <div className="sv-navbar-inner">
         <Link to="/" className="sv-brand" aria-label={branding.siteName || t("brand")}>
           <span className="sv-brand-icon">{logo ? <img src={imageUrl(logo, "image")} alt="" /> : <Film size={19} aria-hidden="true" />}</span>
@@ -76,7 +77,7 @@ export function Navbar() {
             </DropdownMenuContent>
           </DropdownMenu> : status === "anonymous" ? <Link to="/login" className="sv-nav-login">{t("nav.login")}</Link> : null}
           <button type="button" className="sv-nav-square sv-mobile-trigger" onClick={() => setDrawerOpen(true)}
-            aria-label={t("nav.openMenu")}><Menu size={20} /></button>
+            aria-label={t("nav.browse")}><LayoutGrid size={18} /><span>{t("nav.browse")}</span></button>
         </div>
       </div>
     </header>
@@ -86,11 +87,10 @@ export function Navbar() {
         <button type="button" onClick={() => setDrawerOpen(false)} aria-label={t("nav.closeMenu")}
           className="absolute right-4 top-4 rounded-lg p-2 hover:bg-muted/20"><X size={18} /></button>
         <nav aria-label={t("nav.main")} className="flex flex-col gap-1">
-          {links.map((link) => <NavLink key={link.to} to={link.to} end={link.end} className={({ isActive }) =>
+          {browseLinks.map((link) => <NavLink key={link.to} to={link.to} end={link.end} onClick={() => setDrawerOpen(false)} className={({ isActive }) =>
             `sv-nav-link ${isActive ? "sv-nav-active" : ""}`}>{link.label}</NavLink>)}
           <GenresMenu mobile onNavigate={() => setDrawerOpen(false)} />
-          <Link to="/my-list" className="sv-nav-link">{t("nav.myList")}</Link>
-          <button type="button" className="sv-nav-link text-left" onClick={randomTitle}>{t("nav.random")}</button>
+          <button type="button" className="sv-nav-link text-left" onClick={() => { setDrawerOpen(false); randomTitle(); }}>{t("nav.random")}</button>
           {status === "anonymous" && <Link to="/login" className="sv-nav-link">{t("nav.login")}</Link>}
           {status === "authenticated" && <button type="button" className="sv-nav-link text-left" onClick={() => void logout()}>{t("nav.logout")}</button>}
           {status === "authenticated" && <Link to="/account" className="sv-nav-link">{t("nav.profile")}</Link>}
