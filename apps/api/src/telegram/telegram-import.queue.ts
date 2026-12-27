@@ -16,6 +16,7 @@ import { CommitImportDto, ImportMode } from "./telegram-import.dto";
 import { TelegramImportService } from "./telegram-import.service";
 import { mediaFromMessage } from "./telegram-media";
 import { TelegramService } from "./telegram.service";
+import { JobTrackerService } from "../jobs/job-tracker.service";
 
 interface ImportJobData extends CommitImportDto {
   userId: string;
@@ -41,6 +42,7 @@ export class TelegramImportQueue implements OnModuleInit, OnModuleDestroy {
     @Inject(TelegramImportService)
     private readonly imports: TelegramImportService,
     @Inject(MediaIndexService) private readonly index: MediaIndexService,
+    @Inject(JobTrackerService) private readonly tracker: JobTrackerService,
   ) {
     this.name = `telegram-imports-${createHash("sha256")
       .update(config.getOrThrow<string>("DATABASE_URL"))
@@ -58,7 +60,11 @@ export class TelegramImportQueue implements OnModuleInit, OnModuleDestroy {
       concurrency: 1,
     });
     this.worker.on("error", () => undefined);
+    this.worker.on("failed", (job, error) => {
+      if (job) void this.tracker.failed(this.queue, job, error, null).catch(() => undefined);
+    });
     await this.queue.waitUntilReady();
+    await this.tracker.register(this.queue);
   }
 
   async onModuleDestroy(): Promise<void> {
@@ -88,6 +94,7 @@ export class TelegramImportQueue implements OnModuleInit, OnModuleDestroy {
       },
     );
     if (!job.id) throw new Error("Import job has no ID");
+    await this.tracker.track(this.queue, job, null);
     return { id: job.id };
   }
 
@@ -104,6 +111,7 @@ export class TelegramImportQueue implements OnModuleInit, OnModuleDestroy {
   }
 
   async process(job: Job<ImportJobData>): Promise<ImportProgress> {
+    await job.updateProgress(0);
     const client = await this.telegram.getMtprotoClient();
     const source = await this.imports.resolveSource(job.data.source);
     const sourceRecord =

@@ -444,7 +444,8 @@ export class MediaService {
         qualityBadges: dto.qualityBadges ?? [],
         studio: dto.studio ?? null,
         network: dto.network ?? null,
-        publishAt: null,
+        publishAt: new Date(),
+        publishedAt: null,
         isFeatured: dto.isFeatured ?? false,
         trailerUrl: dto.trailerUrl ?? null,
         trailerFileId: dto.trailerFileId ?? null,
@@ -500,7 +501,9 @@ export class MediaService {
       type,
       fileId,
       status: nextStatus,
-      publishAt: nextStatus === MediaStatus.Scheduled ? publishAt : null,
+      publishAt: nextStatus === MediaStatus.Scheduled ? publishAt :
+        nextStatus === MediaStatus.Draft ? (media.publishAt ?? new Date()) :
+        nextStatus === MediaStatus.Published ? new Date() : null,
       licenseExpiresAt:
         dto.licenseExpiresAt === undefined
           ? media.licenseExpiresAt
@@ -508,6 +511,7 @@ export class MediaService {
             ? new Date(dto.licenseExpiresAt)
             : null,
       isPublished: nextStatus === MediaStatus.Published,
+      publishedAt: nextStatus === MediaStatus.Published ? (media.isPublished ? media.publishedAt ?? new Date() : new Date()) : media.publishedAt,
     });
     if (
       nextStatus === MediaStatus.Published ||
@@ -520,9 +524,10 @@ export class MediaService {
   async publish(id: string, isPublished: boolean) {
     const media = await this.requireMedia(id);
     if (isPublished) await this.checkPublish(media);
+    if (isPublished && !media.isPublished) media.publishedAt = new Date();
     media.isPublished = isPublished;
     media.status = isPublished ? MediaStatus.Published : MediaStatus.Draft;
-    media.publishAt = null;
+    media.publishAt = isPublished ? new Date() : media.publishAt;
     return this.media.save(media);
   }
 
@@ -546,7 +551,8 @@ export class MediaService {
           .set({
             status: MediaStatus.Published,
             isPublished: true,
-            publishAt: null,
+            publishAt: now,
+            publishedAt: now,
           })
           .where("id = :id AND status = :status AND publish_at <= :now", {
             id: item.id,

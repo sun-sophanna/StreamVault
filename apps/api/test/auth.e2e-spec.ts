@@ -125,6 +125,15 @@ test("register, login, refresh, logout, and admin role protection", async () => 
   assert.equal(users.body.length, 2);
   assert.equal(users.body[0].passwordHash, undefined);
 
+  await request(server).get("/admin/jobs")
+    .set("Authorization", `Bearer ${viewerRegistration.body.accessToken}`).expect(403);
+  const jobs = await request(server).get("/admin/jobs")
+    .set("Authorization", `Bearer ${adminRegistration.body.accessToken}`).expect(200);
+  assert.ok(Array.isArray(jobs.body.items));
+  const boardTicket = await request(server).post("/admin/jobs/board-ticket")
+    .set("Authorization", `Bearer ${adminRegistration.body.accessToken}`).expect(201);
+  assert.match(boardTicket.body.url, /^\/admin\/queues\?ticket=/);
+
   const unlinkedStatus = await request(server)
     .get("/telegram/link-status")
     .set("Authorization", `Bearer ${adminRegistration.body.accessToken}`)

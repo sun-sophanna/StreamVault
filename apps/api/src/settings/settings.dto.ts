@@ -158,6 +158,13 @@ export class PlayerDto {
   @IsString() @MaxLength(100) watermarkText!: string;
 }
 
+export class FeedDto {
+  @IsBoolean() enabled!: boolean;
+  @ValidateNested() @Type(() => LocalizedTextDto) title!: LocalizedTextDto;
+  @IsBoolean() showInMenu!: boolean;
+  @IsArray() @ArrayMaxSize(30) @IsUUID("4", { each: true }) pinnedMediaIds!: string[];
+}
+
 export class UpdateSettingDto {
   @IsInt() @Min(1) version!: number;
   @IsObject() value!: Record<string, unknown>;
@@ -173,4 +180,5 @@ export const groupDtoClasses = {
   languages: LanguagesDto,
   access: AccessDto,
   player: PlayerDto,
+  feed: FeedDto,
 } as const;

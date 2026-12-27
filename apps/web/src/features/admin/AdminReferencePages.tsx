@@ -1,10 +1,6 @@
 import { useQueries } from "@tanstack/react-query";
-import { useMemo } from "react";
-import type { ColumnDef } from "@tanstack/react-table";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "../../components/admin/PageHeader";
-import { DataTable } from "../../components/admin/DataTable";
-import { StatusBadge } from "../../components/admin/StatusBadge";
 import { EmptyState } from "../../components/admin/EmptyState";
 import {
   Card,
@@ -18,40 +14,8 @@ import {
   TableHeader,
   TableRow,
 } from "../../components/ui/table";
-import { useAdminDashboard, useAdminUsers } from "./api/workspaceHooks";
-import { workspaceApi, type DashboardData } from "./api/workspaceApi";
-
-export function JobsPage() {
-  const { t } = useTranslation("admin");
-  const dashboard = useAdminDashboard();
-  const columns = useMemo<ColumnDef<DashboardData["failedJobs"][number]>[]>(
-    () => [
-      { accessorKey: "name", header: t("adminLayout.jobName") },
-      {
-        accessorKey: "status",
-        header: t("users.status"),
-        cell: () => <StatusBadge status="failed" />,
-      },
-    ],
-    [t],
-  );
-  return (
-    <main className="space-y-5">
-      <PageHeader
-        title={t("adminLayout.nav.jobs")}
-        description={t("dashboard.failedJobs")}
-      />
-      <DataTable
-        data={dashboard.data?.failedJobs ?? []}
-        columns={columns}
-        loading={dashboard.isPending}
-        error={dashboard.isError}
-        onRetry={() => void dashboard.refetch()}
-        emptyTitle={t("dashboard.noFailures")}
-      />
-    </main>
-  );
-}
+import { useAdminUsers } from "./api/workspaceHooks";
+import { workspaceApi } from "./api/workspaceApi";
 
 export function AuditLogPage() {
   const { t, i18n } = useTranslation("admin");

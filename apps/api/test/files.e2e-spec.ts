@@ -15,6 +15,7 @@ import { TelegramChannel } from "../src/telegram/telegram-channel.entity";
 import { TelegramService } from "../src/telegram/telegram.service";
 import { FileEntity } from "../src/files/file.entity";
 import { User } from "../src/users/user.entity";
+import sharp from "sharp";
 
 let app: INestApplication;
 let adminDatabase: DataSource;
@@ -375,4 +376,44 @@ test("folder, resumable upload, search, bulk actions, and role protection", asyn
     .set(auth(admin.body.accessToken))
     .expect(204);
   await request(server).get("/docs").expect(200);
+});
+
+test("gallery uploads three images, reorders, captions, soft deletes, restores, and reloads", async () => {
+  const server = app.getHttpServer();
+  const login = await request(server).post("/auth/login").send({ email: "files-admin@example.com", password: "password-123" }).expect(200);
+  const auth = { Authorization: `Bearer ${login.body.accessToken}` };
+  await request(server).post("/uploads").set(auth).send({ name: "oversize.png", size: 10 * 1024 * 1024 + 1, mime: "image/png" }).expect(400);
+  await request(server).post("/uploads").set(auth).send({ name: "unsupported.svg", size: 100, mime: "image/svg+xml" }).expect(400);
+  const video = await app.get(DataSource).getRepository(FileEntity).save({ name: "gallery.mp4", size: "100", mime: "video/mp4", folderId: null, channelId: null, telegramMessageId: null, status: FileStatus.Ready });
+  const media = await request(server).post("/admin/catalog/media").set(auth).send({ type: "movie", slug: `gallery-${randomUUID()}`, fileId: video.id }).expect(201);
+  const imageIds: string[] = [];
+  for (let index = 0; index < 3; index++) {
+    const bytes = await sharp({ create: { width: 80, height: 60, channels: 3, background: { r: 40 * index, g: 80, b: 120 } } }).jpeg().toBuffer();
+    const session = await request(server).post("/uploads").set(auth).send({ name: `still-${index}.jpg`, size: bytes.length, mime: "image/jpeg" }).expect(201);
+    await request(server).patch(`/uploads/${session.body.id}`).set(auth).set("Content-Type", "application/octet-stream").set("Content-Range", `bytes 0-${bytes.length - 1}/${bytes.length}`).send(bytes).expect(200);
+    const completed = await request(server).post(`/uploads/${session.body.id}/complete`).set(auth).expect(202);
+    let ready = false;
+    for (let attempt = 0; attempt < 100; attempt++) {
+      const file = await app.get(DataSource).getRepository(FileEntity).findOneBy({ id: completed.body.id });
+      if (file?.status === FileStatus.Ready) { assert.ok(file.thumbnailFileId); assert.ok(file.metadata.blurhash); ready = true; break; }
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    assert.ok(ready);
+    const image = await request(server).post(`/admin/catalog/media/${media.body.id}/images`).set(auth).send({ fileId: completed.body.id, kind: "screenshot" }).expect(201);
+    imageIds.push(image.body.id);
+  }
+  await request(server).put(`/admin/catalog/images/${imageIds[0]}/captions/km`).set(auth).send({ caption: "រូបភាពទីមួយ" }).expect(200);
+  const ordered = [imageIds[2], imageIds[0], imageIds[1]];
+  await request(server).patch(`/admin/catalog/media/${media.body.id}/images/reorder`).set(auth).send({ ids: ordered }).expect(200);
+  await request(server).patch(`/admin/catalog/media/${media.body.id}/images/reorder`).set(auth).send({ ids: ordered }).expect(200);
+  const before = await request(server).get(`/admin/catalog/media/${media.body.id}/images`).set(auth).expect(200);
+  assert.deepEqual(before.body.map((item: { id: string }) => item.id), ordered);
+  assert.equal(before.body[1].translations.find((row: { locale: string }) => row.locale === "km").caption, "រូបភាពទីមួយ");
+  assert.match(before.body[0].thumbnailUrl, /\/thumbnail$/);
+  await request(server).delete(`/admin/catalog/images/${imageIds[0]}`).set(auth).expect(204);
+  const afterDelete = await request(server).get(`/admin/catalog/media/${media.body.id}/images`).set(auth).expect(200);
+  assert.deepEqual(afterDelete.body.map((item: { id: string }) => item.id), [imageIds[2], imageIds[1]]);
+  await request(server).post(`/admin/catalog/images/${imageIds[0]}/restore`).set(auth).expect(201);
+  const afterUndo = await request(server).get(`/admin/catalog/media/${media.body.id}/images`).set(auth).expect(200);
+  assert.deepEqual(afterUndo.body.map((item: { id: string }) => item.id), ordered);
 });

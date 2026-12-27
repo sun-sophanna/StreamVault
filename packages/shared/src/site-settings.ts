@@ -70,6 +70,12 @@ export interface SiteSettingsGroups {
     autoplayNext: boolean;
     watermarkText: string;
   };
+  feed: {
+    enabled: boolean;
+    title: LocalizedText;
+    showInMenu: boolean;
+    pinnedMediaIds: string[];
+  };
 }
 
 export type SiteSettingsGroup = keyof SiteSettingsGroups;
@@ -197,4 +203,5 @@ export const defaultSiteSettings: SiteSettingsGroups = {
     },
   },
   player: { defaultQuality: "auto", autoplayNext: true, watermarkText: "" },
+  feed: { enabled: true, title: { km: "ថ្មីៗបំផុត", en: "Latest" }, showInMenu: true, pinnedMediaIds: [] },
 };

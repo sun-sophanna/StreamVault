@@ -122,6 +122,12 @@ export class AdminRichMediaController {
   ) {
     return this.rich.reorderGallery("media", id, dto.ids);
   }
+  @Patch("media/:id/images/reorder") reorderMediaImages(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() dto: OrderedIdsDto,
+  ) {
+    return this.rich.reorderGallery("media", id, dto.ids);
+  }
   @Get("episodes/:id/images") episodeImages(
     @Param("id", ParseUUIDPipe) id: string,
   ) {
@@ -150,6 +156,11 @@ export class AdminRichMediaController {
     @Param("id", ParseUUIDPipe) id: string,
   ) {
     return this.rich.deleteImage(id);
+  }
+  @Post("images/:id/restore") restoreImage(
+    @Param("id", ParseUUIDPipe) id: string,
+  ) {
+    return this.rich.restoreImage(id);
   }
 
   @Get("collections") collections() {

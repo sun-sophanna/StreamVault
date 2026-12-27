@@ -8,6 +8,7 @@ import {
   Menu,
   Palette,
   Play,
+  Clapperboard,
   Search,
   Share2,
   Shield,
@@ -50,6 +51,7 @@ const groups: SiteSettingsGroup[] = [
   "languages",
   "access",
   "player",
+  "feed",
 ];
 const groupIcons: Record<SiteSettingsGroup, LucideIcon> = {
   branding: Building2,
@@ -61,6 +63,7 @@ const groupIcons: Record<SiteSettingsGroup, LucideIcon> = {
   languages: Languages,
   access: Shield,
   player: Play,
+  feed: Clapperboard,
 };
 const field = "w-full";
 const panel =
@@ -1123,6 +1126,16 @@ export function SettingsPage() {
                       }
                     />
                   </Field>
+                </div>
+              )}
+              {group === "feed" && (
+                <div className="space-y-5">
+                  <Toggle label={t("settings.feedEnabled")} checked={draft.feed.enabled} onChange={(enabled) => set("feed", { ...draft.feed, enabled })} />
+                  <Toggle label={t("settings.feedMenu")} checked={draft.feed.showInMenu} onChange={(showInMenu) => set("feed", { ...draft.feed, showInMenu })} />
+                  <LocalizedEditor label={t("settings.feedTitle")} value={draft.feed.title} onChange={(title) => set("feed", { ...draft.feed, title })} />
+                  <div className="space-y-2"><h3 className="font-medium">{t("settings.feedPinned")}</h3><p className="text-sm text-muted-foreground">{t("settings.feedPinnedHelp")}</p>
+                    <div className="max-h-64 space-y-2 overflow-y-auto rounded-lg border p-3">{catalogMedia.data?.map((media) => <label key={media.id} className="flex items-center gap-2 text-sm"><Checkbox checked={draft.feed.pinnedMediaIds.includes(media.id)} onCheckedChange={(checked) => set("feed", { ...draft.feed, pinnedMediaIds: checked ? [...draft.feed.pinnedMediaIds, media.id] : draft.feed.pinnedMediaIds.filter((id) => id !== media.id) })} /><span>{media.slug}</span></label>)}</div>
+                  </div>
                 </div>
               )}
               <div className="sticky bottom-0 z-10 -mx-4 -mb-4 flex flex-wrap items-center gap-3 rounded-b-xl border-t border-border bg-card/95 p-4 backdrop-blur sm:-mx-6 sm:-mb-6">

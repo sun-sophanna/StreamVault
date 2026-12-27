@@ -4,6 +4,7 @@ import {
   useEffect,
   useMemo,
   useState,
+  useRef,
   type ReactNode,
 } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -18,24 +19,42 @@ import { useLogoutMutation } from "./api/useLogoutMutation";
 import { meQueryKey, useMeQuery } from "./api/useMeQuery";
 import { useRegisterMutation } from "./api/useRegisterMutation";
 import type { AuthUser, LoginInput, RegisterInput } from "./authTypes";
+import { usePlatform } from "../../platform";
+import { useTelegramAuthMutation, useTelegramBrowserAuthMutation } from "./api/useTelegramAuthMutation";
 
 interface AuthContextValue {
   user: AuthUser | null;
   status: "loading" | "authenticated" | "anonymous";
   login: (input: LoginInput) => Promise<AuthUser>;
   register: (input: RegisterInput) => Promise<AuthUser>;
+  loginTelegramBrowser: (data: string) => Promise<AuthUser>;
   logout: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const platform = usePlatform();
   const [hasSession, setHasSession] = useState(() => getTokens() !== null);
+  const [telegramPending, setTelegramPending] = useState(platform.isMiniApp && Boolean(platform.initData));
+  const telegramStarted = useRef(false);
   const queryClient = useQueryClient();
   const meQuery = useMeQuery(hasSession);
   const loginMutation = useLoginMutation();
   const registerMutation = useRegisterMutation();
   const logoutMutation = useLogoutMutation();
+  const telegramMutation = useTelegramAuthMutation();
+  const browserTelegramMutation = useTelegramBrowserAuthMutation();
+
+  useEffect(() => {
+    if (!platform.isMiniApp || !platform.initData || telegramStarted.current) return;
+    telegramStarted.current = true;
+    void telegramMutation.mutateAsync(platform.initData).then((result) => {
+      setTokens(result);
+      queryClient.setQueryData(meQueryKey, result.user);
+      setHasSession(true);
+    }).catch(() => { clearTokens(); setHasSession(false); }).finally(() => setTelegramPending(false));
+  }, [platform, telegramMutation, queryClient]);
 
   useEffect(() => {
     if (!hasSession || !meQuery.isError) return;
@@ -63,8 +82,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
     return {
       user: hasSession ? (meQuery.data ?? null) : null,
-      status: !hasSession
-        ? "anonymous"
+      status: telegramPending ? "loading" : !hasSession
+        ? telegramPending ? "loading" : "anonymous"
         : meQuery.isPending
           ? "loading"
           : meQuery.data
@@ -77,6 +96,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       register: async (input) => {
         const result = await registerMutation.mutateAsync(input);
+        setTokens(result);
+        return finishLogin(result.user);
+      },
+      loginTelegramBrowser: async (data) => {
+        const result = await browserTelegramMutation.mutateAsync(data);
         setTokens(result);
         return finishLogin(result.user);
       },
@@ -95,6 +119,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     meQuery.isPending,
     queryClient,
     registerMutation,
+    browserTelegramMutation,
+    telegramPending,
   ]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

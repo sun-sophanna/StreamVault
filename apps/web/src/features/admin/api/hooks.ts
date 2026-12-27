@@ -24,6 +24,15 @@ export const useAdminMediaDetail = (id: string | null) =>
     queryFn: () => mediaApi.detail(id!),
     enabled: Boolean(id),
   });
+export const useMediaSlugCheck = (slug: string, excludeId: string | null) =>
+  useQuery({
+    queryKey: ["admin-media-slug", slug, excludeId],
+    queryFn: () => mediaApi.slugCheck(slug, excludeId),
+    enabled: /^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(slug),
+  });
+export const useTmdbConfig = () => useQuery({ queryKey: ["tmdb-config"], queryFn: mediaApi.tmdbConfig });
+export const useTmdbSearch = (title: string, year: number | undefined, type: "movie" | "tv", enabled: boolean) =>
+  useQuery({ queryKey: ["tmdb-search", title, year, type], queryFn: () => mediaApi.tmdbSearch({ title, year, type }), enabled: enabled && Boolean(title) });
 export const useCreateMedia = () => useAction(mediaApi.create);
 export const useUpdateMedia = () => useAction(mediaApi.update);
 export const useDeleteMedia = () => useAction(mediaApi.remove);

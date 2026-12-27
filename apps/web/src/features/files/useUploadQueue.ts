@@ -7,6 +7,7 @@ import {
   useCompleteUpload,
   useCreateUpload,
 } from "./api/hooks";
+import { rememberStartedJob } from "../admin/api/startedJobs";
 
 export type QueueStatus =
   "queued" | "uploading" | "paused" | "processing" | "failed" | "cancelled";
@@ -132,12 +133,14 @@ export function useUploadQueue() {
         task = tasks.current.get(id);
         if (!task || task.status !== "uploading") return;
         const file = await complete.mutateAsync(session.id);
+        rememberStartedJob("upload", session.id);
         update(id, {
           fileId: file.id,
           receivedBytes: task.file.size,
           status: "processing",
         });
         void client.invalidateQueries({ queryKey: ["library-files"] });
+        void client.invalidateQueries({ queryKey: ["admin-jobs"] });
       } catch {
         task = tasks.current.get(id);
         if (

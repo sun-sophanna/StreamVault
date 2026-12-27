@@ -14,10 +14,11 @@ import { EmailService } from "./email.service";
 import { AuthSession } from "../users/auth-session.entity";
 import { UserActionToken } from "../users/user-action-token.entity";
 import { ActionTokenService } from "./action-token.service";
+import { TelegramLink } from "../telegram/telegram-link.entity";
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([User, Role, AuthSession, UserActionToken]),
+    TypeOrmModule.forFeature([User, Role, AuthSession, UserActionToken, TelegramLink]),
     JwtModule.register({}),
     SettingsModule,
   ],

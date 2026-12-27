@@ -134,6 +134,11 @@ export class MediaIndexService {
           caption: media.caption ?? null,
           width: media.width ?? null,
           height: media.height ?? null,
+          metadata: media.type === "video" ? {
+            source: "telegram", fileName: media.fileName, size: media.size,
+            durationSec: media.durationSec, width: media.width, height: media.height,
+            caption: media.caption,
+          } : {},
         }),
       );
       if (!args.isReference && media.size > 0) {

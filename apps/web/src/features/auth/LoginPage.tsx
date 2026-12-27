@@ -7,6 +7,7 @@ import { useSiteSettings } from "../settings/SiteConfigProvider";
 import { AuthCard } from "./AuthCard";
 import { AuthField } from "./AuthField";
 import { Button } from "../../components/ui/button";
+import { TelegramLoginWidget } from "./TelegramLoginWidget";
 import {
   authErrorKey,
   validateEmail,
@@ -128,6 +129,7 @@ export function LoginPage() {
           {t("login.submit")}
         </Button>
         <Link to="/forgot-password" className="block text-center text-sm text-primary hover:underline">{t("links.forgotPassword")}</Link>
+        <TelegramLoginWidget onSuccess={() => navigate(safePath ?? "/", { replace: true })} onError={() => setRequestError("errors.generic")} />
       </form>
     </AuthCard>
   );

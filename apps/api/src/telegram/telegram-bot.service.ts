@@ -14,6 +14,7 @@ import { Bot, Context } from "grammy";
 import { MediaIndexService, TelegramMedia } from "./media-index.service";
 import { TelegramLinkService } from "./telegram-link.service";
 import { TelegramService } from "./telegram.service";
+import { DataSource } from "typeorm";
 
 interface AlbumSummary {
   added: number;
@@ -27,12 +28,14 @@ export class TelegramBotService implements OnModuleInit, OnModuleDestroy {
   private readonly bot?: Bot;
   private readonly albums = new Map<string, AlbumSummary>();
   private botUserId?: string;
+  private episodeAlertTimer?: ReturnType<typeof setInterval>;
 
   constructor(
     @Inject(ConfigService) private readonly config: ConfigService,
     @Inject(TelegramLinkService) private readonly links: TelegramLinkService,
     @Inject(MediaIndexService) private readonly index: MediaIndexService,
     @Inject(TelegramService) private readonly telegram: TelegramService,
+    @Inject(DataSource) private readonly db: DataSource,
   ) {
     const token = this.config.get<string>("TELEGRAM_BOT_TOKEN");
     if (token) {
@@ -43,6 +46,8 @@ export class TelegramBotService implements OnModuleInit, OnModuleDestroy {
 
   async onModuleInit(): Promise<void> {
     if (!this.bot || this.config.get<string>("NODE_ENV") === "test") return;
+    const miniAppUrl = this.config.get<string>("TELEGRAM_MINI_APP_URL");
+    if (miniAppUrl) await this.bot.api.setChatMenuButton({ menu_button: { type: "web_app", text: "Open app", web_app: { url: miniAppUrl } } });
     if (this.config.get<string>("NODE_ENV") === "production") {
       const url = this.config.get<string>("TELEGRAM_WEBHOOK_URL");
       const secret = this.config.get<string>("TELEGRAM_WEBHOOK_SECRET");
@@ -56,12 +61,49 @@ export class TelegramBotService implements OnModuleInit, OnModuleDestroy {
         .start()
         .catch(() => this.logger.error("Telegram bot polling stopped"));
     }
+    this.episodeAlertTimer = setInterval(() => void this.sendEpisodeAlerts().catch(() => this.logger.error("Telegram episode alert scan failed")), 60_000);
   }
 
   async onModuleDestroy(): Promise<void> {
+    if (this.episodeAlertTimer) clearInterval(this.episodeAlertTimer);
     for (const summary of this.albums.values())
       if (summary.timer) clearTimeout(summary.timer);
     if (this.bot?.isRunning()) this.bot.stop();
+  }
+
+  private async sendEpisodeAlerts(): Promise<void> {
+    if (!this.bot) return;
+    const username = (await this.bot.api.getMe()).username;
+    const shortName = this.config.get<string>("TELEGRAM_MINI_APP_SHORT_NAME");
+    const rows = await this.db.query(`
+      SELECT f.user_id AS "userId", e.id AS "episodeId", tl.telegram_user_id AS "telegramUserId", m.slug,
+        COALESCE((SELECT title FROM episode_translations WHERE episode_id = e.id AND locale = u.locale LIMIT 1),
+                 (SELECT title FROM episode_translations WHERE episode_id = e.id AND locale = 'en' LIMIT 1),
+                 m.slug) AS title, u.locale
+      FROM favorites f
+      JOIN users u ON u.id = f.user_id
+      JOIN telegram_links tl ON tl.user_id = u.id
+      JOIN media m ON m.id = f.media_id AND m.type = 'series' AND m.is_published = true AND m.deleted_at IS NULL
+      JOIN seasons s ON s.media_id = m.id
+      JOIN episodes e ON e.season_id = s.id AND e.created_at > u.telegram_episode_alerts_at
+      LEFT JOIN telegram_episode_notifications n ON n.user_id = u.id AND n.episode_id = e.id
+      WHERE u.telegram_episode_alerts_at IS NOT NULL AND u.deleted_at IS NULL AND u.status = 'active' AND n.user_id IS NULL
+      ORDER BY e.created_at ASC LIMIT 50
+    `) as Array<{ userId: string; episodeId: string; telegramUserId: string; slug: string; title: string; locale: string }>;
+    for (const row of rows) {
+      const claimed = await this.db.query(`INSERT INTO telegram_episode_notifications (user_id, episode_id) VALUES ($1, $2)
+        ON CONFLICT DO NOTHING RETURNING user_id`, [row.userId, row.episodeId]) as Array<{ user_id: string }>;
+      if (!claimed.length) continue;
+      const link = `https://t.me/${username}${shortName ? `/${shortName}` : ""}?startapp=title_${encodeURIComponent(row.slug)}`;
+      try {
+        await this.bot.api.sendMessage(row.telegramUserId,
+          row.locale === "km" ? `មានភាគថ្មី៖ ${row.title}` : `New episode: ${row.title}`,
+          { reply_markup: { inline_keyboard: [[{ text: row.locale === "km" ? "មើលឥឡូវ" : "Watch now", url: link }]] } });
+      } catch {
+        await this.db.query(`DELETE FROM telegram_episode_notifications WHERE user_id = $1 AND episode_id = $2`, [row.userId, row.episodeId]);
+        this.logger.warn("Telegram episode alert could not be delivered");
+      }
+    }
   }
 
   async isBotSender(userId: string): Promise<boolean> {
@@ -96,6 +138,35 @@ export class TelegramBotService implements OnModuleInit, OnModuleDestroy {
   }
 
   private configureHandlers(bot: Bot): void {
+    bot.command("start", async (ctx) => {
+      if (ctx.chat.type !== "private") return;
+      const url = this.config.get<string>("TELEGRAM_MINI_APP_URL");
+      const username = (await ctx.api.getMe()).username;
+      const shortName = this.config.get<string>("TELEGRAM_MINI_APP_SHORT_NAME");
+      const miniLink = `https://t.me/${username}${shortName ? `/${shortName}` : ""}?startapp=home`;
+      const km = ctx.from?.language_code?.startsWith("km");
+      await ctx.reply(km ? "បើកបណ្ណាល័យមេឌៀរបស់អ្នក។" : "Open your media library.", { reply_markup: { inline_keyboard: [
+        ...(url ? [[{ text: km ? "បើកកម្មវិធី" : "Open app", web_app: { url } }]] : []),
+        [{ text: km ? "តំណ Mini App" : "Mini App link", url: miniLink }],
+      ] } });
+    });
+    bot.on("inline_query", async (ctx) => {
+      const query = ctx.inlineQuery.query.trim().slice(0, 80);
+      if (query.length < 2) { await ctx.answerInlineQuery([], { cache_time: 15 }); return; }
+      const rows = await this.db.query(`SELECT m.id, m.slug,
+        COALESCE((SELECT mt.title FROM media_translations mt WHERE mt.media_id = m.id AND mt.locale = 'en' LIMIT 1), m.original_title, m.slug) AS title
+        FROM media m WHERE m.is_published = true AND m.deleted_at IS NULL AND
+        (m.slug ILIKE $1 OR EXISTS (SELECT 1 FROM media_translations mt WHERE mt.media_id = m.id AND mt.title ILIKE $1))
+        ORDER BY m.publish_at DESC NULLS LAST LIMIT 8`, [`%${query.replace(/[\\%_]/g, "\\$&")}%`]) as Array<{ id: string; slug: string; title: string }>;
+      const username = (await ctx.api.getMe()).username;
+      const shortName = this.config.get<string>("TELEGRAM_MINI_APP_SHORT_NAME");
+      await ctx.answerInlineQuery(rows.map((row) => {
+        const link = `https://t.me/${username}${shortName ? `/${shortName}` : ""}?startapp=title_${encodeURIComponent(row.slug)}`;
+        return { type: "article" as const, id: row.id, title: row.title,
+          input_message_content: { message_text: `${row.title}\n${link}` },
+          reply_markup: { inline_keyboard: [[{ text: "Open title", url: link }]] } };
+      }), { cache_time: 30 });
+    });
     bot.command("link", async (ctx) => {
       if (ctx.chat.type !== "private" || !ctx.from) return;
       try {
@@ -111,7 +182,7 @@ export class TelegramBotService implements OnModuleInit, OnModuleDestroy {
       }
     });
     bot.on("message", async (ctx) => {
-      if (!ctx.from || !ctx.message || ctx.message.text?.startsWith("/link"))
+      if (!ctx.from || !ctx.message || ctx.message.text?.startsWith("/link") || ctx.message.text?.startsWith("/start"))
         return;
       const link = await this.links.findUser(String(ctx.from.id));
       if (!link) {

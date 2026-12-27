@@ -6,8 +6,11 @@ import { useSiteSettings } from "../features/settings/SiteConfigProvider";
 import { useState } from "react";
 import { AdminLayout } from "../features/admin/AdminLayout";
 import { Toaster } from "./ui/sonner";
+import { usePlatform } from "../platform";
+import { MiniAppNavigation } from "../platform/MiniAppNavigation";
 
 export function AppShell() {
+  const platform = usePlatform();
   const { t } = useTranslation("common");
   const { i18n } = useTranslation();
   const { access, branding, socialFooter } = useSiteSettings();
@@ -26,10 +29,10 @@ export function AppShell() {
     (!announcement.startsAt || Date.parse(announcement.startsAt) <= now) &&
     (!announcement.endsAt || Date.parse(announcement.endsAt) >= now);
   return (
-    <div className="sv-public-shell min-h-screen bg-background text-foreground">
-      <Navbar />
+    <div className={`sv-public-shell min-h-screen bg-background text-foreground ${platform.isMiniApp ? "pb-20" : ""}`}>
+      {platform.isMiniApp ? <MiniAppNavigation /> : <Navbar />}
       <Toaster />
-      {showAnnouncement && (
+      {!platform.isMiniApp && showAnnouncement && (
         <aside className="flex items-center justify-center gap-4 bg-accent px-5 py-2 text-center text-sm font-semibold text-[var(--sv-on-accent)]">
           <span>{announcement.text[lang]}</span>
           <button
@@ -52,7 +55,7 @@ export function AppShell() {
           {outlet}
         </motion.div>
       </AnimatePresence>
-      <footer className="border-t border-[var(--sv-border)] px-5 py-8 text-center text-sm text-muted">
+      {!platform.isMiniApp && <footer className="border-t border-[var(--sv-border)] px-5 py-8 text-center text-sm text-muted">
         <p>
           {socialFooter.footerText[lang] ||
             branding.tagline[lang] ||
@@ -82,7 +85,7 @@ export function AppShell() {
           </a>
         )}
         <p className="mt-3">{socialFooter.copyrightText[lang]}</p>
-      </footer>
+      </footer>}
     </div>
   );
 }

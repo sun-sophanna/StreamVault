@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import type { SiteSettingsGroups, SiteThemeMode } from "@streamvault/shared";
+import { usePlatform } from "../../platform";
 
 const storageKey = "streamvault.theme";
 type ThemeContextValue = {
@@ -59,6 +60,14 @@ export function applyTheme(
         : "1.5rem",
   );
   document.documentElement.style.setProperty(
+    "--sv-control-radius",
+    theme.cornerRadius === "small"
+      ? "0.25rem"
+      : theme.cornerRadius === "medium"
+        ? "0.5rem"
+        : "0.75rem",
+  );
+  document.documentElement.style.setProperty(
     "--sv-font",
     theme.fontChoice === "noto-sans-khmer"
       ? '"Noto Sans Khmer", "Inter", sans-serif'
@@ -77,15 +86,20 @@ export function ThemeProvider({
   theme: SiteSettingsGroups["theme"];
   children: ReactNode;
 }) {
+  const platform = usePlatform();
   const [choice, setChoice] = useState<SiteThemeMode | null>(savedMode);
+  const [telegramScheme, setTelegramScheme] = useState(platform.colorScheme);
   const [systemLight, setSystemLight] = useState(
     () => window.matchMedia("(prefers-color-scheme: light)").matches,
   );
-  const mode = choice ?? theme.defaultTheme;
+  const mode = choice ?? (telegramScheme ?? theme.defaultTheme);
   const resolved = useMemo(
-    () => (mode === "system" ? (systemLight ? "light" : "dark") : mode),
-    [mode, systemLight],
+    () => (mode === "system" ? (telegramScheme ?? (systemLight ? "light" : "dark")) : mode),
+    [mode, systemLight, telegramScheme],
   );
+  useEffect(() => {
+    return platform.onThemeChange(setTelegramScheme);
+  }, [platform]);
   useEffect(() => {
     const media = window.matchMedia("(prefers-color-scheme: light)");
     const listener = () => setSystemLight(media.matches);
@@ -93,8 +107,19 @@ export function ThemeProvider({
     return () => media.removeEventListener("change", listener);
   }, []);
   useEffect(() => {
-    applyTheme(mode, theme);
-  }, [mode, theme, resolved]);
+    applyTheme(resolved, theme);
+    document.documentElement.dataset.miniApp = String(platform.isMiniApp);
+    document.documentElement.dataset.telegramTheme = String(platform.isMiniApp && !choice);
+    const area = platform.safeArea();
+    document.documentElement.style.setProperty("--tg-safe-top", `${area.top}px`);
+    document.documentElement.style.setProperty("--tg-safe-bottom", `${area.bottom}px`);
+    document.documentElement.style.setProperty("--tg-safe-left", `${area.left}px`);
+    document.documentElement.style.setProperty("--tg-safe-right", `${area.right}px`);
+    if (platform.themeParams.background) document.documentElement.style.setProperty("--tg-bg", platform.themeParams.background);
+    if (platform.themeParams.text) document.documentElement.style.setProperty("--tg-text", platform.themeParams.text);
+    if (platform.themeParams.accent) document.documentElement.style.setProperty("--tg-accent", platform.themeParams.accent);
+    platform.setHeaderColor(platform.themeParams.background ?? (resolved === "dark" ? "#12123a" : "#f5f6ff"));
+  }, [mode, theme, resolved, platform, choice]);
   const setMode = (next: SiteThemeMode) => {
     setChoice(next);
     try {

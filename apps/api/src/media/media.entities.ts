@@ -114,6 +114,8 @@ export class Media {
   status!: MediaStatus;
   @Column({ name: "publish_at", type: "timestamptz", nullable: true })
   publishAt!: Date | null;
+  @Column({ name: "published_at", type: "timestamptz", nullable: true })
+  publishedAt!: Date | null;
   @Column({ name: "is_featured", type: "boolean", default: false })
   isFeatured!: boolean;
   @Column({ name: "trailer_url", type: "text", nullable: true }) trailerUrl!:
@@ -210,6 +212,8 @@ export class MediaImage {
   kind!: MediaImageKind;
   @Column({ name: "sort_order", type: "integer", default: 0 })
   sortOrder!: number;
+  @DeleteDateColumn({ name: "deleted_at", type: "timestamptz", nullable: true })
+  deletedAt!: Date | null;
 }
 
 @Entity("media_image_translations")
@@ -285,6 +289,7 @@ export class Season {
 @Unique("UQ_episode_season_number", ["seasonId", "number"])
 export class Episode {
   @PrimaryGeneratedColumn("uuid") id!: string;
+  @CreateDateColumn({ name: "created_at", type: "timestamptz" }) createdAt!: Date;
   @Column({ name: "season_id", type: "uuid" }) seasonId!: string;
   @Column({ type: "integer" }) number!: number;
   @Column({ name: "file_id", type: "uuid" }) fileId!: string;

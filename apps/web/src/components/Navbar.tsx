@@ -17,7 +17,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 
 export function Navbar() {
   const { t, i18n } = useTranslation("common");
-  const { branding } = useSiteSettings();
+  const { branding, feed } = useSiteSettings();
   const { resolved } = useTheme();
   const { user, status, logout } = useAuth();
   const navigate = useNavigate();
@@ -35,6 +35,7 @@ export function Navbar() {
     { to: "/movies", label: t("nav.movies") },
     { to: "/series", label: t("nav.series") },
     { to: "/new", label: t("nav.new") },
+    ...(feed.enabled && feed.showInMenu ? [{ to: "/feed", label: t("nav.feed") }] : []),
   ];
   const randomTitle = () => {
     const candidates = [...(home.data?.trending ?? []), ...(home.data?.new ?? [])];

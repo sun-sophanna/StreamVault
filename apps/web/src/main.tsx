@@ -20,6 +20,7 @@ import { siteConfigKey } from "./features/settings/api/hooks";
 import { applyTheme } from "./features/settings/ThemeProvider";
 import { MotionConfig } from "framer-motion";
 import { adminToastEvent } from "./features/admin/CommandPalette";
+import { detectPlatform, PlatformContext } from "./platform";
 
 const queryClient = new QueryClient({
   mutationCache: new MutationCache({
@@ -51,6 +52,7 @@ const RegisterPage = React.lazy(async () => ({
 const AccountPage = React.lazy(async () => ({
   default: (await import("./features/auth/AccountPage")).AccountPage,
 }));
+const TimelinePage = React.lazy(async () => ({ default: (await import("./features/catalog/TimelinePage")).TimelinePage }));
 const AccountLinkPage = React.lazy(async () => ({
   default: (await import("./features/auth/AccountLinkPage")).AccountLinkPage,
 }));
@@ -58,7 +60,8 @@ const AdminPage = React.lazy(async () => ({
   default: (await import("./features/admin/AdminPage")).AdminPage,
 }));
 const UsersPage = React.lazy(async () => ({
-  default: (await import("./features/admin/UsersManagementPage")).UsersManagementPage,
+  default: (await import("./features/admin/UsersManagementPage"))
+    .UsersManagementPage,
 }));
 const TrashPage = React.lazy(async () => ({
   default: (await import("./features/admin/TrashPage")).TrashPage,
@@ -78,6 +81,10 @@ const ImportPage = React.lazy(async () => ({
 const LibraryPage = React.lazy(async () => ({
   default: (await import("./features/files/LibraryPage")).LibraryPage,
 }));
+const TelegramBrowser = React.lazy(async () => ({
+  default: (await import("./features/telegram-browser/TelegramBrowser"))
+    .TelegramBrowser,
+}));
 const SettingsPage = React.lazy(async () => ({
   default: (await import("./features/settings/SettingsPage")).SettingsPage,
 }));
@@ -91,7 +98,8 @@ const CatalogBrowsePage = React.lazy(async () => ({
   default: (await import("./features/catalog/BrowsePages")).CatalogBrowsePage,
 }));
 const CatalogListingPage = React.lazy(async () => ({
-  default: (await import("./features/catalog/CatalogListingPage")).CatalogListingPage,
+  default: (await import("./features/catalog/CatalogListingPage"))
+    .CatalogListingPage,
 }));
 const CatalogSearchPage = React.lazy(async () => ({
   default: (await import("./features/catalog/SearchPage")).CatalogSearchPage,
@@ -134,7 +142,7 @@ const AuditLogPage = React.lazy(async () => ({
   default: (await import("./features/admin/AdminReferencePages")).AuditLogPage,
 }));
 const JobsPage = React.lazy(async () => ({
-  default: (await import("./features/admin/AdminReferencePages")).JobsPage,
+  default: (await import("./features/admin/JobsPage")).JobsPage,
 }));
 function MediaRouteLoading() {
   const { t } = useTranslation("admin");
@@ -151,6 +159,9 @@ if (!root) {
 }
 
 async function renderApp(): Promise<void> {
+  const platform = await detectPlatform();
+  platform.ready();
+  platform.expand();
   try {
     const config = await Promise.race([
       siteConfigApi.public(),
@@ -170,6 +181,7 @@ async function renderApp(): Promise<void> {
   }
   ReactDOM.createRoot(root!).render(
     <React.StrictMode>
+      <PlatformContext.Provider value={platform}>
       <MotionConfig reducedMotion="user">
         <QueryClientProvider client={queryClient}>
           <BrowserRouter>
@@ -209,6 +221,7 @@ async function renderApp(): Promise<void> {
                         </React.Suspense>
                       }
                     />
+                    <Route path="feed" element={<React.Suspense fallback={<PublicRouteLoading />}><TimelinePage /></React.Suspense>} />
                     <Route
                       path="search"
                       element={
@@ -273,10 +286,38 @@ async function renderApp(): Promise<void> {
                         </React.Suspense>
                       }
                     />
-                    <Route path="account" element={<React.Suspense fallback={<PublicRouteLoading />}><AccountPage /></React.Suspense>} />
-                    <Route path="accept-invite" element={<React.Suspense fallback={<PublicRouteLoading />}><AccountLinkPage mode="invite" /></React.Suspense>} />
-                    <Route path="reset-password" element={<React.Suspense fallback={<PublicRouteLoading />}><AccountLinkPage mode="reset" /></React.Suspense>} />
-                    <Route path="forgot-password" element={<React.Suspense fallback={<PublicRouteLoading />}><AccountLinkPage mode="request" /></React.Suspense>} />
+                    <Route
+                      path="account"
+                      element={
+                        <React.Suspense fallback={<PublicRouteLoading />}>
+                          <AccountPage />
+                        </React.Suspense>
+                      }
+                    />
+                    <Route
+                      path="accept-invite"
+                      element={
+                        <React.Suspense fallback={<PublicRouteLoading />}>
+                          <AccountLinkPage mode="invite" />
+                        </React.Suspense>
+                      }
+                    />
+                    <Route
+                      path="reset-password"
+                      element={
+                        <React.Suspense fallback={<PublicRouteLoading />}>
+                          <AccountLinkPage mode="reset" />
+                        </React.Suspense>
+                      }
+                    />
+                    <Route
+                      path="forgot-password"
+                      element={
+                        <React.Suspense fallback={<PublicRouteLoading />}>
+                          <AccountLinkPage mode="request" />
+                        </React.Suspense>
+                      }
+                    />
                     <Route
                       path="admin/*"
                       element={
@@ -293,6 +334,16 @@ async function renderApp(): Promise<void> {
                         <ProtectedRoute>
                           <React.Suspense fallback={<MediaRouteLoading />}>
                             <ImportPage />
+                          </React.Suspense>
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path="admin/library/telegram"
+                      element={
+                        <ProtectedRoute>
+                          <React.Suspense fallback={<MediaRouteLoading />}>
+                            <TelegramBrowser standalone />
                           </React.Suspense>
                         </ProtectedRoute>
                       }
@@ -417,6 +468,16 @@ async function renderApp(): Promise<void> {
                         </ProtectedRoute>
                       }
                     />
+                    <Route
+                      path="admin/media/:id/edit"
+                      element={
+                        <ProtectedRoute>
+                          <React.Suspense fallback={<MediaRouteLoading />}>
+                            <MediaEditorPage />
+                          </React.Suspense>
+                        </ProtectedRoute>
+                      }
+                    />
                     <Route path="*" element={<NotFoundPage />} />
                   </Route>
                 </Routes>
@@ -425,6 +486,7 @@ async function renderApp(): Promise<void> {
           </BrowserRouter>
         </QueryClientProvider>
       </MotionConfig>
+      </PlatformContext.Provider>
     </React.StrictMode>,
   );
 }

@@ -8,6 +8,7 @@ import { Button } from "../../components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../../components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../../components/ui/dialog";
 import { Input } from "../../components/ui/input";
+import { Checkbox } from "../../components/ui/checkbox";
 import { Label } from "../../components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
 import { useTheme } from "../settings/ThemeProvider";
@@ -17,8 +18,12 @@ import { useAuth } from "./AuthProvider";
 import { accountApi } from "./api/accountApi";
 import { useAccountSessions, useRevokeAccountSession, useUpdateAccount } from "./api/accountHooks";
 import { meQueryKey } from "./api/useMeQuery";
+import { TelegramLoginWidget } from "./TelegramLoginWidget";
+import { usePlatform } from "../../platform";
+import { api } from "../../lib/apiClient";
 
 export function AccountPage() {
+  const platform = usePlatform();
   const { t, i18n } = useTranslation("account");
   const { user, status, logout } = useAuth();
   const { mode, setMode } = useTheme();
@@ -35,7 +40,8 @@ export function AccountPage() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deletePassword, setDeletePassword] = useState("");
   const [linkCode, setLinkCode] = useState("");
-  useEffect(() => { setName(user?.displayName ?? ""); setLocale(user?.locale === "en" ? "en" : "km"); setTheme(user?.theme ?? mode); }, [user?.id]);
+  const [notifyNewEpisodes, setNotifyNewEpisodes] = useState(Boolean(user?.notifyNewEpisodes));
+  useEffect(() => { setName(user?.displayName ?? ""); setLocale(user?.locale === "en" ? "en" : "km"); setTheme(user?.theme ?? mode); setNotifyNewEpisodes(Boolean(user?.notifyNewEpisodes)); }, [user?.id]);
   const save = async () => {
     try { await update.mutateAsync({ displayName: name, locale, theme });
       setMode(theme); localStorage.setItem(languageStorageKey, locale); await i18n.changeLanguage(locale); adminToast.success();
@@ -92,8 +98,18 @@ export function AccountPage() {
         </div>
       </CardContent></Card>
       <Card><CardHeader><CardTitle>{t("telegram")}</CardTitle></CardHeader><CardContent className="space-y-3"><p className="text-sm text-muted-foreground">{user.telegramUserId ? t("linked", { id: user.telegramUserId }) : t("notLinked")}</p>
-        {user.telegramUserId ? <Button variant="outline" onClick={() => void unlink()}>{t("unlink")}</Button> : <Button variant="outline" onClick={() => void generateCode()}>{t("generateCode")}</Button>}
+        {user.telegramUserId ? <Button variant="outline" onClick={() => void unlink()}>{t("unlink")}</Button> : <>
+          <Button variant="outline" onClick={() => void generateCode()}>{t("generateCode")}</Button>
+          {platform.isMiniApp && platform.initData ? <Button variant="outline" onClick={() => void api.post("/auth/telegram/link", { initData: platform.initData }).then(() => client.invalidateQueries({ queryKey: meQueryKey })).then(() => adminToast.success()).catch(() => adminToast.error())}>{t("telegramLinkMini")}</Button>
+            : <TelegramLoginWidget mode="link" onSuccess={() => adminToast.success()} onError={() => adminToast.error()} />}
+        </>}
         {linkCode && <p className="rounded-lg bg-muted p-3 font-mono text-sm">{t("linkInstructions", { code: linkCode })}</p>}
+        <label className="flex items-center gap-2 text-sm"><Checkbox checked={notifyNewEpisodes} disabled={!user.telegramUserId || update.isPending} onCheckedChange={(value) => {
+          const next = value === true;
+          setNotifyNewEpisodes(next);
+          void update.mutateAsync({ notifyNewEpisodes: next }).then(() => adminToast.success()).catch(() => { setNotifyNewEpisodes(!next); adminToast.error(); });
+        }} />{t("notifyNewEpisodes")}</label>
+        <p className="text-xs text-muted-foreground">{t("notifyNewEpisodesHelp")}</p>
       </CardContent></Card>
       <Card><CardHeader><CardTitle>{t("dangerZone")}</CardTitle></CardHeader><CardContent><p className="mb-4 text-sm text-muted-foreground">{t("deleteDescription")}</p><Button variant="destructive" onClick={() => setDeleteOpen(true)}>{t("deleteAccount")}</Button></CardContent></Card>
     </div>

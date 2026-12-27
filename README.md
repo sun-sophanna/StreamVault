@@ -49,6 +49,41 @@ Interactive API documentation is available at `/docs`.
 
 ## Telegram storage
 
+### Telegram Mini App
+
+1. Create a bot in [@BotFather](https://t.me/BotFather), then configure its
+   **Main Mini App** with the public HTTPS site URL. Set its short name if you
+   want links like `https://t.me/<bot>/<short-name>?startapp=title_<slug>`.
+   Enable inline mode in BotFather to share title cards from any chat. Set the
+   bot's domain for the optional browser Telegram Login Widget.
+2. Set `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`,
+   `TELEGRAM_MINI_APP_URL`, and optional `TELEGRAM_MINI_APP_SHORT_NAME` in the
+   API environment. Set `VITE_TELEGRAM_BOT_USERNAME` and optional
+   `VITE_TELEGRAM_MINI_APP_SHORT_NAME` when building the web app. Use the same
+   bot token for Mini App and browser widget authentication. Apply migrations.
+3. Serve the site and API over HTTPS. The production nginx template redirects
+   HTTP to HTTPS and permits Telegram's web origins in `frame-ancestors`.
+   Keep `CORS_ORIGIN` set to the exact web origin. The Mini App uses the signed
+   `initData` string; the API rejects modified or more-than-one-hour-old data.
+4. For local testing, run separate [Cloudflare Quick Tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/)
+   for web and API: `cloudflared tunnel --url http://localhost:5173` and
+   `cloudflared tunnel --url http://localhost:3000`. Set `VITE_API_URL` to the
+   API tunnel, `CORS_ORIGIN` to the web tunnel, and `TELEGRAM_MINI_APP_URL` to
+   the web tunnel, then restart both dev servers. Allow the web tunnel hostname
+   in Vite using `__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=<hostname>`.
+5. Telegram's [test environment](https://core.telegram.org/bots/webapps#testing-mini-apps)
+   is separate: create a test account and bot there and use its token. On
+   Telegram Desktop, choose **Settings → Add Account → Test Server** using
+   the documented shortcut. Production uses a production bot and HTTPS URL.
+
+Test checklist: open `/start` and the bot menu button; sign in inside Telegram;
+try Home, Search, My List, Profile, back navigation, light/dark themes, safe
+areas, title sharing, portrait and HLS playback/fullscreen, and progress
+resume. Test browser email login and Telegram widget login/linking separately.
+Follow a series by adding it to My List, opt in to new-episode alerts on the
+account page, publish a new episode, and check the bot message. Test a tampered
+or expired `initData` request returns 401.
+
 For bot storage, set `TELEGRAM_BOT_TOKEN` and the numeric
 `TELEGRAM_STORAGE_CHAT_ID` in `apps/api/.env`. Give the bot permission to post
 and delete messages in that chat or channel. The API creates its storage channel

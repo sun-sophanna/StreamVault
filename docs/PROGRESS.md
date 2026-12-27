@@ -1,10 +1,10 @@
 # Progress
 
-- Done: Phases 0–17, Phase 18A admin kit and migrations, and the public site redesign with shadcn, Embla, and Vidstack.
-- Phase 18B done: User fields, custom roles, permission guards, audited actions, and status enforcement.
-- Phase 18B done: Users page, invites, sessions, bulk actions, and self-service account and avatar pages.
-- Decision: SMTP is optional via `SMTP_*` and `WEB_PUBLIC_URL`; hashed invite/reset links expire. Legacy login fields remain compatible.
-- Verification: User migrations applied locally; API suite passed 28 tests (1 Telegram integration skipped), and 10 browser mock tests pass.
-- Telegram browser: API folder, chat, topic, media, signed image, reference/copy add, link, and draft routes reuse Phase 5B paths without downloading full media.
-- Decision: Browse results use short Redis TTLs; avatars and thumbnails use disk cache, ETag, and five-minute user-bound image URLs. Set `API_PUBLIC_URL` in deployment.
-- Next: Smoke-test Telegram folder and forum access with a joined MTProto account; configure SMTP and verify mail delivery.
+- Done: Phases 0–18B, including the public site redesign with shadcn, Embla, and Vidstack, plus user fields, roles, permissions, invites, sessions, and self-service account.
+- Telegram browser: API and web support folders, chats, topics, paged media, signed images, albums, reference/copy add, links, drafts, and Range video preview. All chats excludes archived dialogs; custom folders honor Telegram's include rules.
+- Jobs: Four BullMQ workers persist queue events and progress in `job_records`; admin APIs provide filters, detail, retry, and cancel. A guarded bull-board runs at `/admin/queues` with a short-lived ticket. The Jobs page shows live status, errors, actions, failed count, and cross-page completion toasts.
+- Media prefill: File metadata now has a JSONB migration; the probe stores ffprobe streams/tags and Telegram import stores available metadata. Admin file prefill and slug-check endpoints return sourced suggestions.
+- Wizard, images, and theme: Six steps with live preview and autosave; draft/publish time semantics remain intact. Image slots, crop, gallery reorder/undo, and generated frames work across 320–1440px; site radius drives controls.
+- Mini App: Browser-only Telegram SDK platform, HMAC and age-checked Mini App/widget auth, linked viewer accounts, Telegram navigation/theme/safe areas, sharing, bot start/menu/inline results, and opt-in episode alerts. HTTPS/CSP and setup instructions added.
+- Read-only timeline: Published titles lacked gallery/trailer rows, so cards had no video and the API returned an empty album. Albums now include the ready main movie or first episode, trailer, clips, screenshots, then backdrop/poster fallbacks. Cards use responsive collages and inline authenticated Vidstack playback, muted at start, with progress saving and no public main-video URL. The wizard warns on sparse albums and supports clips and generated frames.
+- Next: Test inline playback in the Telegram Mini App, add screenshots or short clips to existing titles, and apply pending migrations in deployment.

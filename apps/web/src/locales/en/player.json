@@ -9,6 +9,7 @@
   "actions": {
     "backToTitle": "Back to title",
     "retry": "Try again",
+    "fullscreen": "Fullscreen",
     "loading": "Preparing video…"
   },
   "errors": {

@@ -3,16 +3,21 @@ import { createHash, randomUUID } from "node:crypto";
 import { after, before, test } from "node:test";
 import type { INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
-import { FileStatus } from "@streamvault/shared";
+import { JwtService } from "@nestjs/jwt";
+import { FileStatus, MediaImageKind, MediaStatus, MediaType, UserLocale } from "@streamvault/shared";
 import { Queue } from "bullmq";
 import IORedis from "ioredis";
 import request from "supertest";
 import { DataSource } from "typeorm";
 import { configureApp } from "../src/configure-app";
 import { FileEntity } from "../src/files/file.entity";
-import { Media, WatchProgress } from "../src/media/media.entities";
+import { Collection, CollectionMedia, Genre, Media, MediaImage, MediaTranslation, WatchProgress } from "../src/media/media.entities";
 import { MediaService } from "../src/media/media.service";
+import { RichMediaService } from "../src/media/rich-media.service";
+import { SettingsService } from "../src/settings/settings.service";
+import { User } from "../src/users/user.entity";
 import { TelegramService } from "../src/telegram/telegram.service";
+import { TelegramChannel } from "../src/telegram/telegram-channel.entity";
 
 let app: INestApplication;
 let adminDatabase: DataSource;
@@ -52,6 +57,7 @@ before(async () => {
   await app.get(DataSource).runMigrations();
   await app.init();
 });
+
 
 after(async () => {
   if (app) await app.close();
@@ -526,6 +532,7 @@ test("genre hierarchy, ordered gallery, curated collections, and scheduled publi
     .get("/catalog/media/scheduled-film")
     .expect(200);
   assert.equal(published.body.status, "published");
+  assert.ok((await db.getRepository(Media).findOneByOrFail({ id: scheduled.body.id })).publishedAt);
   await request(server)
     .delete(`/admin/catalog/media/${scheduled.body.id}`)
     .set(auth)
@@ -542,4 +549,54 @@ test("genre hierarchy, ordered gallery, curated collections, and scheduled publi
     .set(auth)
     .expect(201);
   await request(server).get("/catalog/media/scheduled-film").expect(200);
+});
+
+
+test("timeline orders published titles, pages by cursor, filters genres, and orders album media", async () => {
+  const db = app.get(DataSource);
+  const genre = await db.getRepository(Genre).save({ slug: `timeline-${randomUUID().slice(0, 8)}`, parentId: null, sortOrder: 0, icon: null });
+  const subgenre = await db.getRepository(Genre).save({ slug: `timeline-child-${randomUUID().slice(0, 8)}`, parentId: genre.id, sortOrder: 0, icon: null });
+  const files = await db.getRepository(FileEntity).save(["trailer.mp4", "clip.mp4", "still.png"].map((name) => ({ name, size: "100", mime: name.endsWith("mp4") ? "video/mp4" : "image/png", durationSec: name.endsWith("mp4") ? 60 : null, status: FileStatus.Ready, folderId: null, channelId: null, telegramMessageId: null })));
+  const fallbackImages = await db.getRepository(FileEntity).save(["backdrop.png", "poster.png"].map((name) => ({ name, size: "100", mime: "image/png", status: FileStatus.Ready, folderId: null, channelId: null, telegramMessageId: null })));
+  const channel = await db.getRepository(TelegramChannel).save({ telegramChannelId: String(Date.now()), title: "timeline test storage", accessHash: null });
+  const mainFile = await db.getRepository(FileEntity).save({ name: "main.mp4", size: "100", mime: "video/mp4", durationSec: 600, status: FileStatus.Ready, folderId: null, channelId: channel.id, telegramMessageId: 123 });
+  const older = await db.getRepository(Media).save({ slug: `timeline-older-${randomUUID().slice(0, 8)}`, type: MediaType.Movie, status: MediaStatus.Published, isPublished: true, publishedAt: new Date("2025-01-01"), publishAt: new Date("2025-01-01"), fileId: mainFile.id, backdropFileId: fallbackImages[0]!.id, posterFileId: fallbackImages[1]!.id, genres: [subgenre] });
+  const newer = await db.getRepository(Media).save({ slug: `timeline-newer-${randomUUID().slice(0, 8)}`, type: MediaType.Movie, status: MediaStatus.Published, isPublished: true, publishedAt: new Date("2025-01-02"), publishAt: new Date("2025-01-02"), trailerFileId: files[0]!.id, genres: [subgenre] });
+  const collection = await db.getRepository(Collection).save({ slug: `timeline-collection-${randomUUID().slice(0, 8)}`, isPublic: true, sortOrder: 0 });
+  await db.getRepository(CollectionMedia).save({ collectionId: collection.id, mediaId: newer.id, sortOrder: 0 });
+  await db.getRepository(MediaTranslation).save({ mediaId: newer.id, locale: UserLocale.English, title: "English fallback", description: "English description" });
+  await db.getRepository(MediaImage).save({ mediaId: newer.id, episodeId: null, fileId: files[2]!.id, kind: MediaImageKind.Screenshot, sortOrder: 0 });
+  await app.get(RichMediaService).addImage("media", newer.id, { fileId: files[1]!.id, kind: MediaImageKind.Video });
+  const longClip = await db.getRepository(FileEntity).save({ name: "long.mp4", size: "100", mime: "video/mp4", durationSec: 301, status: FileStatus.Ready, folderId: null, channelId: null, telegramMessageId: null });
+  await assert.rejects(() => app.get(RichMediaService).addImage("media", newer.id, { fileId: longClip.id, kind: MediaImageKind.Video }));
+  const unlinkedToken = await app.get(JwtService).signAsync({ type: "timeline-clip", fileId: longClip.id }, { secret: process.env.JWT_ACCESS_SECRET, expiresIn: 600 });
+  await request(app.getHttpServer()).get(`/stream/${longClip.id}`).query({ token: unlinkedToken }).expect(401);
+  await db.getRepository(Media).save({ slug: `timeline-draft-${randomUUID().slice(0, 8)}`, type: MediaType.Movie, status: MediaStatus.Draft, isPublished: false, publishedAt: new Date("2025-01-03"), genres: [subgenre] });
+  await db.getRepository(Media).save({ slug: `timeline-scheduled-${randomUUID().slice(0, 8)}`, type: MediaType.Movie, status: MediaStatus.Scheduled, isPublished: false, publishedAt: new Date("2025-01-04"), publishAt: new Date("2025-01-04"), genres: [subgenre] });
+  const first = await request(app.getHttpServer()).get("/catalog/timeline").query({ genreId: genre.id, lang: "km", limit: 1 }).expect(200);
+  assert.equal(first.body.items.length, 1);
+  assert.equal(first.body.items[0].id, newer.id);
+  assert.equal(first.body.items[0].title, "English fallback");
+  assert.deepEqual(first.body.items[0].album.map((item: { kind: string }) => item.kind), ["video", "video", "image"]);
+  assert.ok(first.body.items[0].album[0].previewUrl.includes("/stream/"));
+  const second = await request(app.getHttpServer()).get("/catalog/timeline").query({ subgenreId: subgenre.id, cursor: first.body.nextCursor, limit: 1 }).expect(200);
+  assert.equal(second.body.items[0].id, older.id);
+  assert.deepEqual(second.body.items[0].album.map((item: { source: string }) => item.source), ["main", "backdrop", "poster"]);
+  assert.equal(second.body.items[0].album[0].previewUrl, null);
+  assert.ok(second.body.items[0].album.slice(1).every((item: { thumbnailUrl: string; previewUrl: string }) => item.thumbnailUrl?.endsWith("/image") && item.previewUrl?.endsWith("/image")));
+  assert.equal(second.body.nextCursor, null);
+  await request(app.getHttpServer()).get("/catalog/timeline").query({ genreId: genre.id, type: "series" }).expect(200).then((response) => assert.equal(response.body.items.length, 0));
+  const collectionPage = await request(app.getHttpServer()).get("/catalog/timeline").query({ collectionId: collection.id }).expect(200);
+  assert.deepEqual(collectionPage.body.items.map((item: { id: string }) => item.id), [newer.id]);
+  const cache = new IORedis(process.env.REDIS_URL!);
+  await cache.del("catalog:timeline:categories:en");
+  cache.disconnect();
+  const categories = await request(app.getHttpServer()).get("/catalog/timeline/categories").expect(200);
+  assert.ok(categories.body.genres.some((item: { id: string; count: number }) => item.id === genre.id && item.count === 2));
+  const settings = app.get(SettingsService);
+  const feed = await settings.getGroup("feed");
+  const actor = await db.getRepository(User).findOneByOrFail({ email: "catalog-admin@example.com" });
+  await settings.update("feed", feed.version, { ...feed.value, pinnedMediaIds: [older.id] }, actor.id);
+  const pinned = await request(app.getHttpServer()).get("/catalog/timeline").query({ genreId: genre.id, limit: 1 }).expect(200);
+  assert.equal(pinned.body.items[0].id, older.id);
 });

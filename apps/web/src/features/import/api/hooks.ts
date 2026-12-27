@@ -30,8 +30,10 @@ export const useThumbnailQuery = (source: string, messageId: number) =>
     staleTime: 300000,
     retry: false,
   });
-export const useStartImportMutation = () =>
-  useMutation({ mutationFn: importApi.start });
+export const useStartImportMutation = () => {
+  const client = useQueryClient();
+  return useMutation({ mutationFn: importApi.start, onSuccess: () => { void client.invalidateQueries({ queryKey: ["admin-jobs"] }); } });
+};
 export const useImportJobQuery = (id: string) =>
   useQuery({
     queryKey: ["telegram-import-job", id],

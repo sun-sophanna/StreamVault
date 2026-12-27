@@ -9,6 +9,7 @@ export interface AuthUser {
   displayName?: string | null;
   avatarFileId?: string | null;
   telegramUserId?: string | null;
+  notifyNewEpisodes?: boolean;
   theme?: "system" | "light" | "dark";
   status?: UserStatus;
   createdVia?: UserCreatedVia;

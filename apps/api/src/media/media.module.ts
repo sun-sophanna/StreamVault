@@ -33,6 +33,12 @@ import { MediaPublishingService } from "./media-publishing.service";
 import { RichMediaService } from "./rich-media.service";
 import { WatchController } from "./watch.controller";
 import { AuditModule } from "../audit/audit.module";
+import { JobsModule } from "../jobs/jobs.module";
+import { MediaPrefillService } from "./media-prefill.service";
+import { MediaPrefillController } from "./media-prefill.controller";
+import { TmdbMatchService } from "./tmdb-match.service";
+import { TimelineService } from "./timeline.service";
+import { SettingsModule } from "../settings/settings.module";
 
 @Module({
   imports: [
@@ -62,14 +68,17 @@ import { AuditModule } from "../audit/audit.module";
     JwtModule.register({}),
     AuthModule,
     AuditModule,
+    JobsModule,
+    SettingsModule,
   ],
   controllers: [
     CatalogController,
     WatchController,
     AdminMediaController,
     AdminRichMediaController,
+    MediaPrefillController,
   ],
-  providers: [MediaService, RichMediaService, MediaPublishingService],
+  providers: [MediaService, RichMediaService, MediaPublishingService, MediaPrefillService, TmdbMatchService, TimelineService],
   exports: [MediaService],
 })
 export class MediaModule {}

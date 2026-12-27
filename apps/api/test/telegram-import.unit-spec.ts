@@ -4,11 +4,12 @@ import { ConfigService } from "@nestjs/config";
 import bigInt from "big-integer";
 import { Api } from "teleproto";
 import { FileSource, FileStatus } from "@streamvault/shared";
-import { Repository } from "typeorm";
+import { DataSource, Repository } from "typeorm";
 import { FileEntity } from "../src/files/file.entity";
 import { FilesService } from "../src/files/files.service";
 import { Folder } from "../src/files/folder.entity";
 import { TransferQueue } from "../src/files/transfer.queue";
+import { JobTrackerService } from "../src/jobs/job-tracker.service";
 import { UploadSession } from "../src/files/upload-session.entity";
 import {
   MediaIndexService,
@@ -58,6 +59,7 @@ test("bot forwarding copies once, recognizes duplicates, and summarizes albums",
     {} as TelegramLinkService,
     index,
     telegram,
+    {} as DataSource,
   );
   const copy = async () => {
     copied++;
@@ -233,6 +235,7 @@ test("MTProto scan reports media without saving and import jobs copy or referenc
     telegram,
     imports,
     index,
+    { register: async () => undefined, track: async () => undefined } as unknown as JobTrackerService,
   );
   const progress: unknown[] = [];
   const makeJob = (mode: ImportMode) =>
@@ -265,5 +268,5 @@ test("MTProto scan reports media without saving and import jobs copy or referenc
   const skipped = await queue.process(makeJob(ImportMode.Copy));
   assert.equal(skipped.skipped, 1);
   assert.equal(forwards, 1);
-  assert.equal(progress.length, 3);
+  assert.equal(progress.length, 6);
 });

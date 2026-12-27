@@ -22,6 +22,8 @@ import { TransferQueue } from "./transfer.queue";
 import { UploadSession, UploadStatus } from "./upload-session.entity";
 
 const MAX_CHUNK_BYTES = 16 * 1024 * 1024;
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+const IMAGE_MIMES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
 @Injectable()
 export class UploadService {
@@ -38,6 +40,8 @@ export class UploadService {
   async create(dto: CreateUploadDto, ownerId: string) {
     const name = dto.name.trim();
     if (!name) throw new BadRequestException("Name is required");
+    if (dto.mime.startsWith("image/") && (!IMAGE_MIMES.has(dto.mime) || dto.size > MAX_IMAGE_BYTES))
+      throw new BadRequestException("Images must be JPEG, PNG, or WebP and at most 10 MB");
     if (dto.folderId && !(await this.folders.existsBy({ id: dto.folderId }))) {
       throw new NotFoundException("Folder not found");
     }

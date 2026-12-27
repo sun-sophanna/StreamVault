@@ -22,7 +22,7 @@ import { SkipThrottle } from "@nestjs/throttler";
 import { FileStatus, HlsStatus, UserRole } from "@streamvault/shared";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { pipeline } from "node:stream/promises";
-import { Repository } from "typeorm";
+import { DataSource, Repository } from "typeorm";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { AuthenticatedRequest } from "../auth/auth.types";
 import { Roles } from "../auth/roles.decorator";
@@ -36,8 +36,8 @@ import { RangeCacheService } from "./range-cache.service";
 import { parseByteRange } from "./range";
 
 interface StreamClaims {
-  sub: string;
-  type: "stream";
+  sub?: string;
+  type: "stream" | "timeline-clip";
   fileId: string;
 }
 
@@ -52,6 +52,7 @@ export class StreamingController {
     @Inject(ConfigService) private readonly config: ConfigService,
     @Inject(TelegramService) private readonly telegram: TelegramService,
     @Inject(RangeCacheService) private readonly cache: RangeCacheService,
+    @Inject(DataSource) private readonly db: DataSource,
   ) {}
 
   @Post(":fileId/token")
@@ -182,8 +183,15 @@ export class StreamingController {
     } catch {
       throw new UnauthorizedException("Invalid stream token");
     }
-    if (claims.type !== "stream" || claims.fileId !== fileId || !claims.sub)
+    if (!["stream", "timeline-clip"].includes(claims.type) || claims.fileId !== fileId)
       throw new UnauthorizedException("Invalid stream token");
+    if (claims.type === "timeline-clip") {
+      const linked = await this.db.query(`SELECT 1 FROM media m WHERE m.is_published=true AND m.status='published' AND m.deleted_at IS NULL AND m.published_at<=now() AND
+        (m.trailer_file_id=$1 OR EXISTS (SELECT 1 FROM media_images mi WHERE mi.media_id=m.id AND mi.file_id=$1 AND mi.kind='video' AND mi.deleted_at IS NULL)) LIMIT 1`, [fileId]) as unknown[];
+      if (!linked.length) throw new UnauthorizedException("Clip access revoked");
+      return this.readyFile(fileId);
+    }
+    if (!claims.sub) throw new UnauthorizedException("Invalid stream token");
     const user = await this.users.findOneBy({ id: claims.sub });
     if (
       !user ||

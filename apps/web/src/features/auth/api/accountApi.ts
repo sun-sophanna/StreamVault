@@ -3,7 +3,7 @@ import type { AuthUser } from "../authTypes";
 
 export interface AccountSession { id: string; ip: string | null; userAgent: string | null; lastUsedAt: string | null; createdAt: string; current: boolean }
 export const accountApi = {
-  update: async (input: { displayName?: string; avatarFileId?: string | null; locale?: "km" | "en"; theme?: "system" | "light" | "dark" }) => (await api.patch<AuthUser>("/me", input)).data,
+  update: async (input: { displayName?: string; avatarFileId?: string | null; locale?: "km" | "en"; theme?: "system" | "light" | "dark"; notifyNewEpisodes?: boolean }) => (await api.patch<AuthUser>("/me", input)).data,
   uploadAvatar: async (file: File) => { const data = new FormData(); data.append("file", file); return (await api.post<{ avatarFileId: string }>("/me/avatar", data)).data; },
   deleteAvatar: async () => { await api.delete("/me/avatar"); },
   changePassword: async (currentPassword: string, newPassword: string) => { await api.post("/me/change-password", { currentPassword, newPassword }); },

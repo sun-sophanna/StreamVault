@@ -11,7 +11,9 @@ import { ConfigService } from "@nestjs/config";
 import { JwtService } from "@nestjs/jwt";
 import { InjectRepository } from "@nestjs/typeorm";
 import { ApiTags } from "@nestjs/swagger";
-import { UserLocale } from "@streamvault/shared";
+import { MediaType, UserLocale } from "@streamvault/shared";
+import { Type } from "class-transformer";
+import { IsEnum, IsIn, IsInt, IsOptional, IsString, IsUUID, Max, Min } from "class-validator";
 import { Repository } from "typeorm";
 import { AccessClaims } from "../auth/auth.types";
 import { User } from "../users/user.entity";
@@ -19,6 +21,17 @@ import { CatalogQueryDto, LocaleQueryDto } from "./media.dto";
 import { MediaService } from "./media.service";
 import { RichMediaService } from "./rich-media.service";
 import { resolveLocale } from "./locale";
+import { TimelineService } from "./timeline.service";
+
+class TimelineQueryDto extends LocaleQueryDto {
+  @IsOptional() @IsString() cursor?: string;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(30) limit?: number;
+  @IsOptional() @IsEnum(MediaType) type?: MediaType;
+  @IsOptional() @IsUUID() genreId?: string;
+  @IsOptional() @IsUUID() subgenreId?: string;
+  @IsOptional() @IsUUID() collectionId?: string;
+  @IsOptional() @IsIn(["true"]) latest?: string;
+}
 
 @ApiTags("catalog")
 @Controller("catalog")
@@ -29,7 +42,18 @@ export class CatalogController {
     @Inject(ConfigService) private readonly config: ConfigService,
     @InjectRepository(User) private readonly users: Repository<User>,
     @Inject(RichMediaService) private readonly rich: RichMediaService,
+    @Inject(TimelineService) private readonly timeline: TimelineService,
   ) {}
+
+  @Get("timeline/categories")
+  categories(@Query() query: LocaleQueryDto, @Headers("accept-language") header?: string) {
+    return this.timeline.categories(resolveLocale(query.lang, header));
+  }
+
+  @Get("timeline")
+  timelinePage(@Query() query: TimelineQueryDto, @Headers("accept-language") header?: string) {
+    return this.timeline.page({ ...query, latest: query.latest === "true", limit: query.limit ?? 10, lang: resolveLocale(query.lang, header) });
+  }
 
   @Get("home")
   async home(

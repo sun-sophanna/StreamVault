@@ -1,5 +1,32 @@
 import { Api } from "teleproto";
 
+export function browserImageMime(bytes: Buffer): "image/jpeg" | "image/png" | "image/webp" | null {
+  if (bytes[0] === 0xff && bytes[1] === 0xd8) return "image/jpeg";
+  if (bytes.length >= 8 && bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) return "image/png";
+  if (bytes.length >= 12 && bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP") return "image/webp";
+  return null;
+}
+
+export function browserImageSizes(sizes: Api.TypePhotoSize[], kind: "thumb" | "preview"): Api.TypePhotoSize[] {
+  const eligible = sizes.flatMap((size) => {
+    const bytes = size instanceof Api.PhotoSize ? size.size :
+      size instanceof Api.PhotoSizeProgressive ? size.sizes.at(-1) ?? 0 :
+      size instanceof Api.PhotoCachedSize || size instanceof Api.PhotoStrippedSize ? size.bytes.length : 0;
+    if (bytes <= 0 || bytes > 1024 * 1024) return [];
+    const pixels = size instanceof Api.PhotoSize || size instanceof Api.PhotoSizeProgressive || size instanceof Api.PhotoCachedSize ? size.w * size.h : 0;
+    return [{ size, bytes, pixels }];
+  }).sort((a, b) => {
+    const strippedA = a.size instanceof Api.PhotoStrippedSize ? 1 : 0;
+    const strippedB = b.size instanceof Api.PhotoStrippedSize ? 1 : 0;
+    return strippedA - strippedB || (kind === "thumb" ? a.pixels - b.pixels || a.bytes - b.bytes : b.pixels - a.pixels || b.bytes - a.bytes);
+  });
+  return eligible.map(({ size }) => size);
+}
+
+export function pickBrowserImageSize(sizes: Api.TypePhotoSize[], kind: "thumb" | "preview"): Api.TypePhotoSize | null {
+  return browserImageSizes(sizes, kind)[0] ?? null;
+}
+
 export function peerId(peer: Api.TypeInputPeer): string | null {
   if (peer instanceof Api.InputPeerChannel) return peer.channelId.toString();
   if (peer instanceof Api.InputPeerChat) return peer.chatId.toString();

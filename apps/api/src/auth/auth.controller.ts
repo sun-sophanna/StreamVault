@@ -24,6 +24,7 @@ import { RolesGuard } from "./roles.guard";
 import { PermissionService } from "./permission.service";
 import { ActionTokenService } from "./action-token.service";
 import { AccountLinkDto, ResetRequestDto } from "./dto/account-link.dto";
+import { TelegramAuthDto, TelegramBrowserAuthDto } from "./dto/telegram-auth.dto";
 
 @ApiTags("auth")
 @Controller("auth")
@@ -45,6 +46,36 @@ export class AuthController {
   @HttpCode(200)
   login(@Body() dto: LoginDto, @Req() request: { ip?: string; headers: { "user-agent"?: string } }) {
     return this.auth.login(dto, request.ip, request.headers["user-agent"]);
+  }
+
+  @Post("telegram")
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @HttpCode(200)
+  telegram(@Body() dto: TelegramAuthDto, @Req() request: { ip?: string; headers: { "user-agent"?: string } }) {
+    return this.auth.loginTelegram(dto.initData, "mini", request.ip, request.headers["user-agent"]);
+  }
+
+  @Post("telegram/browser")
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @HttpCode(200)
+  telegramBrowser(@Body() dto: TelegramBrowserAuthDto, @Req() request: { ip?: string; headers: { "user-agent"?: string } }) {
+    return this.auth.loginTelegram(dto.data, "widget", request.ip, request.headers["user-agent"]);
+  }
+
+  @Post("telegram/link")
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  linkTelegram(@Body() dto: TelegramAuthDto, @Req() request: AuthenticatedRequest) {
+    return this.auth.linkTelegram(request.user.id, dto.initData, "mini");
+  }
+
+  @Post("telegram/browser/link")
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  linkTelegramBrowser(@Body() dto: TelegramBrowserAuthDto, @Req() request: AuthenticatedRequest) {
+    return this.auth.linkTelegram(request.user.id, dto.data, "widget");
   }
 
   @Post("accept-invite")

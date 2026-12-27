@@ -2,6 +2,8 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { ServerResponse } from "node:http";
+import { pipeline } from "node:stream/promises";
 import { BadRequestException, Inject, Injectable, NotFoundException, OnModuleDestroy, UnauthorizedException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { JwtService } from "@nestjs/jwt";
@@ -21,8 +23,9 @@ import { isAccountBlocked } from "../auth/account-status";
 import { PermissionService } from "../auth/permission.service";
 import { TelegramRateLimiter } from "../telegram/telegram-rate-limiter.service";
 import { User } from "../users/user.entity";
+import { parseByteRange } from "../streaming/range";
 import { BrowserAddDto, BrowserItemDto, BrowserMediaQueryDto, ChatsQueryDto } from "./browser.dto";
-import { emojiDivider, groupAlbums, matchesFolder } from "./browser-utils";
+import { browserImageMime, browserImageSizes, emojiDivider, groupAlbums, matchesFolder } from "./browser-utils";
 
 type BrowserFilter = Api.DialogFilter | Api.DialogFilterChatlist;
 interface ChatCursor { offsetDate: number; offsetId: number; offsetPeer: string }
@@ -77,6 +80,7 @@ export class TelegramBrowserService implements OnModuleDestroy {
     return this.cached("folders", 60, async () => [
       { id: "all", title: "All chats", emoji: null },
       ...(await this.filters()).map((filter) => ({ id: String(filter.id), title: filter.title.text, emoji: filter.emoticon ?? null })),
+      { id: "archived", title: "Archived", emoji: null },
     ]);
   }
 
@@ -89,24 +93,82 @@ export class TelegramBrowserService implements OnModuleDestroy {
     } catch { throw new BadRequestException("Invalid chat cursor"); }
   }
 
+  private async explicitFolderChats(filter: BrowserFilter, user: User) {
+    const client = await this.telegram.getMtprotoClient();
+    const peers = [...filter.pinnedPeers, ...filter.includePeers].filter((peer) => peer instanceof Api.InputPeerChannel || peer instanceof Api.InputPeerChat);
+    const unique = [...new Map(peers.map((peer) => [`${peer.className}:${peer instanceof Api.InputPeerChannel ? peer.channelId.toString() : peer.chatId.toString()}`, peer])).values()];
+    const items: Array<Record<string, unknown> & { id: string; title: string; lastMessageDate: string | null }> = [];
+    for (const batch of unique.length ? [unique] : []) {
+      const dialogPeers = batch.map((peer) => new Api.InputDialogPeer({ peer })) as unknown as Api.TypeEntityLike[];
+      const result = await this.telegram.retry(() => client.invoke(new Api.messages.GetPeerDialogs({ peers: dialogPeers })));
+      const entities = new Map(result.chats.filter((entity): entity is Api.Channel | Api.Chat => entity instanceof Api.Channel || entity instanceof Api.Chat)
+        .map((entity) => [entity.id.toString(), entity]));
+      for (const dialog of result.dialogs) {
+        if (!(dialog instanceof Api.Dialog)) continue;
+        const chatId = dialog.peer instanceof Api.PeerChannel ? dialog.peer.channelId.toString() : dialog.peer instanceof Api.PeerChat ? dialog.peer.chatId.toString() : null;
+        if (!chatId) continue;
+        const entity = entities.get(chatId);
+        if (!entity) continue;
+        const notify = dialog.notifySettings;
+        const muted = Boolean(notify && "muteUntil" in notify && typeof notify.muteUntil === "number" && notify.muteUntil > Math.floor(Date.now() / 1000));
+        if (!matchesFolder(filter, entity, muted, dialog.unreadCount > 0, dialog.folderId === 1)) continue;
+        const message = result.messages.find((item): item is Api.Message | Api.MessageService =>
+          (item instanceof Api.Message || item instanceof Api.MessageService) && item.id === dialog.topMessage &&
+          (item.peerId instanceof Api.PeerChannel && item.peerId.channelId.toString() === chatId || item.peerId instanceof Api.PeerChat && item.peerId.chatId.toString() === chatId));
+        const type = entity instanceof Api.Chat ? "group" : entity.megagroup ? "supergroup" : "channel";
+        const hasAvatar = Boolean(entity.photo && !(entity.photo instanceof Api.ChatPhotoEmpty));
+        items.push({ id: chatId, title: entity.title, type, isForum: entity instanceof Api.Channel && Boolean(entity.forum),
+          memberCount: "participantsCount" in entity ? entity.participantsCount ?? null : null,
+          lastMessageDate: message ? new Date(message.date * 1000).toISOString() : null,
+          hasAvatar, avatarUrl: hasAvatar ? await this.imageUrl("avatar", chatId, undefined, user) : null });
+      }
+    }
+    return [...new Map(items.map((item) => [item.id, item])).values()]
+      .sort((a, b) => (b.lastMessageDate ?? "").localeCompare(a.lastMessageDate ?? "") || a.id.localeCompare(b.id));
+  }
+
+  private decodeOffsetCursor(value?: string) {
+    if (!value) return 0;
+    try {
+      const parsed = JSON.parse(Buffer.from(value, "base64url").toString("utf8")) as { offset: number };
+      if (!Number.isSafeInteger(parsed.offset) || parsed.offset < 0) throw new Error("Invalid cursor");
+      return parsed.offset;
+    } catch { throw new BadRequestException("Invalid chat cursor"); }
+  }
+
   async chats(folderId: string, query: ChatsQueryDto, user: User) {
-    const cacheKey = `chats:${user.id}:${folderId}:${query.cursor ?? ""}:${query.limit}:${query.q ?? ""}`;
+    const cacheKey = `chats:v6:${user.id}:${folderId}:${query.cursor ?? ""}:${query.limit}:${query.q ?? ""}`;
     return this.cached(cacheKey, 45, async () => {
-      const filter = folderId === "all" ? null : (await this.filters()).find((item) => item.id === Number(folderId));
-      if (folderId !== "all" && !filter) throw new NotFoundException("Chat folder not found");
+      const systemFolder = folderId === "all" || folderId === "archived";
+      const filter = systemFolder ? null : (await this.filters()).find((item) => item.id === Number(folderId));
+      if (!systemFolder && !filter) throw new NotFoundException("Chat folder not found");
+      if (filter && (filter instanceof Api.DialogFilterChatlist || !filter.groups && !filter.broadcasts)) {
+        const all = await this.cached(`folder-members:v3:${user.id}:${folderId}`, 300, () => this.explicitFolderChats(filter, user));
+        const matches = query.q ? all.filter((item) => item.title.toLocaleLowerCase().includes(query.q!.toLocaleLowerCase())) : all;
+        const offset = this.decodeOffsetCursor(query.cursor);
+        const next = offset + query.limit;
+        return { items: matches.slice(offset, next), nextCursor: next < matches.length ? Buffer.from(JSON.stringify({ offset: next })).toString("base64url") : null };
+      }
       const client = await this.telegram.getMtprotoClient();
       const cursor = this.decodeCursor(query.cursor);
       let offsetDate = cursor?.offsetDate;
       let offsetId = cursor?.offsetId;
-      let offsetPeer: string | undefined = cursor?.offsetPeer;
+      let offsetPeer: Api.TypeInputPeer | undefined;
+      let lastPeerId = cursor?.offsetPeer;
+      if (cursor) {
+        try { offsetPeer = await client.getInputEntity(cursor.offsetPeer); }
+        catch { throw new BadRequestException("Invalid chat cursor"); }
+      }
       const items: Array<Record<string, unknown>> = [];
       let more = false;
       for (let batch = 0; batch < 10 && items.length < query.limit; batch++) {
-        const dialogs = await this.telegram.retry(() => client.getDialogs({ limit: Math.max(query.limit * 3, 30), offsetDate, offsetId, offsetPeer, ignoreMigrated: true }));
+        const dialogs = await this.telegram.retry(() => client.getDialogs({ limit: Math.max(query.limit * 3, 30), offsetDate, offsetId, offsetPeer, ignoreMigrated: true,
+          folder: folderId === "archived" ? 1 : 0 }));
         if (!dialogs.length) { more = false; break; }
         let lastProcessed = dialogs[0]!;
         for (const dialog of dialogs) {
           lastProcessed = dialog;
+          if (folderId === "all" && dialog.archived) continue;
           const entity = dialog.entity;
           if (!(entity instanceof Api.Channel || entity instanceof Api.Chat)) continue;
           const chatId = entity.id.toString();
@@ -125,11 +187,12 @@ export class TelegramBrowserService implements OnModuleDestroy {
         const last = lastProcessed;
         offsetDate = last.date ?? 0;
         offsetId = last.message?.id ?? 0;
-        offsetPeer = last.id?.toString();
+        offsetPeer = last.inputEntity;
+        lastPeerId = last.id?.toString();
         more = items.length >= query.limit || dialogs.length >= Math.max(query.limit * 3, 30);
         if (!more || !offsetPeer) break;
       }
-      return { items, nextCursor: more && offsetPeer ? Buffer.from(JSON.stringify({ offsetDate, offsetId, offsetPeer })).toString("base64url") : null };
+      return { items, nextCursor: more && lastPeerId ? Buffer.from(JSON.stringify({ offsetDate, offsetId, offsetPeer: lastPeerId })).toString("base64url") : null };
     });
   }
 
@@ -211,13 +274,122 @@ export class TelegramBrowserService implements OnModuleDestroy {
 
   private async imageUrl(kind: "avatar" | "thumb" | "preview", chatId: string, messageId: number | undefined, user: User) {
     const token = await this.jwt.signAsync({ sub: user.id, ver: user.authTokenVersion, purpose: "telegram-browser-image", kind, chatId, messageId },
-      { secret: this.config.getOrThrow<string>("JWT_ACCESS_SECRET"), expiresIn: "5m" });
+      { secret: this.config.getOrThrow<string>("JWT_ACCESS_SECRET"), expiresIn: "30m" });
     const path = kind === "avatar" ? `/telegram/browser/chats/${chatId}/avatar` : `/telegram/browser/media/${chatId}/${messageId}/${kind}`;
     const base = this.config.get<string>("API_PUBLIC_URL") ?? `http://localhost:${this.config.get<number>("PORT") ?? 3000}`;
     return new URL(`${path}?token=${encodeURIComponent(token)}`, base).toString();
   }
 
   async previewUrl(chatId: string, messageId: number, user: User) { return this.imageUrl("preview", chatId, messageId, user); }
+
+  async playback(chatId: string, messageId: number, user: User) {
+    const metadata = await this.videoMetadata(chatId, messageId);
+    const token = await this.jwt.signAsync(
+      {
+        sub: user.id,
+        ver: user.authTokenVersion,
+        purpose: "telegram-browser-playback",
+        chatId,
+        messageId,
+      },
+      {
+        secret: this.config.getOrThrow<string>("JWT_ACCESS_SECRET"),
+        expiresIn: "10m",
+      },
+    );
+    const base =
+      this.config.get<string>("API_PUBLIC_URL") ??
+      `http://localhost:${this.config.get<number>("PORT") ?? 3000}`;
+    return {
+      url: new URL(
+        `/telegram/browser/media/${chatId}/${messageId}/stream?token=${encodeURIComponent(token)}`,
+        base,
+      ).toString(),
+      mime: metadata.mime,
+      expiresIn: 600,
+    };
+  }
+
+  private async videoMetadata(chatId: string, messageId: number) {
+    return this.cached(`video:${chatId}:${messageId}`, 30, async () => {
+      const source = await this.requireChat(chatId);
+      const client = await this.telegram.getMtprotoClient();
+      const messages = await this.inChat(() =>
+        client.getMessages(source, { ids: messageId }),
+      );
+      const message = messages[0];
+      const metadata =
+        message instanceof Api.Message ? mediaFromMessage(message) : null;
+      if (!metadata || metadata.type !== "video" || metadata.size <= 0)
+        throw new NotFoundException("Video unavailable");
+      const record = await this.imports.ensureSource(source);
+      return { channelId: record.id, size: metadata.size, mime: metadata.mime };
+    });
+  }
+
+  async stream(
+    chatId: string,
+    messageId: number,
+    token: string,
+    rangeHeader: string | undefined,
+    response: ServerResponse,
+  ) {
+    let payload: {
+      sub: string;
+      ver: number;
+      purpose: string;
+      chatId: string;
+      messageId: number;
+    };
+    try {
+      payload = await this.jwt.verifyAsync(token, {
+        secret: this.config.getOrThrow<string>("JWT_ACCESS_SECRET"),
+      });
+    } catch {
+      throw new UnauthorizedException("Playback link expired");
+    }
+    const user = await this.db
+      .getRepository(User)
+      .findOneBy({ id: payload.sub });
+    if (
+      !user ||
+      isAccountBlocked(user) ||
+      payload.ver !== user.authTokenVersion ||
+      payload.purpose !== "telegram-browser-playback" ||
+      payload.chatId !== chatId ||
+      payload.messageId !== messageId ||
+      !(await this.permissions.forUser(user)).includes("import.run")
+    )
+      throw new UnauthorizedException("Invalid playback link");
+    await this.limiter.check(`browser:stream:${user.id}`, 120);
+    const metadata = await this.videoMetadata(chatId, messageId);
+    const range = parseByteRange(rangeHeader, metadata.size);
+    if (!range) {
+      response.statusCode = 416;
+      response.setHeader("Content-Range", `bytes */${metadata.size}`);
+      response.end();
+      return;
+    }
+    const end = Math.min(range.end, range.start + 4 * 1024 * 1024 - 1);
+    const source = await this.telegram.downloadRange(
+      metadata.channelId,
+      messageId,
+      range.start,
+      end,
+      null,
+      metadata.size,
+    );
+    response.statusCode = 206;
+    response.setHeader("Content-Type", metadata.mime);
+    response.setHeader("Accept-Ranges", "bytes");
+    response.setHeader(
+      "Content-Range",
+      `bytes ${range.start}-${end}/${metadata.size}`,
+    );
+    response.setHeader("Content-Length", String(end - range.start + 1));
+    response.setHeader("Cache-Control", "private, no-store");
+    await pipeline(source, response);
+  }
 
   async image(kind: "avatar" | "thumb" | "preview", chatId: string, messageId: number | undefined, token: string) {
     let payload: { sub: string; ver: number; purpose: string; kind: string; chatId: string; messageId?: number };
@@ -227,11 +399,11 @@ export class TelegramBrowserService implements OnModuleDestroy {
     if (!user || isAccountBlocked(user) || payload.ver !== user.authTokenVersion || payload.purpose !== "telegram-browser-image" || payload.kind !== kind || payload.chatId !== chatId || payload.messageId !== messageId ||
       !(await this.permissions.forUser(user)).includes("import.run"))
       throw new UnauthorizedException("Invalid image link");
-    await this.limiter.check(`browser:image:${user.id}`, 120);
-    const key = createHash("sha256").update(`${kind}:${chatId}:${messageId ?? ""}`).digest("hex");
+    await this.limiter.check(`browser:image:${user.id}`, 300);
+    const key = createHash("sha256").update(`v5:${kind}:${chatId}:${messageId ?? ""}`).digest("hex");
     await mkdir(imageCacheDir, { recursive: true });
     const path = join(imageCacheDir, key);
-    try { const bytes = await readFile(path); return { bytes, etag: `"${createHash("sha256").update(bytes).digest("hex")}"` }; }
+    try { const bytes = await readFile(path); const mime = browserImageMime(bytes); if (mime) return { bytes, mime, etag: `"${createHash("sha256").update(bytes).digest("hex")}"` }; }
     catch { /* Cache miss. */ }
     const entity = await this.requireChat(chatId);
     const client = await this.telegram.getMtprotoClient();
@@ -245,21 +417,25 @@ export class TelegramBrowserService implements OnModuleDestroy {
       if (!(media instanceof Api.MessageMediaPhoto || media instanceof Api.MessageMediaDocument)) throw new NotFoundException("Thumbnail not found");
       const sizes = media instanceof Api.MessageMediaPhoto && media.photo instanceof Api.Photo ? media.photo.sizes :
         media instanceof Api.MessageMediaDocument && media.document instanceof Api.Document ? media.document.thumbs ?? [] : [];
-      const small = sizes.filter((size) => {
-        if (size instanceof Api.PhotoSize) return size.size <= 1024 * 1024;
-        if (size instanceof Api.PhotoSizeProgressive) return (size.sizes.at(-1) ?? Infinity) <= 1024 * 1024;
-        if (size instanceof Api.PhotoCachedSize || size instanceof Api.PhotoStrippedSize) return size.bytes.length <= 1024 * 1024;
-        return false;
-      });
-      if (!small.length) throw new NotFoundException("Thumbnail unavailable");
-      const thumb = kind === "thumb" ? 0 : Math.min(2, small.length - 1);
-      downloaded = await this.inChat(() => client.downloadMedia(media, { thumb }));
+      const candidates = browserImageSizes(sizes, kind);
+      if (candidates.length === 0) throw new NotFoundException("Thumbnail unavailable");
+      for (const size of candidates) {
+        try {
+          const bytes = await this.inChat(() => client.downloadMedia(media, { thumb: sizes.indexOf(size) }));
+          if (Buffer.isBuffer(bytes) && bytes.length > 0 && bytes.length <= 2 * 1024 * 1024 && browserImageMime(bytes)) {
+            downloaded = bytes;
+            break;
+          }
+        } catch (error) {
+          if (!(error instanceof Error) || !/THUMB|LOCATION_INVALID|FILE_ID_INVALID|FILE_REFERENCE_EXPIRED/i.test(error.message)) throw error;
+        }
+      }
     }
-    if (!Buffer.isBuffer(downloaded) || downloaded.length > 2 * 1024 * 1024) throw new NotFoundException("Image unavailable");
+    if (!Buffer.isBuffer(downloaded) || downloaded.length === 0 || downloaded.length > 2 * 1024 * 1024 || !browserImageMime(downloaded)) throw new NotFoundException("Image unavailable");
     const temporary = `${path}-${randomUUID()}`;
     await writeFile(temporary, downloaded);
     await rename(temporary, path);
-    return { bytes: downloaded, etag: `"${createHash("sha256").update(downloaded).digest("hex")}"` };
+    return { bytes: downloaded, mime: browserImageMime(downloaded)!, etag: `"${createHash("sha256").update(downloaded).digest("hex")}"` };
   }
 
   async add(dto: BrowserAddDto, user: User) {

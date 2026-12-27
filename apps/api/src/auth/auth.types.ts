@@ -14,6 +14,7 @@ export interface PublicUser {
   locale: UserLocale;
   theme: "system" | "light" | "dark";
   telegramUserId: string | null;
+  notifyNewEpisodes: boolean;
   createdAt: Date;
   updatedAt: Date;
   playerPreferences: Partial<PlayerPreferences>;
@@ -61,6 +62,7 @@ export function toPublicUser(user: User): PublicUser {
     locale: user.locale,
     theme: user.theme,
     telegramUserId: user.telegramUserId,
+    notifyNewEpisodes: Boolean(user.telegramEpisodeAlertsAt),
     createdAt: user.createdAt,
     updatedAt: user.updatedAt,
     playerPreferences: user.playerPreferences,

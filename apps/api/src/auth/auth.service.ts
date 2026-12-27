@@ -8,7 +8,7 @@ import { randomUUID } from "node:crypto";
 import { ConfigService } from "@nestjs/config";
 import { JwtService } from "@nestjs/jwt";
 import { InjectRepository } from "@nestjs/typeorm";
-import { UserLocale, UserRole, UserStatus } from "@streamvault/shared";
+import { UserCreatedVia, UserLocale, UserRole, UserStatus } from "@streamvault/shared";
 import * as argon2 from "argon2";
 import { isUUID } from "class-validator";
 import { DataSource, QueryFailedError, Repository } from "typeorm";
@@ -28,6 +28,9 @@ import { PlayerPreferencesDto } from "./dto/player-preferences.dto";
 import { isAccountBlocked } from "./account-status";
 import { Role } from "../users/role.entity";
 import { AuthSession } from "../users/auth-session.entity";
+import { TelegramLink } from "../telegram/telegram-link.entity";
+import { AuditLog } from "../audit/audit-log.entity";
+import { validateTelegramAuth, type TelegramIdentity } from "./telegram-auth";
 
 @Injectable()
 export class AuthService {
@@ -48,8 +51,8 @@ export class AuthService {
     try {
       user = await this.dataSource.transaction(async (manager) => {
         await manager.query("SELECT pg_advisory_xact_lock($1)", [7253201]);
-        const count = await manager.count(User);
-        const role = count === 0 ? UserRole.Admin : UserRole.Viewer;
+        const adminCount = await manager.count(User, { where: { role: UserRole.Admin } });
+        const role = adminCount === 0 ? UserRole.Admin : UserRole.Viewer;
         const roleRecord = await manager.getRepository(Role).findOneBy({ name: role });
         const created = manager.create(User, {
           email,
@@ -96,6 +99,65 @@ export class AuthService {
     await this.users.save(user);
     const tokens = await this.issueTokens(user, this.users, undefined, ip, userAgent);
     return { user: toPublicUser(user), ...tokens };
+  }
+
+  private telegramIdentity(data: string, kind: "mini" | "widget"): TelegramIdentity {
+    const token = this.config.get<string>("TELEGRAM_BOT_TOKEN");
+    if (!token) throw new UnauthorizedException("Telegram authentication unavailable");
+    return validateTelegramAuth(data, token, kind);
+  }
+
+  async loginTelegram(data: string, kind: "mini" | "widget", ip?: string, userAgent?: string): Promise<AuthResult> {
+    const identity = this.telegramIdentity(data, kind);
+    return this.dataSource.transaction(async (manager) => {
+      await manager.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`telegram:${identity.id}`]);
+      const users = manager.getRepository(User);
+      const links = manager.getRepository(TelegramLink);
+      const link = await links.findOneBy({ telegramUserId: identity.id });
+      let user = link ? await users.findOneBy({ id: link.userId }) : await users.findOneBy({ telegramUserId: identity.id });
+      if (link && !user) throw new UnauthorizedException("Account unavailable");
+      if (!user) {
+        const viewer = await manager.getRepository(Role).findOneBy({ name: UserRole.Viewer });
+        user = await users.save(users.create({
+          email: `telegram-${identity.id}@telegram.invalid`,
+          displayName: identity.displayName,
+          passwordHash: await argon2.hash(randomUUID()),
+          telegramUserId: identity.id,
+          createdVia: UserCreatedVia.Telegram,
+          role: UserRole.Viewer,
+          roleId: viewer?.id ?? null,
+          locale: identity.languageCode?.startsWith("en") ? UserLocale.English : UserLocale.Khmer,
+          refreshTokenHash: null,
+        }));
+      }
+      if (isAccountBlocked(user)) throw new UnauthorizedException("Account unavailable");
+      if (!link) await links.save(links.create({ userId: user.id, telegramUserId: identity.id }));
+      user.lastLoginAt = new Date();
+      user.lastLoginIp = ip ?? null;
+      await users.save(user);
+      return { user: toPublicUser(user), ...await this.issueTokens(user, users, undefined, ip, userAgent) };
+    });
+  }
+
+  async linkTelegram(userId: string, data: string, kind: "mini" | "widget"): Promise<{ linked: true }> {
+    const identity = this.telegramIdentity(data, kind);
+    await this.dataSource.transaction(async (manager) => {
+      await manager.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`telegram:${identity.id}`]);
+      const links = manager.getRepository(TelegramLink);
+      const users = manager.getRepository(User);
+      const [byTelegram, byUser, claimedUser, user] = await Promise.all([
+        links.findOneBy({ telegramUserId: identity.id }), links.findOneBy({ userId }),
+        users.findOneBy({ telegramUserId: identity.id }), users.findOneBy({ id: userId }),
+      ]);
+      if (!user || isAccountBlocked(user)) throw new UnauthorizedException("Account unavailable");
+      if ((byTelegram && byTelegram.userId !== userId) || (byUser && byUser.telegramUserId !== identity.id) ||
+        (claimedUser && claimedUser.id !== userId)) throw new ConflictException("Telegram account is already linked");
+      if (!byTelegram) await links.save(links.create({ userId, telegramUserId: identity.id }));
+      await users.update({ id: userId }, { telegramUserId: identity.id });
+      await manager.getRepository(AuditLog).save({ actorId: userId, action: "user.telegram_link", targetType: "user", targetId: userId,
+        details: { before: { telegramUserId: user.telegramUserId }, after: { telegramUserId: identity.id } } });
+    });
+    return { linked: true };
   }
 
   async refresh(refreshToken: string): Promise<AuthResult> {

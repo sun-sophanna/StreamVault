@@ -8,7 +8,8 @@ import { getTokens } from "../../lib/authStorage";
 import { useSaveProgress, useStreamToken } from "../catalog/api/hooks";
 import type { CatalogSubtitle } from "../catalog/api/catalogApi";
 import { streamUrl } from "../catalog/catalogUtils";
-import { Settings2 } from "lucide-react";
+import { Maximize, Settings2 } from "lucide-react";
+import { usePlatform } from "../../platform";
 import { usePlayerPreferences } from "./usePlayerPreferences";
 import { CaptionSettingsDialog } from "./CaptionSettingsDialog";
 import { shiftWebVtt, toWebVtt } from "./captionText";
@@ -26,13 +27,15 @@ interface PlayerProps {
   defaultQuality: "auto" | "480p" | "720p" | "1080p";
   watermarkText: string;
   thumbnailsVttUrl?: string;
+  startMuted?: boolean;
 }
 interface Source { url: string; hls: boolean; version: number }
 interface SignedTrack { id: string; url: string; label: string; locale: string }
 
 export function VideoPlayer({ fileId, mediaId, episodeId, title, poster, subtitles,
-  resumeAt, nextEpisode, autoplayNext, defaultQuality, watermarkText, thumbnailsVttUrl }: PlayerProps) {
+  resumeAt, nextEpisode, autoplayNext, defaultQuality, watermarkText, thumbnailsVttUrl, startMuted = false }: PlayerProps) {
   const { t } = useTranslation("player");
+  const platform = usePlatform();
   const player = useRef<MediaPlayerInstance>(null);
   const qualities = useMediaState("qualities", player);
   const quality = useMediaState("quality", player);
@@ -62,6 +65,7 @@ export function VideoPlayer({ fileId, mediaId, episodeId, title, poster, subtitl
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [localText, setLocalText] = useState<string | null>(null);
   const [error, setError] = useState(false);
+  const [hasPlayed, setHasPlayed] = useState(false);
   const streamToken = useStreamToken();
   const subtitleToken = useStreamToken();
   const saveProgress = useSaveProgress();
@@ -96,6 +100,7 @@ export function VideoPlayer({ fileId, mediaId, episodeId, title, poster, subtitl
     restorePosition.current = initialResume.current;
     setSource(null);
     setError(false);
+    setHasPlayed(false);
     void issueSource();
     return () => { sourceRequest.current += 1; };
   }, [issueSource]);
@@ -264,7 +269,7 @@ export function VideoPlayer({ fileId, mediaId, episodeId, title, poster, subtitl
     <div className="video-player relative aspect-video overflow-hidden rounded-2xl border border-white/10 bg-black shadow-2xl shadow-black/40">
       {source && (
         <MediaPlayer key={source.version} ref={player} title={title} src={{ src: source.url, type: source.hls ? "application/x-mpegurl" : "video/mp4" }}
-          autoPlay playsInline aspectRatio="16/9" className="h-full w-full" style={playerStyle}
+          autoPlay playsInline muted={startMuted} aspectRatio="16/9" className="h-full w-full" style={playerStyle}
           onTextTrackChange={(track) => {
             if (!hasAppliedLanguage.current || suppressTrackChange.current) return;
             if (String(track?.id) === "local") { setLocalActive(true); return; }
@@ -275,6 +280,7 @@ export function VideoPlayer({ fileId, mediaId, episodeId, title, poster, subtitl
               updatePreferencesRef.current({ ...preferencesRef.current, subtitleLanguage: language });
           }}
           onTimeUpdate={(detail) => { currentTime.current = detail.currentTime; }}
+          onPlaying={() => setHasPlayed(true)}
           onPause={() => persist(true)}
           onEnded={() => { persist(true); if (autoplayNext) nextEpisode?.(); }}
           onCanPlay={() => {
@@ -287,7 +293,7 @@ export function VideoPlayer({ fileId, mediaId, episodeId, title, poster, subtitl
           onError={retrySource}
         >
           <MediaProvider>
-            {poster && <Poster src={poster} alt={title} className="object-contain" />}
+            {poster && !hasPlayed && <Poster src={poster} alt={title} className="object-contain" />}
             {tracks.map((track) => <Track key={track.id} src={track.url} kind="subtitles" label={track.label} lang={track.locale} />)}
             {localTrack && <Track key={localTrack.url} id="local" src={localTrack.url} kind="subtitles" label={localTrack.label} lang="local" />}
           </MediaProvider>
@@ -303,9 +309,11 @@ export function VideoPlayer({ fileId, mediaId, episodeId, title, poster, subtitl
       <span>{source && (source.hls && qualityHeights.length > 1
         ? quality?.height ? t(autoQuality ? "captionSettings.autoPlaying" : "captionSettings.currentQuality", { level: quality.height }) : t("controls.auto")
         : qualityHint)}</span>
+      <div className="flex gap-2">{platform.isMiniApp && <button type="button" aria-label={t("actions.fullscreen")} className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-foreground" onClick={() => void platform.fullscreen(document.querySelector<HTMLElement>(".video-player") ?? undefined)}><Maximize size={16} /></button>}
       <button type="button" className="inline-flex shrink-0 items-center gap-2 rounded-lg border border-border px-3 py-2 text-foreground hover:border-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary" onClick={() => setSettingsOpen(true)}>
         <Settings2 size={16} />{t("captionSettings.settings")}
       </button>
+      </div>
     </div>
     <CaptionSettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} preferences={preferences} onChange={updatePreferences}
       languages={[...new Set(subtitles.map((entry) => entry.locale))]} hasLocalTrack={Boolean(localTrack)} localActive={localActive}

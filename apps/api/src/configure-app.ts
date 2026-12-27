@@ -12,6 +12,7 @@ export function configureApp(app: INestApplication): void {
     helmet({
       crossOriginResourcePolicy: { policy: "cross-origin" },
       referrerPolicy: { policy: "no-referrer" },
+      contentSecurityPolicy: { directives: { frameAncestors: ["'self'", "https://web.telegram.org", "https://*.telegram.org"] } },
     }),
   );
   app.useGlobalPipes(

@@ -3,12 +3,14 @@ import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useEffect, useState } from "react";
 import useEmblaCarousel from "embla-carousel-react";
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Share2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogTitle } from "../../components/ui/dialog";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../components/ui/tabs";
 
 import { useAuth } from "../auth/AuthProvider";
+import { usePlatform } from "../../platform";
+import { miniAppLink } from "../../platform/MiniAppNavigation";
 import { formatNumber } from "../../lib/formatters";
 import {
   useCatalogDetail,
@@ -103,6 +105,7 @@ export function TitlePage() {
   const [seasonId, setSeasonId] = useState("");
   const [castViewport, castCarousel] = useEmblaCarousel({ align: "start", containScroll: "trimSnaps" });
   const [trailerSrc, setTrailerSrc] = useState<string | null>(null);
+  const platform = usePlatform();
   const trailerToken = useStreamToken();
   const item = detail.data;
   const similar = useCatalogPages({
@@ -133,6 +136,7 @@ export function TitlePage() {
   const isFavorite =
     favorites.data?.some((favorite) => favorite.id === item.id) ?? false;
   const play = (path = watchPath) => {
+    platform.haptic();
     if (!user) {
       navigate("/login", { state: { from: path } });
       return;
@@ -149,12 +153,16 @@ export function TitlePage() {
             onSuccess: (result) => setTrailerSrc(result.url),
           });
         }} onFavorite={() => {
+          platform.haptic();
           if (!user) { navigate("/login", { state: { from: location.pathname } }); return; }
           toggle.mutate(item.id, {
             onSuccess: () => toast.success(t(isFavorite ? "actions.removeList" : "actions.addList")),
             onError: () => toast.error(t("states.error")),
           });
         }} />
+      <button type="button" className="mb-8 inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-semibold hover:border-primary" onClick={() => void platform.share(miniAppLink("title", slug), item.title).catch(() => toast.error(t("states.error")))}>
+        <Share2 className="size-4" />{t("detail.share")}
+      </button>
       <ScreenshotGallery
         images={item.gallery.filter(
           (image) => image.kind === "screenshot" || image.kind === "backdrop",

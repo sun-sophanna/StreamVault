@@ -2,7 +2,16 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import process from "node:process";
 
-const namespaces = ["common", "auth", "catalog", "player", "admin", "account"];
+const namespaces = [
+  "common",
+  "auth",
+  "catalog",
+  "player",
+  "admin",
+  "account",
+  "telegramBrowser",
+  "feed",
+];
 const root = join(import.meta.dirname, "../apps/web/src/locales");
 let errors = 0;
 

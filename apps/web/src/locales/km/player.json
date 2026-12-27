@@ -9,6 +9,7 @@
   "actions": {
     "backToTitle": "ត្រឡប់ទៅព័ត៌មានរឿង",
     "retry": "ព្យាយាមម្តងទៀត",
+    "fullscreen": "ពេញអេក្រង់",
     "loading": "កំពុងរៀបចំវីដេអូ…"
   },
   "errors": {

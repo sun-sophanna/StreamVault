@@ -12,6 +12,7 @@ import { FilesModule } from "./files/files.module";
 import { TelegramModule } from "./telegram/telegram.module";
 import { StreamingModule } from "./streaming/streaming.module";
 import { JobsModule } from "./jobs/jobs.module";
+import { JobTrackingModule } from "./jobs/job-tracking.module";
 import { MediaModule } from "./media/media.module";
 import { AuditModule } from "./audit/audit.module";
 import { SettingsModule } from "./settings/settings.module";
@@ -32,6 +33,8 @@ import { TelegramBrowserModule } from "./telegram-browser/telegram-browser.modul
         TRUST_PROXY: Joi.boolean().default(false),
         CORS_ORIGIN: Joi.string().uri().default("http://localhost:5173"),
         WEB_PUBLIC_URL: Joi.string().uri().optional(),
+        TELEGRAM_MINI_APP_URL: Joi.string().uri({ scheme: "https" }).optional(),
+        TELEGRAM_MINI_APP_SHORT_NAME: Joi.string().optional(),
         API_PUBLIC_URL: Joi.string().uri().optional(),
         SMTP_HOST: Joi.string().optional(),
         SMTP_PORT: Joi.number().port().default(587),
@@ -39,6 +42,7 @@ import { TelegramBrowserModule } from "./telegram-browser/telegram-browser.modul
         SMTP_USER: Joi.string().optional(),
         SMTP_PASSWORD: Joi.string().optional(),
         SMTP_FROM: Joi.string().optional(),
+        TMDB_API_KEY: Joi.string().allow("").optional(),
         DATABASE_URL: Joi.string()
           .uri({ scheme: ["postgres", "postgresql"] })
           .required(),
@@ -131,6 +135,7 @@ import { TelegramBrowserModule } from "./telegram-browser/telegram-browser.modul
     AuthModule,
     MeModule,
     TelegramModule,
+    JobTrackingModule,
     TelegramBrowserModule,
     FilesModule,
     StreamingModule,

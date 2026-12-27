@@ -499,14 +499,14 @@ export function WizardGallery({
       <div className="flex flex-wrap items-end gap-2">
         <FilePicker
           label={t("wizard.imageFile")}
-          kind="image"
+          kind={kind === MediaImageKind.Video ? "video" : "image"}
           value={fileId}
           onChange={setFileId}
         />
         <select
           className="sv-admin-input"
           value={kind}
-          onChange={(event) => setKind(event.target.value as MediaImageKind)}
+          onChange={(event) => { setKind(event.target.value as MediaImageKind); setFileId(null); }}
           aria-label={t("wizard.imageKind")}
         >
           {Object.values(MediaImageKind).map((value) => (
@@ -568,7 +568,7 @@ export function WizardGallery({
               >
                 <img
                   alt=""
-                  src={`${import.meta.env.VITE_API_URL ?? "http://localhost:3000"}/files/${item.fileId}/image`}
+                  src={`${import.meta.env.VITE_API_URL ?? "http://localhost:3000"}/files/${item.fileId}/${item.kind === MediaImageKind.Video ? "thumbnail" : "image"}`}
                   className="h-32 w-full rounded-lg object-cover"
                 />
                 <p className="mt-2 text-sm">

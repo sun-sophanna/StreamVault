@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
-import { unlink } from "node:fs/promises";
+import { Readable } from "node:stream";
+import { unlink, writeFile } from "node:fs/promises";
 import {
   Inject,
   Injectable,
@@ -20,6 +21,10 @@ import { VideoJobsService } from "../jobs/video-jobs.service";
 import { FileEntity } from "./file.entity";
 import { UploadSession, UploadStatus } from "./upload-session.entity";
 import { AuditService } from "../audit/audit.service";
+import { JobTrackerService } from "../jobs/job-tracker.service";
+import sharp from "sharp";
+import { encode } from "blurhash";
+import { randomUUID } from "node:crypto";
 
 interface TransferJob {
   sessionId: string;
@@ -43,6 +48,7 @@ export class TransferQueue implements OnModuleInit, OnModuleDestroy {
     @Inject(TelegramService) private readonly telegram: TelegramService,
     @Inject(VideoJobsService) private readonly videoJobs: VideoJobsService,
     @Inject(AuditService) private readonly audit: AuditService,
+    @Inject(JobTrackerService) private readonly tracker: JobTrackerService,
   ) {
     this.queueName = `telegram-file-transfers-${createHash("sha256")
       .update(this.config.getOrThrow<string>("DATABASE_URL"))
@@ -68,7 +74,11 @@ export class TransferQueue implements OnModuleInit, OnModuleDestroy {
     this.worker.on("error", () =>
       this.logger.error("File transfer worker connection error"),
     );
+    this.worker.on("failed", (job, error) => {
+      if (job) void this.tracker.failed(this.queue, job, error, job.data.sessionId).catch(() => this.logger.error("Could not record transfer failure"));
+    });
     await this.queue.waitUntilReady();
+    await this.tracker.register(this.queue);
     const queued = await this.sessions.findBy({ status: UploadStatus.Queued });
     for (const session of queued) await this.enqueue(session.id);
   }
@@ -81,17 +91,18 @@ export class TransferQueue implements OnModuleInit, OnModuleDestroy {
   }
 
   async enqueue(sessionId: string): Promise<void> {
-    await this.queue.add(
+    const job = await this.queue.add(
       "transfer",
       { sessionId },
       {
         jobId: sessionId,
         attempts: 3,
         backoff: { type: "exponential", delay: 1000 },
-        removeOnComplete: true,
+        removeOnComplete: { age: 86400 },
         removeOnFail: false,
       },
     );
+    await this.tracker.track(this.queue, job, sessionId);
   }
 
   async cancel(sessionId: string): Promise<void> {
@@ -102,6 +113,7 @@ export class TransferQueue implements OnModuleInit, OnModuleDestroy {
   }
 
   private async process(job: Job<TransferJob>): Promise<void> {
+    await job.updateProgress(0);
     const session = await this.sessions.findOneBy({ id: job.data.sessionId });
     if (!session?.fileId || session.status !== UploadStatus.Queued) return;
     const file = await this.files.findOneBy({ id: session.fileId });
@@ -115,21 +127,53 @@ export class TransferQueue implements OnModuleInit, OnModuleDestroy {
     try {
       file.status = FileStatus.Processing;
       await this.files.save(file);
+      await job.updateProgress(10);
       const checksum = createHash("sha256");
+      let thumbnail: Buffer | null = null;
+      if (file.mime.startsWith("image/")) {
+        const metadata = await sharp(session.tempPath).metadata().catch(() => null);
+        const actualMime = metadata?.format === "jpeg" ? "image/jpeg" : metadata?.format === "png" ? "image/png" : metadata?.format === "webp" ? "image/webp" : null;
+        if (!actualMime || actualMime !== file.mime || Number(session.size) > 10 * 1024 * 1024)
+          throw new Error("Unsupported image content or image exceeds 10 MB");
+        // Re-encode without source metadata so EXIF GPS never reaches Telegram storage.
+        const sanitized = await sharp(session.tempPath).rotate().toBuffer();
+        if (sanitized.length > 10 * 1024 * 1024)
+          throw new Error("Image exceeds 10 MB after metadata removal");
+        await writeFile(session.tempPath, sanitized);
+        file.size = String(sanitized.length);
+        const pixels = await sharp(session.tempPath).resize(32, 32, { fit: "cover" }).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+        file.metadata = { ...file.metadata, blurhash: encode(new Uint8ClampedArray(pixels.data), pixels.info.width, pixels.info.height, 4, 3) };
+        const sanitizedMetadata = await sharp(sanitized).metadata();
+        file.width = sanitizedMetadata.width ?? null;
+        file.height = sanitizedMetadata.height ?? null;
+        thumbnail = await sharp(session.tempPath).resize(480, 480, { fit: "inside", withoutEnlargement: true }).webp({ quality: 78 }).toBuffer();
+      }
       for await (const chunk of createReadStream(session.tempPath))
         checksum.update(chunk);
-      const channel = await this.telegram.pickChannel(Number(session.size));
+      await job.updateProgress(25);
+      const channel = await this.telegram.pickChannel(Number(file.size));
       const messageId = await this.telegram.uploadStream(
         channel.id,
         createReadStream(session.tempPath),
         session.name,
-        Number(session.size),
+        Number(file.size),
         session.mime,
       );
+      await job.updateProgress(85);
       file.channelId = channel.id;
       file.telegramMessageId = messageId;
       file.checksum = checksum.digest("hex");
       file.status = FileStatus.Ready;
+      if (thumbnail) {
+        const thumbChannel = await this.telegram.pickChannel(thumbnail.length);
+        const thumbName = `${file.id}-${randomUUID()}.webp`;
+        const thumbMessageId = await this.telegram.uploadStream(thumbChannel.id, Readable.from(thumbnail), thumbName, thumbnail.length, "image/webp");
+        const thumb = await this.files.save(this.files.create({
+          name: thumbName, size: String(thumbnail.length), mime: "image/webp", folderId: null,
+          channelId: thumbChannel.id, telegramMessageId: thumbMessageId, status: FileStatus.Ready,
+        }));
+        file.thumbnailFileId = thumb.id;
+      }
       await this.files.save(file);
       await this.audit.record(
         session.ownerId,
@@ -148,6 +192,7 @@ export class TransferQueue implements OnModuleInit, OnModuleDestroy {
       await unlink(session.tempPath).catch(() => undefined);
       if (file.mime.startsWith("video/"))
         await this.videoJobs.enqueue(file.id).catch(() => undefined);
+      await job.updateProgress(100);
     } catch (error) {
       if (job.attemptsMade + 1 >= (job.opts.attempts ?? 1)) {
         file.status = FileStatus.Failed;

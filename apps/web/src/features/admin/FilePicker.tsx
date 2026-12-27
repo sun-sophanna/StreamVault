@@ -14,11 +14,15 @@ export function FilePicker({
   kind,
   value,
   onChange,
+  onSelect,
+  keepOpen = false,
 }: {
   label: string;
   kind: PickerKind;
   value: string | null;
   onChange: (id: string | null) => void;
+  onSelect?: (file: LibraryFile) => void;
+  keepOpen?: boolean;
 }) {
   const { t } = useTranslation("admin");
   const [open, setOpen] = useState(false);
@@ -43,15 +47,17 @@ export function FilePicker({
     ) ?? [];
   const choose = (file: LibraryFile) => {
     onChange(file.id);
-    setOpen(false);
+    onSelect?.(file);
+    if (!keepOpen) setOpen(false);
   };
   return (
-    <div className="space-y-2">
+    <div className="min-w-0 space-y-2">
       <span className="block text-sm font-medium text-foreground">{label}</span>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
         <Button
           type="button"
           variant="outline"
+          className="h-auto min-h-9 max-w-full min-w-0 whitespace-normal break-all py-2 text-left leading-snug"
           onClick={() => setOpen((current) => !current)}
         >
           {selected.data?.name ??
@@ -65,7 +71,7 @@ export function FilePicker({
       </div>
       {value && kind === "image" && (
         <img
-          src={`${apiBase}/files/${value}/image`}
+          src={`${apiBase}/files/${value}/${selected.data?.thumbnailFileId ? "thumbnail" : "image"}`}
           alt={label}
           className="h-28 w-48 rounded-lg border border-border object-cover"
         />
@@ -102,9 +108,9 @@ export function FilePicker({
                   disabled={file.status !== "ready"}
                   className="h-auto w-full justify-start gap-3 rounded-lg px-3 py-2 text-left whitespace-normal"
                 >
-                  {kind === "image" ? (
+                  {kind === "image" || (kind === "video" && file.thumbnailFileId) ? (
                     <img
-                      src={`${apiBase}/files/${file.id}/image`}
+                      src={kind === "image" ? `${apiBase}/files/${file.id}/${file.thumbnailFileId ? "thumbnail" : "image"}` : `${apiBase}/files/${file.thumbnailFileId}/image`}
                       alt=""
                       className="h-10 w-14 rounded-lg object-cover"
                     />

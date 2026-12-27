@@ -11,6 +11,7 @@ import {
   LogOut,
   ScrollText,
   Search,
+  Send,
   Settings,
   Shield,
   Tags,
@@ -72,13 +73,15 @@ import { useAuth } from "../auth/AuthProvider";
 import { usePermission } from "../auth/usePermission";
 import { useSiteSettings } from "../settings/SiteConfigProvider";
 import { useTheme } from "../settings/ThemeProvider";
-import { useAdminDashboard } from "./api/workspaceHooks";
+import { useJobs } from "./api/jobsApi";
+import { StartedJobToasts } from "./StartedJobToasts";
 import { adminToastEvent, CommandPalette } from "./CommandPalette";
 
 type GroupId = "overview" | "content" | "people" | "system";
 type NavId =
   | "dashboard"
   | "library"
+  | "telegramBrowser"
   | "media"
   | "collections"
   | "genres"
@@ -97,6 +100,7 @@ const sections: Array<{
     id: "content",
     items: [
       { id: "library", path: "/admin/library", icon: Folder },
+      { id: "telegramBrowser", path: "/admin/library/telegram", icon: Send },
       { id: "media", path: "/admin/media", icon: Clapperboard },
       { id: "collections", path: "/admin/collections", icon: Layers },
       { id: "genres", path: "/admin/genres", icon: Tags },
@@ -148,6 +152,8 @@ function AdminNavigation({ failedJobs }: { failedJobs: number }) {
                     (item) =>
                       item.id === "users" ? canManageUsers :
                       item.id === "roles" ? canManageRoles :
+                      item.id === "jobs" ? user?.role === UserRole.Admin :
+                      item.id === "telegramBrowser" ? granted.includes("import.run") :
                       user?.role !== UserRole.Admin && user?.role !== UserRole.Editor ? false :
                       item.id === "settings" ? granted.includes("settings.manage") :
                       item.id === "audit" ? user?.role === UserRole.Admin : true,
@@ -202,8 +208,9 @@ function AdminChrome({ children }: { children: ReactNode }) {
   const location = useLocation();
   const { branding, languages } = useSiteSettings();
   const { mode, resolved, setMode } = useTheme();
-  const dashboard = useAdminDashboard();
-  const failedJobs = dashboard.data?.failedJobs ?? [];
+  const jobs = useJobs({}, user?.role === UserRole.Admin);
+  const failedJobs = jobs.data?.recentFailed ?? [];
+  const failedJobCount = jobs.data?.failedCount ?? 0;
   const [palette, setPalette] = useState(false);
   const active =
     sections
@@ -257,6 +264,7 @@ function AdminChrome({ children }: { children: ReactNode }) {
   }, []);
   return (
     <TooltipProvider>
+      <StartedJobToasts />
       <Sidebar collapsible="icon">
         <SidebarHeader className="h-16 justify-center border-b border-sidebar-border py-0">
           <SidebarMenu>
@@ -285,7 +293,7 @@ function AdminChrome({ children }: { children: ReactNode }) {
             </SidebarMenuItem>
           </SidebarMenu>
         </SidebarHeader>
-        <AdminNavigation failedJobs={failedJobs.length} />
+        <AdminNavigation failedJobs={failedJobCount} />
         <SidebarFooter className="border-t border-sidebar-border">
           <SidebarMenu>
             <SidebarMenuItem>
@@ -422,13 +430,13 @@ function AdminChrome({ children }: { children: ReactNode }) {
             <DropdownMenuTrigger
               className="relative inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary"
               aria-label={
-                failedJobs.length
-                  ? t("adminLayout.failedJobs", { count: failedJobs.length })
+                failedJobCount
+                  ? t("adminLayout.failedJobs", { count: failedJobCount })
                   : t("adminLayout.notifications")
               }
             >
               <Bell className="size-4" />
-              {failedJobs.length > 0 && (
+              {failedJobCount > 0 && (
                 <span
                   aria-hidden="true"
                   className="absolute right-1 top-1 size-1.5 rounded-full bg-destructive"
@@ -447,7 +455,7 @@ function AdminChrome({ children }: { children: ReactNode }) {
                       key={job.id}
                       onClick={() => navigate("/admin/jobs")}
                     >
-                      {job.name}
+                      {job.type}
                     </DropdownMenuItem>
                   ))
                 ) : (

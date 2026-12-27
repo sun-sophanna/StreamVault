@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { promisify } from "node:util";
 import {
+  BadRequestException,
   Inject,
   Injectable,
   Logger,
@@ -20,26 +21,19 @@ import ffmpeg from "@ffmpeg-installer/ffmpeg";
 import { FileSource, FileStatus } from "@streamvault/shared";
 import { Job, Queue, Worker } from "bullmq";
 import IORedis from "ioredis";
-import { IsNull, Repository } from "typeorm";
+import { Repository } from "typeorm";
 import { FileEntity } from "../files/file.entity";
 import { TelegramService } from "../telegram/telegram.service";
 import { HlsJobsService } from "./hls-jobs.service";
+import { JobTrackerService } from "./job-tracker.service";
+import { mapProbeMetadata, needsVideoProbe, type ProbeResult } from "./probe-metadata";
 
 const run = promisify(execFile);
 const ffprobe = createRequire(__filename)("ffprobe-static") as { path: string };
 interface VideoJob {
   fileId: string;
+  count?: number;
 }
-interface ProbeResult {
-  format?: { duration?: string };
-  streams?: Array<{
-    codec_type?: string;
-    codec_name?: string;
-    width?: number;
-    height?: number;
-  }>;
-}
-
 @Injectable()
 export class VideoJobsService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(VideoJobsService.name);
@@ -56,6 +50,7 @@ export class VideoJobsService implements OnModuleInit, OnModuleDestroy {
     private readonly files: Repository<FileEntity>,
     @Inject(TelegramService) private readonly telegram: TelegramService,
     @Inject(HlsJobsService) private readonly hlsJobs: HlsJobsService,
+    @Inject(JobTrackerService) private readonly tracker: JobTrackerService,
   ) {
     this.queueName = `video-metadata-${createHash("sha256").update(config.getOrThrow<string>("DATABASE_URL")).digest("hex").slice(0, 16)}`;
   }
@@ -75,12 +70,12 @@ export class VideoJobsService implements OnModuleInit, OnModuleDestroy {
     this.worker.on("error", () =>
       this.logger.error("Video job worker connection error"),
     );
-    this.worker.on("failed", (job) =>
-      this.logger.warn(
-        `Video metadata job failed for ${job?.data.fileId ?? "unknown file"}`,
-      ),
-    );
+    this.worker.on("failed", (job, error) => {
+      this.logger.warn(`Video metadata job failed for ${job?.data.fileId ?? "unknown file"}`);
+      if (job) void this.tracker.failed(this.queue, job, error, job.data.fileId).catch(() => this.logger.error("Could not record video job failure"));
+    });
     await this.queue.waitUntilReady();
+    await this.tracker.register(this.queue);
     await this.scan();
     this.timer = setInterval(() => {
       void this.scan().catch(() => this.logger.error("Video job scan failed"));
@@ -97,35 +92,63 @@ export class VideoJobsService implements OnModuleInit, OnModuleDestroy {
 
   async enqueue(fileId: string): Promise<void> {
     if (!this.queue) return;
-    await this.queue.add(
+    const existing = await this.queue.getJob(fileId);
+    if (existing) {
+      const state = await existing.getState();
+      if (["waiting", "active", "delayed", "failed"].includes(state)) return;
+      await existing.remove();
+    }
+    const job = await this.queue.add(
       "probe-and-thumbnail",
       { fileId },
       {
         jobId: fileId,
         attempts: 3,
         backoff: { type: "exponential", delay: 5000 },
-        removeOnComplete: true,
+        removeOnComplete: { age: 86400 },
         removeOnFail: false,
       },
     );
+    await this.tracker.track(this.queue, job, fileId);
+  }
+
+  async enqueueFrames(fileId: string, count: number): Promise<{ jobId: string }> {
+    const file = await this.files.findOneBy({ id: fileId });
+    if (!file || file.status !== FileStatus.Ready || !file.mime.startsWith("video/"))
+      throw new BadRequestException("Video is not ready");
+    const jobId = randomUUID();
+    const job = await this.queue.add("extract-frames", { fileId, count }, { jobId, attempts: 2, backoff: { type: "exponential", delay: 3000 }, removeOnComplete: { age: 86400 }, removeOnFail: false });
+    await this.tracker.track(this.queue, job, fileId);
+    return { jobId };
+  }
+
+  async frames(fileId: string, jobId: string) {
+    const job = await this.queue.getJob(jobId);
+    if (!job || job.name !== "extract-frames" || job.data.fileId !== fileId) return null;
+    const files = await this.files.createQueryBuilder("file")
+      .where("file.metadata->>'generatedFrameJobId' = :jobId", { jobId })
+      .orderBy("file.createdAt", "ASC").getMany();
+    const status = await job.getState();
+    return { jobId, status, progress: job.progress, error: status === "failed" ? "Frame generation failed" : null, files: files.map((file) => ({ id: file.id, thumbnailUrl: `/files/${file.id}/image` })) };
   }
 
   private async scan(): Promise<void> {
-    const files = await this.files.find({
-      where: { status: FileStatus.Ready, thumbnailFileId: IsNull() },
-      take: 100,
-    });
-    for (const file of files)
-      if (file.mime.startsWith("video/")) await this.enqueue(file.id);
+    const files = await this.files.createQueryBuilder("file")
+      .where("file.status = :status", { status: FileStatus.Ready })
+      .andWhere("file.mime LIKE :mime", { mime: "video/%" })
+      .andWhere("(file.thumbnail_file_id IS NULL OR (file.metadata->>'probedAt' IS NULL AND (file.metadata->>'durationSec' IS NULL OR file.metadata->>'width' IS NULL OR file.metadata->>'height' IS NULL OR file.metadata->>'videoCodec' IS NULL OR file.metadata->>'bitrate' IS NULL)))")
+      .orderBy("file.createdAt", "DESC").take(100).getMany();
+    for (const file of files) await this.enqueue(file.id);
   }
 
   private async process(job: Job<VideoJob>): Promise<void> {
+    if (job.name === "extract-frames") return this.processFrames(job);
+    await job.updateProgress(0);
     const file = await this.files.findOneBy({ id: job.data.fileId });
     if (
       !file ||
       file.status !== FileStatus.Ready ||
       !file.mime.startsWith("video/") ||
-      file.thumbnailFileId ||
       !file.channelId ||
       file.telegramMessageId === null
     )
@@ -149,7 +172,6 @@ export class VideoJobsService implements OnModuleInit, OnModuleDestroy {
         ),
         createWriteStream(videoPath),
       );
-      let metadata = await this.probe(videoPath).catch(() => null);
       if (firstEnd + 1 < size) {
         await pipeline(
           await this.telegram.downloadRange(
@@ -163,12 +185,21 @@ export class VideoJobsService implements OnModuleInit, OnModuleDestroy {
           createWriteStream(videoPath, { flags: "a" }),
         );
       }
-      metadata = metadata ?? (await this.probe(videoPath));
-      const video = metadata.streams?.find(
-        (stream) => stream.codec_type === "video",
-      );
-      if (!video) throw new Error("Video stream was not found");
-      const duration = Number(metadata.format?.duration ?? 0);
+      const probe = needsVideoProbe(file.metadata ?? {}) ? await this.probe(videoPath) : null;
+      const metadata = probe ? mapProbeMetadata(probe, file.metadata ?? {}) : file.metadata ?? {};
+      file.metadata = { ...metadata, fileName: file.name, size, caption: file.caption ?? undefined };
+      file.durationSec = metadata.durationSec ?? file.durationSec;
+      file.width = metadata.width ?? file.width;
+      file.height = metadata.height ?? file.height;
+      file.videoCodec = metadata.videoCodec ?? file.videoCodec;
+      await this.files.save(file);
+      await job.updateProgress(50);
+      if (file.thumbnailFileId) {
+        await job.updateProgress(100);
+        return;
+      }
+      if (!metadata.width || !metadata.height) throw new Error("Video dimensions are unavailable");
+      const duration = metadata.durationSec ?? 0;
       const at = Number.isFinite(duration) && duration > 0 ? duration * 0.1 : 0;
       await run(
         ffmpeg.path,
@@ -207,21 +238,42 @@ export class VideoJobsService implements OnModuleInit, OnModuleDestroy {
         { timeout: 60_000 },
       );
       const poster = await this.uploadImage(file, posterPath, "poster");
+      await job.updateProgress(75);
       const thumb = await this.uploadImage(file, thumbPath, "thumbnail");
       file.posterFileId = poster.id;
       file.thumbnailFileId = thumb.id;
-      file.durationSec =
-        Number.isFinite(duration) && duration >= 0
-          ? Math.round(duration)
-          : null;
-      file.width = video.width ?? null;
-      file.height = video.height ?? null;
-      file.videoCodec = video.codec_name ?? null;
       await this.files.save(file);
       await this.hlsJobs.enqueue(file.id).catch(() => undefined);
+      await job.updateProgress(100);
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
+  }
+
+  private async processFrames(job: Job<VideoJob>): Promise<void> {
+    await job.updateProgress(0);
+    const file = await this.files.findOneBy({ id: job.data.fileId });
+    if (!file || file.status !== FileStatus.Ready || !file.channelId || file.telegramMessageId === null) throw new Error("Video is not ready");
+    const size = Number(file.size);
+    const directory = await mkdtemp(join(tmpdir(), "streamvault-frames-"));
+    const sourcePath = join(directory, "video");
+    try {
+      await pipeline(await this.telegram.downloadRange(file.channelId, file.telegramMessageId, 0, size - 1, file.telegramFileId, size), createWriteStream(sourcePath));
+      await job.updateProgress(20);
+      const duration = file.durationSec || Number((await this.probe(sourcePath)).format?.duration ?? 0);
+      if (!duration) throw new Error("Video duration unavailable");
+      const count = Math.max(1, Math.min(12, job.data.count ?? 6));
+      for (let index = 0; index < count; index++) {
+        const imagePath = join(directory, `frame-${index}.webp`);
+        await run(ffmpeg.path, ["-nostdin", "-loglevel", "error", "-ss", String(duration * (index + 1) / (count + 1)), "-i", sourcePath, "-frames:v", "1", "-vf", "scale=640:-2", "-y", imagePath], { timeout: 120_000 });
+        const imageSize = (await stat(imagePath)).size;
+        const channel = await this.telegram.pickChannel(imageSize);
+        const name = `${file.id}-frame-${index}.webp`;
+        const messageId = await this.telegram.uploadStream(channel.id, createReadStream(imagePath), name, imageSize, "image/webp");
+        await this.files.save(this.files.create({ name, size: String(imageSize), mime: "image/webp", folderId: null, channelId: channel.id, telegramMessageId: messageId, status: FileStatus.Ready, metadata: { generatedFrameJobId: job.id } }));
+        await job.updateProgress(20 + Math.round((index + 1) / count * 80));
+      }
+    } finally { await rm(directory, { recursive: true, force: true }); }
   }
 
   private async probe(path: string): Promise<ProbeResult> {

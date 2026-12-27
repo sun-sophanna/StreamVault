@@ -111,6 +111,7 @@ export enum MediaImageKind {
   Backdrop = "backdrop",
   Logo = "logo",
   Screenshot = "screenshot",
+  Video = "video",
 }
 
 export * from "./site-settings";

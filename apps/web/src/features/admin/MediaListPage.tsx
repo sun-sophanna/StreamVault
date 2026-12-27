@@ -100,7 +100,7 @@ export function MediaListPage() {
           <Button
             variant="outline"
             size="sm"
-            render={<Link to={`/admin/media/${row.original.id}`} />}
+            render={<Link to={`/admin/media/${row.original.id}/edit`} />}
             onClick={(event) => event.stopPropagation()}
           >
             {t("media.edit")}
@@ -279,7 +279,7 @@ export function MediaListPage() {
                 </Button>
                 <Button
                   variant="outline"
-                  render={<Link to={`/admin/media/${selected.id}`} />}
+                  render={<Link to={`/admin/media/${selected.id}/edit`} />}
                 >
                   {t("media.editTitle")}
                 </Button>

@@ -31,6 +31,7 @@ import {
   type HlsRendition,
 } from "./hls-plan";
 import { HlsStorageService } from "./hls-storage.service";
+import { JobTrackerService } from "./job-tracker.service";
 
 const run = promisify(execFile);
 const ffprobe = createRequire(__filename)("ffprobe-static") as { path: string };
@@ -57,6 +58,7 @@ export class HlsJobsService implements OnModuleInit, OnModuleDestroy {
     private readonly files: Repository<FileEntity>,
     @Inject(TelegramService) private readonly telegram: TelegramService,
     @Inject(HlsStorageService) private readonly storage: HlsStorageService,
+    @Inject(JobTrackerService) private readonly tracker: JobTrackerService,
   ) {
     this.queueName = `transcode-hls-${createHash("sha256").update(config.getOrThrow<string>("DATABASE_URL")).digest("hex").slice(0, 16)}`;
   }
@@ -79,12 +81,12 @@ export class HlsJobsService implements OnModuleInit, OnModuleDestroy {
     this.worker.on("error", () =>
       this.logger.error("HLS worker connection error"),
     );
-    this.worker.on("failed", (job) =>
-      this.logger.warn(
-        `HLS job failed for ${job?.data.fileId ?? "unknown file"}`,
-      ),
-    );
+    this.worker.on("failed", (job, error) => {
+      this.logger.warn(`HLS job failed for ${job?.data.fileId ?? "unknown file"}`);
+      if (job) void this.tracker.failed(this.queue, job, error, job.data.fileId).catch(() => this.logger.error("Could not record HLS job failure"));
+    });
     await this.queue.waitUntilReady();
+    await this.tracker.register(this.queue);
     await this.scan();
     this.timer = setInterval(() => {
       void this.scan().catch(() => this.logger.error("HLS job scan failed"));
@@ -125,17 +127,18 @@ export class HlsJobsService implements OnModuleInit, OnModuleDestroy {
     }
     await this.files.update(fileId, { hlsStatus: HlsStatus.Queued });
     try {
-      await this.queue.add(
+      const job = await this.queue.add(
         "transcode-hls",
         { fileId },
         {
           jobId: fileId,
           attempts: 3,
           backoff: { type: "exponential", delay: 10_000 },
-          removeOnComplete: true,
+          removeOnComplete: { age: 86400 },
           removeOnFail: false,
         },
       );
+      await this.tracker.track(this.queue, job, fileId);
     } catch (error) {
       await this.files.update(fileId, { hlsStatus: file.hlsStatus });
       throw error;
@@ -165,6 +168,7 @@ export class HlsJobsService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async process(job: Job<HlsJob>): Promise<void> {
+    await job.updateProgress(0);
     const file = await this.files.findOneBy({ id: job.data.fileId });
     if (
       !file ||
@@ -194,6 +198,7 @@ export class HlsJobsService implements OnModuleInit, OnModuleDestroy {
         ),
         createWriteStream(source),
       );
+      await job.updateProgress(15);
       const { stdout } = await run(
         ffprobe.path,
         ["-v", "error", "-show_streams", "-of", "json", source],
@@ -214,18 +219,22 @@ export class HlsJobsService implements OnModuleInit, OnModuleDestroy {
         });
         return;
       }
-      for (const rendition of renditions)
+      for (const [index, rendition] of renditions.entries()) {
         await this.transcode(source, output, rendition);
+        await job.updateProgress(20 + Math.round((index + 1) / renditions.length * 65));
+      }
       await writeFile(
         join(output, "master.m3u8"),
         hlsMasterPlaylist(renditions),
       );
       await this.storage.publish(file.id, output);
+      await job.updateProgress(95);
       await this.files.update(file.id, {
         width: video.width,
         height: video.height,
         hlsStatus: HlsStatus.Ready,
       });
+      await job.updateProgress(100);
     } catch (error) {
       await this.files.update(file.id, {
         hlsStatus:

@@ -3,7 +3,7 @@ import { FileInterceptor } from "@nestjs/platform-express";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import { UserLocale, UserRole, UserStatus } from "@streamvault/shared";
 import * as argon2 from "argon2";
-import { IsEnum, IsIn, IsOptional, IsString, IsUUID, MinLength } from "class-validator";
+import { IsBoolean, IsEnum, IsIn, IsOptional, IsString, IsUUID, MinLength } from "class-validator";
 import { DataSource, IsNull } from "typeorm";
 import { AuditLog } from "../audit/audit-log.entity";
 import { AuthenticatedRequest, toPublicUser } from "../auth/auth.types";
@@ -19,6 +19,7 @@ class UpdateMeDto {
   @IsOptional() @IsUUID() avatarFileId?: string | null;
   @IsOptional() @IsEnum(UserLocale) locale?: UserLocale;
   @IsOptional() @IsIn(["system", "light", "dark"]) theme?: "system" | "light" | "dark";
+  @IsOptional() @IsBoolean() notifyNewEpisodes?: boolean;
 }
 class ChangePasswordDto {
   @IsString() currentPassword!: string;
@@ -50,6 +51,7 @@ export class MeController {
     if (dto.avatarFileId !== undefined) user.avatarFileId = dto.avatarFileId;
     if (dto.locale !== undefined) user.locale = dto.locale;
     if (dto.theme !== undefined) user.theme = dto.theme;
+    if (dto.notifyNewEpisodes !== undefined) user.telegramEpisodeAlertsAt = dto.notifyNewEpisodes ? user.telegramEpisodeAlertsAt ?? new Date() : null;
     await repo.save(user);
     await this.db.getRepository(AuditLog).save({ actorId: user.id, action: "user.self_update", targetType: "user", targetId: user.id, details: { before, after: { displayName: user.displayName, avatarFileId: user.avatarFileId, locale: user.locale, theme: user.theme } } });
     return { ...toPublicUser(user), permissions: await this.permissions.forUser(user) };

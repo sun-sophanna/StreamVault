@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query, Req, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, Inject, Param, ParseIntPipe, Post, Query, Req, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import { RequirePermissions } from "../auth/require-permissions.decorator";
 import { PermissionsGuard } from "../auth/permissions.guard";
@@ -40,6 +40,16 @@ export class TelegramBrowserController {
   @Get("jobs/:id")
   async job(@Param("id") id: string, @Req() request: AuthenticatedRequest) {
     await this.check(request.user.id, "jobs"); return this.browser.jobStatus(id, request.user.id);
+  }
+
+  @Post("media/:chatId/:messageId/playback")
+  async playback(
+    @Param("chatId") chatId: string,
+    @Param("messageId", ParseIntPipe) messageId: number,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    await this.check(request.user.id, "playback", 30);
+    return this.browser.playback(chatId, messageId, request.user);
   }
 
   @Post("add")

@@ -7,6 +7,7 @@ import { EmptyState } from "../../components/admin/EmptyState";
 import { FileThumbnail } from "../../components/admin/FileThumbnail";
 import { FormSection } from "../../components/admin/FormSection";
 import { PageHeader } from "../../components/admin/PageHeader";
+import { rememberStartedJob } from "../admin/api/startedJobs";
 import { Alert, AlertDescription } from "../../components/ui/alert";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
@@ -484,6 +485,7 @@ function ScanTab() {
                 },
                 {
                   onSuccess: (result) => {
+                    rememberStartedJob("import", result.id);
                     setJobs((old) => [result.id, ...old]);
                     setSelected([]);
                   },

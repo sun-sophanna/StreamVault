@@ -50,6 +50,8 @@ export interface Media {
   rating: string | null;
   posterFileId: string | null;
   backdropFileId: string | null;
+  trailerFileId?: string | null;
+  trailerUrl?: string | null;
   fileId: string | null;
   isPublished: boolean;
   originalTitle?: string | null;
@@ -63,6 +65,8 @@ export interface Media {
   audioLanguages?: string[];
   subtitleLanguages?: string[];
   studio?: string | null;
+  qualityBadges?: string[];
+  tmdbId?: string | null;
   createdAt: string;
   genres: Genre[];
   translations: Translation[];
@@ -95,6 +99,19 @@ export interface MediaInput {
   audioLanguages?: string[];
   subtitleLanguages?: string[];
   studio?: string | null;
+  qualityBadges?: string[];
+  tmdbId?: string | null;
+}
+export interface TmdbMatch {
+  id: number;
+  title: string;
+  originalTitle: string;
+  description: string;
+  releaseDate: string;
+  runtimeMinutes?: number | null;
+  genreNames?: string[];
+  posterUrl: string | null;
+  backdropUrl: string | null;
 }
 export interface EpisodeInput {
   number: number;
@@ -110,6 +127,13 @@ export interface SubtitleInput {
 }
 
 export const mediaApi = {
+  tmdbConfig: async () => (await api.get<{ enabled: boolean }>("/admin/media/tmdb/config")).data,
+  tmdbSearch: async (value: { title: string; year?: number; type: "movie" | "tv" }) =>
+    (await api.get<TmdbMatch[]>("/admin/media/tmdb/search", { params: value })).data,
+  tmdbDetails: async (id: number, type: "movie" | "tv") =>
+    (await api.get<TmdbMatch>(`/admin/media/tmdb/${id}`, { params: { type } })).data,
+  slugCheck: async (slug: string, excludeId?: string | null) =>
+    (await api.get<{ available: boolean }>("/admin/media/slug-check", { params: { slug, excludeId: excludeId ?? undefined } })).data,
   list: async () => (await api.get<Media[]>("/admin/catalog/media")).data,
   detail: async (id: string) =>
     (await api.get<Media>(`/admin/catalog/media/${id}`)).data,

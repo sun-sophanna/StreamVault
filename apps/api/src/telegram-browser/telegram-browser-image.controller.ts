@@ -24,6 +24,17 @@ export class TelegramBrowserImageController {
     await this.serve("preview", chatId, messageId, token, etag, response);
   }
 
+  @Get("media/:chatId/:messageId/stream")
+  async stream(
+    @Param("chatId") chatId: string,
+    @Param("messageId", ParseIntPipe) messageId: number,
+    @Query("token") token: string,
+    @Headers("range") range: string | undefined,
+    @Res() response: ServerResponse,
+  ) {
+    await this.browser.stream(chatId, messageId, token, range, response);
+  }
+
   private async serve(kind: "avatar" | "thumb" | "preview", chatId: string, messageId: number | undefined, token: string, etag: string | undefined, response: ServerResponse) {
     if (!token) throw new NotFoundException("Image link missing");
     const image = await this.browser.image(kind, chatId, messageId, token);
@@ -31,7 +42,7 @@ export class TelegramBrowserImageController {
     response.setHeader("Cache-Control", "private, max-age=86400");
     response.setHeader("X-Content-Type-Options", "nosniff");
     if (etag === image.etag) { response.statusCode = 304; response.end(); return; }
-    response.setHeader("Content-Type", "image/jpeg");
+    response.setHeader("Content-Type", image.mime);
     response.end(image.bytes);
   }
 }

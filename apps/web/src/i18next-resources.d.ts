@@ -5,6 +5,8 @@ import enAuth from "./locales/en/auth.json";
 import enCatalog from "./locales/en/catalog.json";
 import enCommon from "./locales/en/common.json";
 import enPlayer from "./locales/en/player.json";
+import enTelegramBrowser from "./locales/en/telegramBrowser.json";
+import enFeed from "./locales/en/feed.json";
 
 declare module "i18next" {
   interface CustomTypeOptions {
@@ -17,6 +19,8 @@ declare module "i18next" {
       player: typeof enPlayer;
       admin: typeof enAdmin;
       account: typeof enAccount;
+      telegramBrowser: typeof enTelegramBrowser;
+      feed: typeof enFeed;
     };
   }
 }

@@ -20,7 +20,36 @@ export interface LibraryFile {
   channelId: string | null;
   telegramMessageId: number | null;
   status: "uploading" | "processing" | "ready" | "failed";
+  durationSec?: number | null;
+  width?: number | null;
+  height?: number | null;
+  posterFileId?: string | null;
+  thumbnailFileId?: string | null;
   createdAt: string;
+}
+
+export type PrefillSource = "fileName" | "videoMetadata" | "telegram" | "server";
+export interface FileSuggestion<T> {
+  value: T;
+  source: PrefillSource;
+  confidence: number;
+}
+export interface FilePrefill {
+  status: "pending" | "ready";
+  fileId: string;
+  fields: Partial<{
+    originalTitle: FileSuggestion<string>;
+    title: FileSuggestion<string>;
+    slug: FileSuggestion<string>;
+    year: FileSuggestion<number>;
+    releaseDate: FileSuggestion<string>;
+    runtimeMinutes: FileSuggestion<number>;
+    publishAt: FileSuggestion<string>;
+    qualityBadge: FileSuggestion<string>;
+    audioLanguages: FileSuggestion<string[]>;
+    subtitleLanguages: FileSuggestion<string[]>;
+    posterFileId: FileSuggestion<string>;
+  }>;
 }
 
 export interface FilePage {
@@ -70,6 +99,8 @@ export const filesApi = {
       })
     ).data,
   file: async (id: string) => (await api.get<LibraryFile>(`/files/${id}`)).data,
+  prefill: async (id: string) =>
+    (await api.get<FilePrefill>(`/admin/files/${id}/prefill`)).data,
   createFolder: async (value: { name: string; parentId: string | null }) =>
     (await api.post<Folder>("/folders", value)).data,
   updateFolder: async ({

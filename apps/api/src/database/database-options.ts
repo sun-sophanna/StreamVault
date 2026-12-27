@@ -16,6 +16,7 @@ import { AuditLog } from "../audit/audit-log.entity";
 import { SiteSetting } from "../settings/site-setting.entity";
 import { SearchHistory } from "../search/search-history.entity";
 import { PlayEvent } from "../media/play-event.entity";
+import { JobRecord } from "../jobs/job-record.entity";
 import {
   Episode,
   EpisodeTranslation,
@@ -62,6 +63,7 @@ export function databaseOptions(url: string): DataSourceOptions {
       SiteSetting,
       SearchHistory,
       PlayEvent,
+      JobRecord,
       Media,
       MediaTranslation,
       MediaImage,

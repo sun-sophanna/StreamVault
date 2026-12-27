@@ -31,3 +31,11 @@ export async function me(): Promise<AuthUser> {
   const response = await api.get<AuthUser>("/auth/me");
   return response.data;
 }
+
+export async function telegram(initData: string): Promise<AuthResponse> {
+  return (await api.post<AuthResponse>("/auth/telegram", { initData })).data;
+}
+
+export async function telegramBrowser(data: string): Promise<AuthResponse> {
+  return (await api.post<AuthResponse>("/auth/telegram/browser", { data })).data;
+}

@@ -60,6 +60,9 @@ export class User {
   @Column({ name: "telegram_user_id", type: "bigint", nullable: true, unique: true })
   telegramUserId!: string | null;
 
+  @Column({ name: "telegram_episode_alerts_at", type: "timestamptz", nullable: true })
+  telegramEpisodeAlertsAt!: Date | null;
+
   @Column({ name: "created_via", type: "enum", enum: UserCreatedVia, enumName: "user_created_via", default: UserCreatedVia.Email })
   createdVia!: UserCreatedVia;
 

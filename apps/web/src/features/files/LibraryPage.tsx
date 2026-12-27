@@ -7,6 +7,7 @@ import {
   Upload,
   ListTodo,
   Search,
+  Send,
 } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -72,6 +73,7 @@ import {
   useUpdateFolder,
 } from "./api/hooks";
 import type { Folder, LibraryFile } from "./api/filesApi";
+import { TelegramBrowser } from "../telegram-browser/TelegramBrowser";
 
 type LibraryDialog =
   | { kind: "create" }
@@ -122,6 +124,7 @@ export function LibraryPage() {
   const [dialogBusy, setDialogBusy] = useState(false);
   const [dialogError, setDialogError] = useState(false);
   const [queueOpen, setQueueOpen] = useState(false);
+  const [telegramOpen, setTelegramOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const folders = useFolders();
   const files = useFiles({
@@ -591,6 +594,26 @@ export function LibraryPage() {
             <Button variant="outline" render={<Link to="/admin/import" />}>
               {t("files.importTelegram")}
             </Button>
+            <Button variant="outline" onClick={() => setTelegramOpen(true)}>
+              <Send className="size-4" />
+              {t("browseTelegram", { ns: "telegramBrowser" })}
+            </Button>
+            <Dialog open={telegramOpen} onOpenChange={setTelegramOpen}>
+              <DialogContent
+                style={{
+                  width: "min(96vw, 92rem)",
+                  maxWidth: "none",
+                  height: "90dvh",
+                }}
+                className="overflow-hidden p-2"
+                aria-describedby={undefined}
+              >
+                <DialogTitle className="sr-only">
+                  {t("title", { ns: "telegramBrowser" })}
+                </DialogTitle>
+                <TelegramBrowser onClose={() => setTelegramOpen(false)} />
+              </DialogContent>
+            </Dialog>
             <Sheet open={queueOpen} onOpenChange={setQueueOpen}>
               <SheetTrigger render={<Button variant="outline" />}>
                 <ListTodo className="size-4" />

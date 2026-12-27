@@ -112,6 +112,12 @@ export class RichMediaService {
       throw new BadRequestException("Ready image file required");
   }
 
+  private async requireReadyClip(id: string) {
+    const file = await this.db.getRepository(FileEntity).findOneBy({ id, status: FileStatus.Ready });
+    if (!file?.mime.startsWith("video/") || file.durationSec === null || file.durationSec <= 0 || file.durationSec > 300)
+      throw new BadRequestException("Ready video clip of at most five minutes required");
+  }
+
   async listTags(locale: UserLocale, admin = false) {
     const tags = await this.tags.find({ order: { slug: "ASC" } });
     const translations = tags.length
@@ -318,8 +324,15 @@ export class RichMediaService {
           imageId: In(images.map((image) => image.id)),
         })
       : [];
+    const files = images.length ? await this.db.getRepository(FileEntity).findBy({ id: In(images.map((image) => image.fileId)) }) : [];
+    const fileById = new Map(files.map((file) => [file.id, file]));
     return images.map((image) => ({
       ...image,
+      thumbnailUrl: fileById.get(image.fileId)?.thumbnailFileId ? `/files/${image.fileId}/thumbnail` : image.kind === "video" ? null : `/files/${image.fileId}/image`,
+      blurhash: fileById.get(image.fileId)?.metadata?.blurhash ?? null,
+      width: fileById.get(image.fileId)?.width ?? null,
+      height: fileById.get(image.fileId)?.height ?? null,
+      durationSec: fileById.get(image.fileId)?.durationSec ?? null,
       caption:
         this.pick(
           rows.filter((row) => row.imageId === image.id),
@@ -333,22 +346,32 @@ export class RichMediaService {
   async addImage(owner: "media" | "episode", id: string, dto: MediaImageDto) {
     if (owner === "media") await this.requireMedia(id);
     else await this.requireEpisode(id);
-    await this.requireReadyImage(dto.fileId);
+    if (dto.kind === "video") await this.requireReadyClip(dto.fileId);
+    else await this.requireReadyImage(dto.fileId);
     const where = owner === "media" ? { mediaId: id } : { episodeId: id };
-    const count = await this.images.countBy(where);
-    return this.images.save(
-      this.images.create({
+    return this.db.transaction(async (manager) => {
+      if (owner === "media") await manager.getRepository(Media).findOne({ where: { id }, lock: { mode: "pessimistic_write" } });
+      else await manager.getRepository(Episode).findOne({ where: { id }, lock: { mode: "pessimistic_write" } });
+      const repository = manager.getRepository(MediaImage);
+      const last = await repository.findOne({ where, order: { sortOrder: "DESC" } });
+      return repository.save(repository.create({
         mediaId: owner === "media" ? id : null,
         episodeId: owner === "episode" ? id : null,
         fileId: dto.fileId,
         kind: dto.kind,
-        sortOrder: dto.sortOrder ?? count,
-      }),
-    );
+        sortOrder: dto.sortOrder ?? (last?.sortOrder ?? -1) + 1,
+      }));
+    });
   }
   async deleteImage(id: string) {
     await this.requireImage(id);
-    await this.images.delete(id);
+    await this.images.softDelete(id);
+  }
+  async restoreImage(id: string) {
+    const image = await this.images.findOne({ where: { id }, withDeleted: true });
+    if (!image) throw new NotFoundException("Image not found");
+    await this.images.restore(id);
+    return image;
   }
   async setCaption(id: string, locale: UserLocale, dto: CaptionDto) {
     await this.requireImage(id);
@@ -374,6 +397,7 @@ export class RichMediaService {
       const rows = await manager.getRepository(MediaImage).findBy(where);
       if (
         rows.length !== ids.length ||
+        new Set(ids).size !== ids.length ||
         rows.some((row) => !ids.includes(row.id))
       )
         throw new BadRequestException(

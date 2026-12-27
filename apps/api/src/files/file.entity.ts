@@ -8,6 +8,26 @@ import {
   PrimaryGeneratedColumn,
 } from "typeorm";
 
+export interface FileVideoMetadata {
+  blurhash?: string;
+  generatedFrameJobId?: string;
+  durationSec?: number;
+  width?: number;
+  height?: number;
+  size?: number;
+  fileName?: string;
+  caption?: string;
+  videoCodec?: string;
+  audioCodec?: string;
+  bitrate?: number;
+  formatName?: string;
+  formatTags?: Record<string, string>;
+  audioLanguages?: string[];
+  subtitleLanguages?: string[];
+  source?: "telegram" | "probe";
+  probedAt?: string;
+}
+
 @Entity("files")
 @Index("IDX_files_channel_unique", ["channelId", "telegramUniqueId"], {
   unique: true,
@@ -65,6 +85,9 @@ export class FileEntity {
 
   @Column({ name: "video_codec", type: "varchar", length: 100, nullable: true })
   videoCodec!: string | null;
+
+  @Column({ type: "jsonb", default: () => "'{}'::jsonb" })
+  metadata!: FileVideoMetadata;
 
   @CreateDateColumn({ name: "created_at", type: "timestamptz" })
   createdAt!: Date;

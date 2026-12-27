@@ -116,6 +116,7 @@
     }
   },
   "detail": {
+    "share": "Share",
     "breadcrumb": "Breadcrumb",
     "home": "Home",
     "watchNow": "Watch now",

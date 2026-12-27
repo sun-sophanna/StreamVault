@@ -45,6 +45,14 @@ export const useFile = (id: string | null) =>
         ? 2000
         : false,
   });
+export const useFilePrefill = (id: string | null) =>
+  useQuery({
+    queryKey: ["library-file-prefill", id],
+    queryFn: () => filesApi.prefill(id!),
+    enabled: Boolean(id),
+    refetchInterval: (query) =>
+      query.state.data?.status === "pending" ? 2000 : false,
+  });
 export const useCreateFolder = () => {
   const client = useQueryClient();
   return useMutation({
