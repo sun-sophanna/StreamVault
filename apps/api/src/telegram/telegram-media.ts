@@ -12,14 +12,14 @@ export function mediaFromMessage(message: Api.Message): TelegramMedia | null {
       (attribute): attribute is Api.DocumentAttributeVideo =>
         attribute instanceof Api.DocumentAttributeVideo,
     );
-    if (!document.mimeType.startsWith("video/") && !video) return null;
+    if (!document.mimeType.startsWith("video/") && !document.mimeType.startsWith("image/") && !video) return null;
     const filename = document.attributes.find(
       (attribute): attribute is Api.DocumentAttributeFilename =>
         attribute instanceof Api.DocumentAttributeFilename,
     );
     return {
-      type: "video",
-      fileName: filename?.fileName ?? `video-${message.id}.mp4`,
+      type: document.mimeType.startsWith("image/") ? "image" : "video",
+      fileName: filename?.fileName ?? `${document.mimeType.startsWith("image/") ? "image" : "video"}-${message.id}`,
       size: Number(document.size),
       mime: document.mimeType,
       uniqueId: `document:${document.id.toString()}`,

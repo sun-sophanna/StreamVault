@@ -7,6 +7,8 @@ import {
 import { InjectRepository } from "@nestjs/typeorm";
 import { TelegramChannelKind } from "@streamvault/shared";
 import { Api } from "teleproto";
+import { CustomFile } from "teleproto/client/uploads";
+import { basename } from "node:path";
 import { Repository } from "typeorm";
 import { Folder } from "../files/folder.entity";
 import { MediaIndexService } from "./media-index.service";
@@ -92,6 +94,20 @@ export class TelegramImportService {
         kind: TelegramChannelKind.Source,
       }),
     );
+  }
+
+  async uploadToChat(chatId: string, path: string, name: string, size: number, keepOriginal: boolean, topicId?: number | null) {
+    const entity = await this.resolveSource(chatId);
+    if (topicId && !(entity instanceof Api.Channel && entity.forum))
+      throw new BadRequestException("A topic can only be selected for a forum group");
+    const client = await this.telegram.getMtprotoClient();
+    const message = await this.telegram.retry(() => client.sendFile(entity, {
+      file: new CustomFile(basename(name), size, path),
+      forceDocument: keepOriginal,
+      replyTo: topicId ?? undefined,
+      topMsgId: topicId ?? undefined,
+    }));
+    return { channel: await this.ensureSource(entity), messageId: message.id, media: mediaFromMessage(message) };
   }
 
   async requireFolder(folderId: string | null | undefined): Promise<void> {

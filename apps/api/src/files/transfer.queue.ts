@@ -15,7 +15,7 @@ import { InjectRepository } from "@nestjs/typeorm";
 import { FileStatus } from "@streamvault/shared";
 import { Job, Queue, Worker } from "bullmq";
 import IORedis from "ioredis";
-import { Repository } from "typeorm";
+import { DataSource, Repository } from "typeorm";
 import { TelegramService } from "../telegram/telegram.service";
 import { VideoJobsService } from "../jobs/video-jobs.service";
 import { FileEntity } from "./file.entity";
@@ -25,6 +25,9 @@ import { JobTrackerService } from "../jobs/job-tracker.service";
 import sharp from "sharp";
 import { encode } from "blurhash";
 import { randomUUID } from "node:crypto";
+import { TelegramImportService } from "../telegram/telegram-import.service";
+import { AlbumEntity, AlbumItem } from "../albums/album.entities";
+import { AlbumImageVariantsQueue } from "../albums/album-image-variants.queue";
 
 interface TransferJob {
   sessionId: string;
@@ -49,6 +52,9 @@ export class TransferQueue implements OnModuleInit, OnModuleDestroy {
     @Inject(VideoJobsService) private readonly videoJobs: VideoJobsService,
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(JobTrackerService) private readonly tracker: JobTrackerService,
+    @Inject(TelegramImportService) private readonly imports: TelegramImportService,
+    @Inject(DataSource) private readonly db: DataSource,
+    @Inject(AlbumImageVariantsQueue) private readonly variants: AlbumImageVariantsQueue,
   ) {
     this.queueName = `telegram-file-transfers-${createHash("sha256")
       .update(this.config.getOrThrow<string>("DATABASE_URL"))
@@ -119,6 +125,8 @@ export class TransferQueue implements OnModuleInit, OnModuleDestroy {
     const file = await this.files.findOneBy({ id: session.fileId });
     if (!file) return;
     if (file.status === FileStatus.Ready) {
+      const item = await this.ensureAlbumItem(session, file);
+      if (item?.kind === "image") await this.variants.enqueue(item.id).catch(() => this.logger.error("Could not queue album variants"));
       session.status = UploadStatus.Complete;
       await this.sessions.save(session);
       await unlink(session.tempPath).catch(() => undefined);
@@ -151,18 +159,41 @@ export class TransferQueue implements OnModuleInit, OnModuleDestroy {
       for await (const chunk of createReadStream(session.tempPath))
         checksum.update(chunk);
       await job.updateProgress(25);
-      const channel = await this.telegram.pickChannel(Number(file.size));
-      const messageId = await this.telegram.uploadStream(
-        channel.id,
-        createReadStream(session.tempPath),
-        session.name,
-        Number(file.size),
-        session.mime,
+      const digest = checksum.digest("hex");
+      if (session.albumId && session.keepOriginal) {
+        const duplicate = await this.db.query(`SELECT item.file_id FROM album_items item JOIN files existing ON existing.id=item.file_id
+          WHERE item.album_id=$1 AND item.deleted_at IS NULL AND existing.checksum=$2 AND existing.status='ready' LIMIT 1`,
+          [session.albumId, digest]) as Array<{ file_id: string }>;
+        if (duplicate[0]) {
+          session.fileId = duplicate[0].file_id;
+          session.duplicateFileId = duplicate[0].file_id;
+          session.status = UploadStatus.Complete;
+          await this.sessions.save(session);
+          await this.files.delete(file.id);
+          await unlink(session.tempPath).catch(() => undefined);
+          await job.updateProgress(100);
+          return;
+        }
+      }
+      const destination = session.destinationChatId
+        ? await this.imports.uploadToChat(session.destinationChatId, session.tempPath, session.name, Number(file.size), session.keepOriginal, session.topicId)
+        : null;
+      const channel = destination?.channel ?? await this.telegram.pickChannel(Number(file.size));
+      const messageId = destination?.messageId ?? await this.telegram.uploadStream(
+        channel.id, createReadStream(session.tempPath), session.name, Number(file.size), session.mime,
       );
       await job.updateProgress(85);
       file.channelId = channel.id;
       file.telegramMessageId = messageId;
-      file.checksum = checksum.digest("hex");
+      file.checksum = session.keepOriginal ? digest : null;
+      if (destination?.media) {
+        file.size = String(destination.media.size);
+        file.mime = destination.media.mime;
+        file.width = destination.media.width ?? file.width;
+        file.height = destination.media.height ?? file.height;
+        file.durationSec = destination.media.durationSec ?? file.durationSec;
+        file.telegramUniqueId = destination.media.uniqueId;
+      }
       file.status = FileStatus.Ready;
       if (thumbnail) {
         const thumbChannel = await this.telegram.pickChannel(thumbnail.length);
@@ -175,6 +206,8 @@ export class TransferQueue implements OnModuleInit, OnModuleDestroy {
         file.thumbnailFileId = thumb.id;
       }
       await this.files.save(file);
+      const item = await this.ensureAlbumItem(session, file);
+      if (item?.kind === "image") await this.variants.enqueue(item.id).catch(() => this.logger.error("Could not queue album variants"));
       await this.audit.record(
         session.ownerId,
         "file.upload",
@@ -195,12 +228,30 @@ export class TransferQueue implements OnModuleInit, OnModuleDestroy {
       await job.updateProgress(100);
     } catch (error) {
       if (job.attemptsMade + 1 >= (job.opts.attempts ?? 1)) {
-        file.status = FileStatus.Failed;
+        if (file.status !== FileStatus.Ready) file.status = FileStatus.Failed;
         session.status = UploadStatus.Failed;
         await this.files.save(file);
         await this.sessions.save(session);
       }
       throw error;
     }
+  }
+
+  private async ensureAlbumItem(session: UploadSession, file: FileEntity): Promise<AlbumItem | null> {
+    if (!session.albumId || !/^(image|video)\//.test(file.mime)) return null;
+    return this.db.transaction(async (manager) => {
+      const album = await manager.getRepository(AlbumEntity).findOne({ where: { id: session.albumId! }, lock: { mode: "pessimistic_write" } });
+      if (!album) return null;
+      const repo = manager.getRepository(AlbumItem);
+      const existing = await repo.findOneBy({ albumId: album.id, fileId: file.id });
+      if (existing) return existing;
+      const last = await repo.findOne({ where: { albumId: album.id }, order: { sortOrder: "DESC" } });
+      const item = await repo.save(repo.create({ albumId: album.id, fileId: file.id, kind: file.mime.startsWith("image/") ? "image" : "video",
+        sortOrder: (last?.sortOrder ?? -1) + 1, caption: { km: "", en: "" }, width: file.width, height: file.height,
+        durationSec: file.durationSec, thumbnailFileId: file.thumbnailFileId, variant320FileId: null, variant720FileId: null,
+        blurhash: file.metadata?.blurhash ?? null }));
+      if (!album.coverFileId && file.mime.startsWith("image/")) await manager.getRepository(AlbumEntity).update(album.id, { coverFileId: file.id });
+      return item;
+    });
   }
 }

@@ -17,6 +17,7 @@ import { UploadService } from "./upload.service";
 import { UploadsController } from "./uploads.controller";
 import { JobsModule } from "../jobs/jobs.module";
 import { AuditModule } from "../audit/audit.module";
+import { AlbumImageVariantsQueue } from "../albums/album-image-variants.queue";
 
 @Module({
   imports: [
@@ -38,6 +39,7 @@ import { AuditModule } from "../audit/audit.module";
     FileMediaController,
     UploadsController,
   ],
-  providers: [TransferQueue, FilesService, FoldersService, UploadService],
+  providers: [TransferQueue, FilesService, FoldersService, UploadService, AlbumImageVariantsQueue],
+  exports: [UploadService, AlbumImageVariantsQueue],
 })
 export class FilesModule {}

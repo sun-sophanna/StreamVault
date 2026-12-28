@@ -33,6 +33,21 @@ export class UploadSession {
   @Column({ name: "folder_id", type: "uuid", nullable: true })
   folderId!: string | null;
 
+  @Column({ name: "album_id", type: "uuid", nullable: true })
+  albumId!: string | null;
+
+  @Column({ name: "destination_chat_id", type: "varchar", length: 80, nullable: true })
+  destinationChatId!: string | null;
+
+  @Column({ name: "topic_id", type: "integer", nullable: true })
+  topicId!: number | null;
+
+  @Column({ name: "duplicate_file_id", type: "uuid", nullable: true })
+  duplicateFileId!: string | null;
+
+  @Column({ name: "keep_original", type: "boolean", default: true })
+  keepOriginal!: boolean;
+
   @Column({ name: "received_bytes", type: "bigint", default: "0" })
   receivedBytes!: string;
 

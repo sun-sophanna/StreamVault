@@ -20,6 +20,7 @@ import { CreateUploadDto } from "./files.dto";
 import { Folder } from "./folder.entity";
 import { TransferQueue } from "./transfer.queue";
 import { UploadSession, UploadStatus } from "./upload-session.entity";
+import { TelegramImportService } from "../telegram/telegram-import.service";
 
 const MAX_CHUNK_BYTES = 16 * 1024 * 1024;
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
@@ -35,15 +36,22 @@ export class UploadService {
     @InjectRepository(Folder) private readonly folders: Repository<Folder>,
     @Inject(ConfigService) private readonly config: ConfigService,
     @Inject(TransferQueue) private readonly transfers: TransferQueue,
+    @Inject(TelegramImportService) private readonly telegramImports: TelegramImportService,
   ) {}
 
-  async create(dto: CreateUploadDto, ownerId: string) {
+  async create(dto: CreateUploadDto & { albumId?: string; destinationChatId?: string; topicId?: number; keepOriginal?: boolean }, ownerId: string) {
     const name = dto.name.trim();
     if (!name) throw new BadRequestException("Name is required");
     if (dto.mime.startsWith("image/") && (!IMAGE_MIMES.has(dto.mime) || dto.size > MAX_IMAGE_BYTES))
       throw new BadRequestException("Images must be JPEG, PNG, or WebP and at most 10 MB");
     if (dto.folderId && !(await this.folders.existsBy({ id: dto.folderId }))) {
       throw new NotFoundException("Folder not found");
+    }
+    if (dto.destinationChatId && !dto.albumId) throw new BadRequestException("Album destination is required");
+    if (dto.topicId && !dto.destinationChatId) throw new BadRequestException("Choose a forum group for the topic");
+    if (dto.destinationChatId) {
+      const chat = await this.telegramImports.resolveSource(dto.destinationChatId);
+      if (dto.topicId && !("forum" in chat && chat.forum)) throw new BadRequestException("Choose a forum group for the topic");
     }
     const directory = resolve(
       this.config.get<string>("UPLOAD_TMP_DIR") ??
@@ -63,6 +71,11 @@ export class UploadService {
           size: String(dto.size),
           mime: dto.mime,
           folderId: dto.folderId ?? null,
+          albumId: dto.albumId ?? null,
+          destinationChatId: dto.destinationChatId ?? null,
+          topicId: dto.topicId ?? null,
+          duplicateFileId: null,
+          keepOriginal: dto.keepOriginal ?? true,
           receivedBytes: "0",
           tempPath,
           status: UploadStatus.Receiving,
@@ -211,6 +224,11 @@ export class UploadService {
       size: Number(session.size),
       mime: session.mime,
       folderId: session.folderId,
+      albumId: session.albumId,
+      destinationChatId: session.destinationChatId,
+      topicId: session.topicId,
+      keepOriginal: session.keepOriginal,
+      duplicateFileId: session.duplicateFileId,
       receivedBytes: Number(session.receivedBytes),
       status: session.status,
       fileId: session.fileId,

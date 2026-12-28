@@ -58,20 +58,20 @@ export class AlbumsPublicService {
   }
   private publicQuery() {
     return this.db.getRepository(AlbumEntity).createQueryBuilder("album")
-      .innerJoin(AlbumModel, "model", "model.id=album.modelId AND model.status='published' AND model.deletedAt IS NULL")
-      .where("album.status='published' AND album.publishedAt<=now() AND album.deletedAt IS NULL");
+      .innerJoin(AlbumModel, "model", "model.id=album.model_id AND model.status='published' AND model.deleted_at IS NULL")
+      .where("album.status='published' AND album.published_at<=now() AND album.deleted_at IS NULL");
   }
 
   async page(filter: AlbumPageFilter) {
     if (!await this.enabled()) return { items: [], nextCursor: null };
     await this.publishDue();
     const query = this.publicQuery();
-    if (filter.category) query.innerJoin(AlbumCategory, "category", "category.slug=:category AND category.status='published' AND category.deletedAt IS NULL", { category: filter.category })
+    if (filter.category) query.innerJoin(AlbumCategory, "category", "category.slug=:category AND category.status='published' AND category.deleted_at IS NULL", { category: filter.category })
       .innerJoin("album_categories_map", "link", "link.album_id=album.id AND link.category_id=category.id");
     if (filter.model) query.andWhere("model.slug=:model", { model: filter.model });
     if (filter.cursor) {
       const cursor = parseAlbumCursor(filter.cursor);
-      query.andWhere("(album.publishedAt,album.id) < (:at::timestamptz,:id::uuid)", cursor);
+      query.andWhere("(album.published_at,album.id) < (:at::timestamptz,:id::uuid)", cursor);
     }
     const rows = await query.orderBy("album.publishedAt", "DESC").addOrderBy("album.id", "DESC").take(filter.limit + 1).getMany();
     const page = rows.slice(0, filter.limit);
@@ -142,11 +142,11 @@ export class AlbumsPublicService {
 
   async items(slug: string, filter: ItemPageFilter) {
     const album = await this.detail(slug, filter.lang);
-    const query = this.db.getRepository(AlbumItem).createQueryBuilder("item").where("item.albumId=:albumId AND item.deletedAt IS NULL", { albumId: album!.id });
+    const query = this.db.getRepository(AlbumItem).createQueryBuilder("item").where("item.album_id=:albumId AND item.deleted_at IS NULL", { albumId: album!.id });
     if (filter.type) query.andWhere("item.kind=:type", { type: filter.type });
     if (filter.cursor) {
       const cursor = parseItemCursor(filter.cursor);
-      query.andWhere("(item.sortOrder,item.id) > (:order::integer,:id::uuid)", cursor);
+      query.andWhere("(item.sort_order,item.id) > (:order::integer,:id::uuid)", cursor);
     }
     const rows = await query.orderBy("item.sortOrder", "ASC").addOrderBy("item.id", "ASC").take(filter.limit + 1).getMany();
     const page = rows.slice(0, filter.limit);
