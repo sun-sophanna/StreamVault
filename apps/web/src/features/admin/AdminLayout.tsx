@@ -18,6 +18,7 @@ import {
   User,
   Users,
   Layers,
+  Images,
   Moon,
   Languages,
   Monitor,
@@ -84,6 +85,7 @@ type NavId =
   | "telegramBrowser"
   | "media"
   | "collections"
+  | "albums"
   | "genres"
   | "import"
   | "users"
@@ -103,6 +105,7 @@ const sections: Array<{
       { id: "telegramBrowser", path: "/admin/library/telegram", icon: Send },
       { id: "media", path: "/admin/media", icon: Clapperboard },
       { id: "collections", path: "/admin/collections", icon: Layers },
+      { id: "albums", path: "/admin/albums", icon: Images },
       { id: "genres", path: "/admin/genres", icon: Tags },
       { id: "import", path: "/admin/import", icon: Import },
     ],
@@ -154,6 +157,7 @@ function AdminNavigation({ failedJobs }: { failedJobs: number }) {
                       item.id === "roles" ? canManageRoles :
                       item.id === "jobs" ? user?.role === UserRole.Admin :
                       item.id === "telegramBrowser" ? granted.includes("import.run") :
+                      item.id === "albums" ? granted.includes("albums.manage") :
                       user?.role !== UserRole.Admin && user?.role !== UserRole.Editor ? false :
                       item.id === "settings" ? granted.includes("settings.manage") :
                       item.id === "audit" ? user?.role === UserRole.Admin : true,
@@ -163,6 +167,7 @@ function AdminNavigation({ failedJobs }: { failedJobs: number }) {
                       path === "/admin"
                         ? location.pathname === path
                         : location.pathname === path ||
+                          (path === "/admin/albums" && location.pathname.startsWith("/admin/albums/")) ||
                           (path === "/admin/media" &&
                             location.pathname.startsWith("/admin/media/"));
                     return (

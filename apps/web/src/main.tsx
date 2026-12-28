@@ -75,6 +75,8 @@ const GenresPage = React.lazy(async () => ({
 const CollectionsPage = React.lazy(async () => ({
   default: (await import("./features/admin/CollectionsPage")).CollectionsPage,
 }));
+const AdminAlbumsPage = React.lazy(async () => ({ default: (await import("./features/albums/AdminAlbumsPage")).AdminAlbumsPage }));
+const AdminAlbumEditor = React.lazy(async () => ({ default: (await import("./features/albums/AdminAlbumEditor")).AdminAlbumEditor }));
 const ImportPage = React.lazy(async () => ({
   default: (await import("./features/import/ImportPage")).ImportPage,
 }));
@@ -428,6 +430,9 @@ async function renderApp(): Promise<void> {
                         </ProtectedRoute>
                       }
                     />
+                    <Route path="admin/albums" element={<ProtectedRoute><React.Suspense fallback={<MediaRouteLoading />}><AdminAlbumsPage /></React.Suspense></ProtectedRoute>} />
+                    <Route path="admin/albums/new" element={<ProtectedRoute><React.Suspense fallback={<MediaRouteLoading />}><AdminAlbumEditor /></React.Suspense></ProtectedRoute>} />
+                    <Route path="admin/albums/:id/edit" element={<ProtectedRoute><React.Suspense fallback={<MediaRouteLoading />}><AdminAlbumEditor /></React.Suspense></ProtectedRoute>} />
                     <Route
                       path="admin/roles"
                       element={

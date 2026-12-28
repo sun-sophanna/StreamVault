@@ -9,6 +9,7 @@ import enCommon from "./locales/en/common.json";
 import enPlayer from "./locales/en/player.json";
 import enTelegramBrowser from "./locales/en/telegramBrowser.json";
 import enFeed from "./locales/en/feed.json";
+import enAlbums from "./locales/en/albums.json";
 import kmAdmin from "./locales/km/admin.json";
 import kmAccount from "./locales/km/account.json";
 import kmAuth from "./locales/km/auth.json";
@@ -17,6 +18,7 @@ import kmCommon from "./locales/km/common.json";
 import kmPlayer from "./locales/km/player.json";
 import kmTelegramBrowser from "./locales/km/telegramBrowser.json";
 import kmFeed from "./locales/km/feed.json";
+import kmAlbums from "./locales/km/albums.json";
 
 export const languageStorageKey = "streamvault.language";
 export type SupportedLanguage = "km" | "en";
@@ -30,6 +32,7 @@ const enResources = {
   account: enAccount,
   telegramBrowser: enTelegramBrowser,
   feed: enFeed,
+  albums: enAlbums,
 };
 
 const kmResources: typeof enResources = {
@@ -41,6 +44,7 @@ const kmResources: typeof enResources = {
   account: kmAccount,
   telegramBrowser: kmTelegramBrowser,
   feed: kmFeed,
+  albums: kmAlbums,
 };
 
 function setDocumentLanguage(language: string): void {
@@ -65,6 +69,7 @@ void i18n
       "account",
       "telegramBrowser",
       "feed",
+      "albums",
     ],
     supportedLngs: ["km", "en"],
     load: "languageOnly",
