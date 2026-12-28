@@ -17,6 +17,7 @@ import { SiteSetting } from "../settings/site-setting.entity";
 import { SearchHistory } from "../search/search-history.entity";
 import { PlayEvent } from "../media/play-event.entity";
 import { JobRecord } from "../jobs/job-record.entity";
+import { AlbumCategory, AlbumCategoryMap, AlbumEntity, AlbumItem, AlbumModel } from "../albums/album.entities";
 import {
   Episode,
   EpisodeTranslation,
@@ -64,6 +65,11 @@ export function databaseOptions(url: string): DataSourceOptions {
       SearchHistory,
       PlayEvent,
       JobRecord,
+      AlbumModel,
+      AlbumCategory,
+      AlbumEntity,
+      AlbumCategoryMap,
+      AlbumItem,
       Media,
       MediaTranslation,
       MediaImage,

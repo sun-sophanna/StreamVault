@@ -165,6 +165,12 @@ export class FeedDto {
   @IsArray() @ArrayMaxSize(30) @IsUUID("4", { each: true }) pinnedMediaIds!: string[];
 }
 
+export class AlbumsDto {
+  @IsBoolean() enabled!: boolean;
+  @IsBoolean() showInMenu!: boolean;
+  @IsBoolean() requireAgeGate!: boolean;
+}
+
 export class UpdateSettingDto {
   @IsInt() @Min(1) version!: number;
   @IsObject() value!: Record<string, unknown>;
@@ -181,4 +187,5 @@ export const groupDtoClasses = {
   access: AccessDto,
   player: PlayerDto,
   feed: FeedDto,
+  albums: AlbumsDto,
 } as const;

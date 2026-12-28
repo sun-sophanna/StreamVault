@@ -4,6 +4,7 @@ export const PERMISSIONS = [
   "files.delete",
   "import.run",
   "media.manage",
+  "albums.manage",
   "catalog.publish",
   "settings.manage",
   "users.read",
@@ -16,6 +17,6 @@ export type Permission = (typeof PERMISSIONS)[number];
 
 export const SYSTEM_ROLE_PERMISSIONS: Record<"admin" | "editor" | "viewer", readonly Permission[]> = {
   admin: PERMISSIONS,
-  editor: ["files.read", "files.write", "import.run", "media.manage", "catalog.publish", "analytics.view"],
+  editor: ["files.read", "files.write", "import.run", "media.manage", "albums.manage", "catalog.publish", "analytics.view"],
   viewer: ["files.read"],
 };

@@ -76,6 +76,11 @@ export interface SiteSettingsGroups {
     showInMenu: boolean;
     pinnedMediaIds: string[];
   };
+  albums: {
+    enabled: boolean;
+    showInMenu: boolean;
+    requireAgeGate: boolean;
+  };
 }
 
 export type SiteSettingsGroup = keyof SiteSettingsGroups;
@@ -204,4 +209,5 @@ export const defaultSiteSettings: SiteSettingsGroups = {
   },
   player: { defaultQuality: "auto", autoplayNext: true, watermarkText: "" },
   feed: { enabled: true, title: { km: "ថ្មីៗបំផុត", en: "Latest" }, showInMenu: true, pinnedMediaIds: [] },
+  albums: { enabled: false, showInMenu: true, requireAgeGate: true },
 };

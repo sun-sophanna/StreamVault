@@ -9,6 +9,7 @@ import {
   Palette,
   Play,
   Clapperboard,
+  Images,
   Search,
   Share2,
   Shield,
@@ -52,6 +53,7 @@ const groups: SiteSettingsGroup[] = [
   "access",
   "player",
   "feed",
+  "albums",
 ];
 const groupIcons: Record<SiteSettingsGroup, LucideIcon> = {
   branding: Building2,
@@ -64,6 +66,7 @@ const groupIcons: Record<SiteSettingsGroup, LucideIcon> = {
   access: Shield,
   player: Play,
   feed: Clapperboard,
+  albums: Images,
 };
 const field = "w-full";
 const panel =
@@ -1136,6 +1139,13 @@ export function SettingsPage() {
                   <div className="space-y-2"><h3 className="font-medium">{t("settings.feedPinned")}</h3><p className="text-sm text-muted-foreground">{t("settings.feedPinnedHelp")}</p>
                     <div className="max-h-64 space-y-2 overflow-y-auto rounded-lg border p-3">{catalogMedia.data?.map((media) => <label key={media.id} className="flex items-center gap-2 text-sm"><Checkbox checked={draft.feed.pinnedMediaIds.includes(media.id)} onCheckedChange={(checked) => set("feed", { ...draft.feed, pinnedMediaIds: checked ? [...draft.feed.pinnedMediaIds, media.id] : draft.feed.pinnedMediaIds.filter((id) => id !== media.id) })} /><span>{media.slug}</span></label>)}</div>
                   </div>
+                </div>
+              )}
+              {group === "albums" && (
+                <div className="space-y-5">
+                  <Toggle label={t("settings.albumsEnabled")} checked={draft.albums.enabled} onChange={(enabled) => set("albums", { ...draft.albums, enabled })} />
+                  <Toggle label={t("settings.albumsMenu")} checked={draft.albums.showInMenu} onChange={(showInMenu) => set("albums", { ...draft.albums, showInMenu })} />
+                  <Toggle label={t("settings.albumsAgeGate")} checked={draft.albums.requireAgeGate} onChange={(requireAgeGate) => set("albums", { ...draft.albums, requireAgeGate })} />
                 </div>
               )}
               <div className="sticky bottom-0 z-10 -mx-4 -mb-4 flex flex-wrap items-center gap-3 rounded-b-xl border-t border-border bg-card/95 p-4 backdrop-blur sm:-mx-6 sm:-mb-6">
