@@ -22,6 +22,7 @@ import { AdminUsersModule } from "./admin-users/admin-users.module";
 import { TrashModule } from "./trash/trash.module";
 import { MeModule } from "./users/me.module";
 import { TelegramBrowserModule } from "./telegram-browser/telegram-browser.module";
+import { AlbumsModule } from "./albums/albums.module";
 
 @Module({
   imports: [
@@ -141,6 +142,7 @@ import { TelegramBrowserModule } from "./telegram-browser/telegram-browser.modul
     StreamingModule,
     JobsModule,
     MediaModule,
+    AlbumsModule,
     SearchModule,
     AdminDashboardModule,
     AdminUsersModule,

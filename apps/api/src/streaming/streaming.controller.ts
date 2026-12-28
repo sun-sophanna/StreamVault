@@ -37,7 +37,7 @@ import { parseByteRange } from "./range";
 
 interface StreamClaims {
   sub?: string;
-  type: "stream" | "timeline-clip";
+  type: "stream" | "timeline-clip" | "album-clip";
   fileId: string;
 }
 
@@ -183,8 +183,17 @@ export class StreamingController {
     } catch {
       throw new UnauthorizedException("Invalid stream token");
     }
-    if (!["stream", "timeline-clip"].includes(claims.type) || claims.fileId !== fileId)
+    if (!["stream", "timeline-clip", "album-clip"].includes(claims.type) || claims.fileId !== fileId)
       throw new UnauthorizedException("Invalid stream token");
+    if (claims.type === "album-clip") {
+      const linked = await this.db.query(`SELECT 1 FROM album_items item JOIN albums album ON album.id=item.album_id
+        JOIN album_models model ON model.id=album.model_id
+        WHERE item.file_id=$1 AND item.kind='video' AND item.deleted_at IS NULL
+        AND album.status='published' AND album.published_at<=now() AND album.deleted_at IS NULL
+        AND model.status='published' AND model.deleted_at IS NULL LIMIT 1`, [fileId]) as unknown[];
+      if (!linked.length) throw new UnauthorizedException("Album video access revoked");
+      return this.readyFile(fileId);
+    }
     if (claims.type === "timeline-clip") {
       const linked = await this.db.query(`SELECT 1 FROM media m WHERE m.is_published=true AND m.status='published' AND m.deleted_at IS NULL AND m.published_at<=now() AND
         (m.trailer_file_id=$1 OR EXISTS (SELECT 1 FROM media_images mi WHERE mi.media_id=m.id AND mi.file_id=$1 AND mi.kind='video' AND mi.deleted_at IS NULL)) LIMIT 1`, [fileId]) as unknown[];
