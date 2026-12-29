@@ -42,6 +42,13 @@ type ModelItemFilter = {
   type: "image" | "video";
   lang: UserLocale;
 };
+type ModelsPageFilter = {
+  limit: number;
+  cursor?: string;
+  q?: string;
+  category?: string;
+  lang: UserLocale;
+};
 type CountRow = { album_id: string; photos: number; videos: number };
 type PreviewRow = { id: string; album_id: string; position: number };
 
@@ -197,6 +204,7 @@ export class AlbumsPublicService {
             row.thumbnailFileId,
             row.variant320FileId,
             row.variant720FileId,
+            row.variant1280FileId,
           ]),
         ].filter((value): value is string => !!value),
       ),
@@ -278,6 +286,7 @@ export class AlbumsPublicService {
       file.thumbnailFileId ??
       (item.kind === "image" ? item.fileId : null);
     const previewId = item.variant720FileId ?? item.fileId;
+    const largeId = item.variant1280FileId ?? item.fileId;
     const token =
       item.kind === "video"
         ? await this.jwt.signAsync(
@@ -303,6 +312,8 @@ export class AlbumsPublicService {
         item.kind === "video"
           ? `/stream/${item.fileId}?token=${encodeURIComponent(token!)}`
           : `/files/${previewId}/image`,
+      largeUrl: item.kind === "image" ? `/files/${largeId}/image` : null,
+      originalUrl: item.kind === "image" ? `/files/${item.fileId}/image` : null,
     };
   }
 
@@ -375,12 +386,25 @@ export class AlbumsPublicService {
     }));
   }
 
+  async home(lang: UserLocale) {
+    const [categories, models, albums] = await Promise.all([
+      this.categories(lang),
+      this.models(lang),
+      this.page({ limit: 10, lang }),
+    ]);
+    return { categories, models: models.slice(0, 10), albums };
+  }
+
   async models(lang: UserLocale) {
     if (!(await this.enabled())) return [];
     await this.publishDue();
     const rows = (await this.db.query(
       `SELECT m.id,m.slug,m.name,m.bio,m.avatar_file_id,m.cover_file_id,
-      count(DISTINCT a.id)::int AS album_count FROM album_models m LEFT JOIN albums a ON a.model_id=m.id AND a.status='published' AND a.published_at<=now() AND a.deleted_at IS NULL
+      count(DISTINCT a.id)::int AS album_count,
+      count(DISTINCT i.id) FILTER (WHERE i.kind='image')::int AS photo_count,
+      count(DISTINCT i.id) FILTER (WHERE i.kind='video')::int AS video_count
+      FROM album_models m LEFT JOIN albums a ON a.model_id=m.id AND a.status='published' AND a.published_at<=now() AND a.deleted_at IS NULL
+      LEFT JOIN album_items i ON i.album_id=a.id AND i.deleted_at IS NULL
       WHERE m.status='published' AND m.deleted_at IS NULL GROUP BY m.id ORDER BY album_count DESC,m.slug`,
       [],
     )) as Array<{
@@ -391,6 +415,8 @@ export class AlbumsPublicService {
       avatar_file_id: string | null;
       cover_file_id: string | null;
       album_count: number;
+      photo_count: number;
+      video_count: number;
     }>;
     return rows.map((row) => ({
       id: row.id,
@@ -402,7 +428,42 @@ export class AlbumsPublicService {
         : null,
       coverUrl: row.cover_file_id ? `/files/${row.cover_file_id}/image` : null,
       albumCount: row.album_count,
+      photoCount: row.photo_count,
+      videoCount: row.video_count,
     }));
+  }
+
+  async modelsPage(filter: ModelsPageFilter) {
+    const offset = filter.cursor === undefined ? 0 : Number(filter.cursor);
+    if (!Number.isSafeInteger(offset) || offset < 0)
+      throw new BadRequestException("Invalid models cursor");
+    let rows = await this.models(filter.lang);
+    if (filter.q?.trim()) {
+      const needle = filter.q.trim().toLocaleLowerCase();
+      rows = rows.filter((row) =>
+        row.name.toLocaleLowerCase().includes(needle),
+      );
+    }
+    if (filter.category) {
+      const linked = (await this.db.query(
+        `SELECT DISTINCT m.slug FROM album_models m
+        JOIN albums a ON a.model_id=m.id AND a.status='published' AND a.published_at<=now() AND a.deleted_at IS NULL
+        JOIN album_categories_map link ON link.album_id=a.id
+        JOIN album_categories c ON c.id=link.category_id AND c.slug=$1 AND c.status='published' AND c.deleted_at IS NULL
+        WHERE m.status='published' AND m.deleted_at IS NULL`,
+        [filter.category],
+      )) as Array<{ slug: string }>;
+      const slugs = new Set(linked.map((row) => row.slug));
+      rows = rows.filter((row) => slugs.has(row.slug));
+    }
+    const items = rows.slice(offset, offset + filter.limit);
+    return {
+      items,
+      nextCursor:
+        offset + filter.limit < rows.length
+          ? String(offset + filter.limit)
+          : null,
+    };
   }
 
   async model(slug: string, lang: UserLocale) {

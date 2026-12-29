@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
+import useEmblaCarousel from "embla-carousel-react";
 import { decode } from "blurhash";
-import { ChevronLeft, Play } from "lucide-react";
+import { ChevronLeft, ChevronRight, Play, Search } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
   Link,
@@ -10,6 +11,7 @@ import {
   useSearchParams,
 } from "react-router-dom";
 import { Button } from "../../components/ui/button";
+import { Input } from "../../components/ui/input";
 import {
   Dialog,
   DialogContent,
@@ -21,7 +23,11 @@ import { streamUrl } from "../catalog/catalogUtils";
 import { useSiteSettings } from "../settings/SiteConfigProvider";
 import { albumLayout } from "../catalog/timelineLayout";
 import { AlbumLightbox } from "./AlbumLightbox";
-import type { PublicAlbum, PublicAlbumItem } from "./albumsApi";
+import type {
+  PublicAlbum,
+  PublicAlbumItem,
+  PublicModel,
+} from "../albums/albumsApi";
 import {
   usePublicAlbum,
   usePublicAlbumItems,
@@ -30,7 +36,8 @@ import {
   usePublicModel,
   usePublicModelItems,
   usePublicModels,
-} from "./hooks";
+  usePublicModelsPage,
+} from "../albums/hooks";
 
 const gradients = [
   "from-violet-600 to-pink-500",
@@ -92,15 +99,17 @@ function Avatar({
   name,
   index = 0,
   active = false,
+  small = false,
 }: {
   src: string | null;
   name: string;
   index?: number;
   active?: boolean;
+  small?: boolean;
 }) {
   return (
     <span
-      className={`grid size-16 shrink-0 place-items-center overflow-hidden rounded-full bg-gradient-to-br text-xl font-semibold text-white ${gradients[index % gradients.length]} ${active ? "ring-[3px] ring-primary ring-offset-2 ring-offset-background" : ""}`}
+      className={`grid shrink-0 place-items-center overflow-hidden rounded-full bg-gradient-to-br font-semibold text-white ${small ? "size-10 text-base" : "size-16 text-xl"} ${gradients[index % gradients.length]} ${active ? "ring-[3px] ring-primary ring-offset-2 ring-offset-background" : ""}`}
     >
       {src ? (
         <img
@@ -178,14 +187,11 @@ function useAgeGate() {
 }
 function AlbumCollage({
   album,
-  onOpen,
   blurred,
 }: {
   album: PublicAlbum;
-  onOpen: (index: number) => void;
   blurred: boolean;
 }) {
-  const { t } = useTranslation("albums");
   const count = album.photoCount + album.videoCount;
   const layout = albumLayout(count);
   const items = album.previewItems.slice(0, layout.visible);
@@ -201,12 +207,9 @@ function AlbumCollage({
       className={`grid gap-[3px] overflow-hidden rounded-2xl bg-muted ${grid}`}
     >
       {items.map((item, index) => (
-        <button
+        <span
           key={item.id}
-          type="button"
-          onClick={() => onOpen(index)}
-          aria-label={`${t(item.kind === "video" ? "video" : "photo")} ${index + 1}`}
-          className={`relative min-w-0 overflow-hidden bg-muted bg-cover focus-visible:outline-2 focus-visible:outline-primary ${layout.kind === "triple" && index === 0 ? "col-span-2 row-span-2" : layout.kind === "mosaic" ? (index < 2 ? "col-span-3" : "col-span-2") : ""}`}
+          className={`relative min-w-0 overflow-hidden bg-muted bg-cover ${layout.kind === "triple" && index === 0 ? "col-span-2 row-span-2" : layout.kind === "mosaic" ? (index < 2 ? "col-span-3" : "col-span-2") : ""}`}
           style={{ backgroundImage: blurBackground(item.blurhash) }}
         >
           <img
@@ -241,7 +244,7 @@ function AlbumCollage({
               +{layout.hidden}
             </span>
           )}
-        </button>
+        </span>
       ))}
       {!items.length && album.coverUrl && (
         <img
@@ -263,39 +266,103 @@ function AlbumCard({ album }: { album: PublicAlbum }) {
       initial={reduce ? false : { opacity: 0, y: 10 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true }}
-      className="overflow-hidden rounded-[20px] border border-border/70 bg-card p-3 shadow-md sm:p-4"
+      className="overflow-hidden rounded-[20px] border border-border/70 bg-card p-3 shadow-md transition-transform hover:-translate-y-1 sm:p-4"
     >
-      <AlbumCollage
-        album={album}
-        blurred={age.blurred(album)}
-        onOpen={() =>
-          age.open(album, () => void navigate(`/album/${album.slug}`))
-        }
-      />
-      <div className="mt-3 flex items-center gap-3">
-        <Link to={album.model ? `/model/${album.model.slug}` : "#"}>
+      <Link
+        to={`/album/${album.slug}`}
+        onClick={(event) => {
+          if (age.blurred(album)) {
+            event.preventDefault();
+            age.open(album, () => void navigate(`/album/${album.slug}`));
+          }
+        }}
+        className="group block rounded-[14px] focus-visible:outline-2 focus-visible:outline-primary"
+      >
+        <AlbumCollage album={album} blurred={age.blurred(album)} />
+        <div className="mt-3 flex items-center gap-3">
           <Avatar
             src={album.model?.avatarUrl ?? null}
             name={album.model?.name ?? album.title}
             index={album.title.length}
+            small
           />
-        </Link>
-        <div className="min-w-0 flex-1">
-          <Link
-            to={`/album/${album.slug}`}
-            className="line-clamp-1 text-lg font-bold leading-[1.6] hover:text-primary"
-          >
-            {album.title}
-          </Link>
-          <p className="text-sm leading-[1.6] text-muted-foreground">
-            {album.model?.name} · {t("photoCount", { count: album.photoCount })}{" "}
-            · {t("videoCount", { count: album.videoCount })} ·{" "}
-            {dateLabel(album.publishedAt, i18n.language)}
-          </p>
+          <div className="min-w-0 flex-1">
+            <span className="line-clamp-1 text-lg font-bold leading-[1.6] group-hover:text-primary">
+              {album.title}
+            </span>
+            <p className="text-sm leading-[1.6] text-muted-foreground">
+              {album.model?.name} ·{" "}
+              {t("photoCount", { count: album.photoCount })} ·{" "}
+              {t("videoCount", { count: album.videoCount })} ·{" "}
+              {dateLabel(album.publishedAt, i18n.language)}
+            </p>
+          </div>
         </div>
-      </div>
+      </Link>
       {age.gate}
     </motion.article>
+  );
+}
+
+function ModelsCarousel({ models }: { models: PublicModel[] }) {
+  const { t } = useTranslation("albums");
+  const [viewport, embla] = useEmblaCarousel({
+    align: "start",
+    containScroll: "trimSnaps",
+  });
+  return (
+    <section>
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <h2 className="text-2xl font-bold">{t("models")}</h2>
+        <div className="flex items-center gap-2">
+          <Link
+            to="/models"
+            className="text-sm font-semibold text-primary hover:underline"
+          >
+            {t("viewAll")}
+          </Link>
+          <Button
+            type="button"
+            size="icon-sm"
+            variant="outline"
+            className="hidden rounded-full md:inline-flex"
+            aria-label={t("previous")}
+            onClick={() => embla?.scrollPrev()}
+          >
+            <ChevronLeft className="size-4" />
+          </Button>
+          <Button
+            type="button"
+            size="icon-sm"
+            variant="outline"
+            className="hidden rounded-full md:inline-flex"
+            aria-label={t("next")}
+            onClick={() => embla?.scrollNext()}
+          >
+            <ChevronRight className="size-4" />
+          </Button>
+        </div>
+      </div>
+      <div
+        ref={viewport}
+        className="-mx-4 overflow-hidden px-4 sm:mx-0 sm:px-0"
+      >
+        <div className="flex touch-pan-y gap-4">
+          {models.map((row, index) => (
+            <Link
+              to={`/model/${row.slug}`}
+              key={row.id}
+              className="flex w-[78px] shrink-0 flex-col items-center gap-2 text-center text-sm"
+            >
+              <Avatar src={row.avatarUrl} name={row.name} index={index} />
+              <span className="line-clamp-1 w-full leading-[1.6]">
+                {row.name}
+              </span>
+            </Link>
+          ))}
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -312,7 +379,7 @@ export function AlbumsHomePage() {
     void albums.fetchNextPage();
   }, !!albums.hasNextPage && !albums.isFetchingNextPage);
   return (
-    <main className="mx-auto max-w-[720px] space-y-6 px-4 pb-28 pt-7 sm:pt-10">
+    <main className="mx-auto max-w-[1200px] space-y-6 px-4 pb-28 pt-7 sm:pt-10">
       <header>
         <h1 className="text-[26px] font-extrabold leading-[1.6] sm:text-4xl">
           {t("albums")}
@@ -341,33 +408,17 @@ export function AlbumsHomePage() {
           </Button>
         ))}
       </nav>
-      <section>
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-2xl font-bold">{t("models")}</h2>
-          <Link to="/models" className="text-sm text-primary hover:underline">
-            {t("all")}
-          </Link>
-        </div>
-        <div className="-mx-4 flex gap-5 overflow-x-auto px-4 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {models.data?.map((row, index) => (
-            <Link
-              to={`/model/${row.slug}`}
-              key={row.id}
-              className="flex w-[78px] shrink-0 flex-col items-center gap-2 text-center text-sm"
-            >
-              <Avatar src={row.avatarUrl} name={row.name} index={index} />
-              <span className="line-clamp-1 w-full">{row.name}</span>
-            </Link>
+      <ModelsCarousel models={models.data ?? []} />
+      {models.isPending && (
+        <div className="flex gap-4">
+          {Array.from({ length: 8 }, (_, index) => (
+            <Skeleton key={index} className="size-16 shrink-0 rounded-full" />
           ))}
-          {models.isPending &&
-            Array.from({ length: 5 }, (_, index) => (
-              <Skeleton key={index} className="size-16 shrink-0 rounded-full" />
-            ))}
         </div>
-      </section>
+      )}
       <section>
         <h2 className="mb-4 text-2xl font-bold">{t("latest")}</h2>
-        <div className="space-y-4">
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {list.map((row) => (
             <AlbumCard key={row.id} album={row} />
           ))}
@@ -391,12 +442,12 @@ export function AlbumsHomePage() {
               {t("empty")}
             </p>
           )}
-          <div ref={sentinel} />
+          <div ref={sentinel} className="col-span-full h-px" />
           {albums.isFetchingNextPage && (
             <Skeleton className="aspect-video rounded-[20px]" />
           )}
           {!albums.hasNextPage && !!list.length && (
-            <p className="text-center text-sm text-muted-foreground">
+            <p className="col-span-full text-center text-sm text-muted-foreground">
               {t("end")}
             </p>
           )}
@@ -413,6 +464,8 @@ export function AlbumsModelPage() {
   const model = usePublicModel(slug, lang);
   const albums = usePublicAlbums({ model: slug, lang });
   const [tab, setTab] = useState("albums");
+  const [bioExpanded, setBioExpanded] = useState(false);
+  const [viewer, setViewer] = useState<number | null>(null);
   const rows = albums.data?.pages.flatMap((page) => page.items) ?? [];
   const modelMedia = usePublicModelItems(
     slug,
@@ -436,7 +489,7 @@ export function AlbumsModelPage() {
       !modelMedia.isFetchingNextPage,
   );
   return (
-    <main className="mx-auto max-w-[720px] px-4 pb-28 pt-5">
+    <main className="mx-auto max-w-[1200px] px-4 pb-28 pt-5">
       <Link
         to="/albums"
         className="inline-flex items-center gap-1 text-muted-foreground"
@@ -447,7 +500,7 @@ export function AlbumsModelPage() {
       {model.isError && <p role="alert">{t("loadError")}</p>}
       {model.data && (
         <>
-          <div className="relative mt-5 h-40 overflow-hidden rounded-2xl bg-gradient-to-br from-indigo-800 to-violet-600 sm:h-56">
+          <div className="relative mt-5 h-44 overflow-hidden rounded-2xl bg-gradient-to-br from-indigo-800 to-violet-600 sm:h-64">
             {model.data.coverUrl && (
               <img
                 src={streamUrl(model.data.coverUrl)}
@@ -455,33 +508,78 @@ export function AlbumsModelPage() {
                 className="size-full object-cover"
               />
             )}
+            <div className="absolute inset-0 bg-gradient-to-t from-background/75 via-transparent to-transparent" />
           </div>
           <div className="-mt-8 relative flex items-end gap-4 px-3">
             <Avatar src={model.data.avatarUrl} name={model.data.name} active />
             <div>
               <h1 className="text-2xl font-bold">{model.data.name}</h1>
               <p className="text-sm text-muted-foreground">
-                {model.data.albumCount} {t("albums")}
+                {t("albumCount", { count: model.data.albumCount })} ·{" "}
+                {t("photoCount", { count: model.data.photoCount ?? 0 })} ·{" "}
+                {t("videoCount", { count: model.data.videoCount ?? 0 })}
               </p>
             </div>
           </div>
-          <p className="mt-4 whitespace-pre-line leading-[1.6]">
-            {model.data.bio}
-          </p>
+          {model.data.bio && (
+            <div className="mt-4 text-sm leading-[1.6]">
+              <p
+                className={
+                  bioExpanded
+                    ? "whitespace-pre-line"
+                    : "line-clamp-3 whitespace-pre-line"
+                }
+              >
+                {model.data.bio}
+              </p>
+              {model.data.bio.length > 180 && (
+                <Button
+                  variant="link"
+                  size="sm"
+                  className="px-0"
+                  onClick={() => setBioExpanded((value) => !value)}
+                >
+                  {t(bioExpanded ? "showLess" : "showMore")}
+                </Button>
+              )}
+            </div>
+          )}
+          {rows.some((row) => row.categories.length > 0) && (
+            <div className="mt-4 flex flex-wrap gap-2">
+              {[
+                ...new Map(
+                  rows
+                    .flatMap((row) => row.categories)
+                    .map((category) => [category.id, category]),
+                ).values(),
+              ].map((category) => (
+                <Link
+                  key={category.id}
+                  to={`/category/${category.slug}`}
+                  className="rounded-full border border-primary/25 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary"
+                >
+                  {category.name}
+                </Link>
+              ))}
+            </div>
+          )}
           <div className="mt-6 flex gap-2">
             {(["albums", "photos", "videos"] as const).map((value) => (
               <Button
                 key={value}
                 className="rounded-full"
                 variant={tab === value ? "default" : "outline"}
-                onClick={() => setTab(value)}
+                onClick={() => {
+                  setViewer(null);
+                  setTab(value);
+                }}
               >
                 {t(value)}
               </Button>
             ))}
           </div>
           {tab === "albums" ? (
-            <div className="mt-5 space-y-4">
+            <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
               {rows.map((row) => (
                 <AlbumCard key={row.id} album={row} />
               ))}
@@ -491,12 +589,14 @@ export function AlbumsModelPage() {
               )}
             </div>
           ) : (
-            <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
-              {media.map((item) => (
-                <Link
-                  to={`/album/${item.albumSlug}`}
+            <div className="mt-5 columns-2 gap-[6px] md:columns-3 xl:columns-4 2xl:columns-5">
+              {media.map((item, index) => (
+                <button
+                  type="button"
+                  onClick={() => setViewer(index)}
                   key={item.id}
-                  className="relative aspect-[3/4] overflow-hidden rounded-xl bg-muted"
+                  aria-label={`${item.albumTitle} ${index + 1}`}
+                  className="relative mb-[6px] block w-full break-inside-avoid overflow-hidden rounded-xl bg-muted text-left focus-visible:outline-2 focus-visible:outline-primary"
                 >
                   <img
                     src={
@@ -506,7 +606,14 @@ export function AlbumsModelPage() {
                     }
                     alt={item.caption || item.albumTitle}
                     loading="lazy"
-                    className="size-full object-cover"
+                    className="w-full object-cover"
+                    style={{
+                      aspectRatio:
+                        item.width && item.height
+                          ? `${item.width}/${item.height}`
+                          : "3/4",
+                      backgroundImage: blurBackground(item.blurhash),
+                    }}
                   />
                   {item.kind === "video" && (
                     <span className="absolute inset-0 grid place-items-center">
@@ -516,7 +623,7 @@ export function AlbumsModelPage() {
                       />
                     </span>
                   )}
-                </Link>
+                </button>
               ))}
               {modelMedia.isPending &&
                 Array.from({ length: 6 }, (_, index) => (
@@ -536,6 +643,18 @@ export function AlbumsModelPage() {
               </Button>
             </div>
           )}
+          {viewer !== null && tab !== "albums" && (
+            <AlbumLightbox
+              items={media}
+              initial={viewer}
+              title={model.data.name}
+              close={() => setViewer(null)}
+              hasMore={
+                !!modelMedia.hasNextPage && !modelMedia.isFetchingNextPage
+              }
+              loadMore={() => void modelMedia.fetchNextPage()}
+            />
+          )}
         </>
       )}
     </main>
@@ -544,23 +663,134 @@ export function AlbumsModelPage() {
 export function AlbumsModelsPage() {
   const { t } = useTranslation("albums");
   const lang = useLanguage();
-  const models = usePublicModels(lang);
+  const [params, setParams] = useSearchParams();
+  const category = params.get("category") ?? "";
+  const [input, setInput] = useState(params.get("q") ?? "");
+  const [search, setSearch] = useState(input);
+  useEffect(() => {
+    const timeout = window.setTimeout(() => setSearch(input.trim()), 250);
+    return () => window.clearTimeout(timeout);
+  }, [input]);
+  const categories = usePublicCategories(lang);
+  const models = usePublicModelsPage({
+    lang,
+    q: search || undefined,
+    category: category || undefined,
+  });
+  const rows = models.data?.pages.flatMap((page) => page.items) ?? [];
+  const sentinel = useLoadMore(() => {
+    void models.fetchNextPage();
+  }, !!models.hasNextPage && !models.isFetchingNextPage);
   return (
-    <main className="mx-auto max-w-[720px] space-y-5 px-4 pb-28 pt-7">
+    <main className="mx-auto max-w-[1200px] space-y-5 px-4 pb-28 pt-7">
       <h1 className="text-3xl font-bold">{t("models")}</h1>
-      <div className="grid grid-cols-3 gap-4 sm:grid-cols-5">
-        {models.data?.map((row, index) => (
+      <div className="relative max-w-md">
+        <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          value={input}
+          onChange={(event) => {
+            setInput(event.target.value);
+            setParams(
+              (old) => {
+                const next = new URLSearchParams(old);
+                if (event.target.value.trim())
+                  next.set("q", event.target.value.trim());
+                else next.delete("q");
+                return next;
+              },
+              { replace: true },
+            );
+          }}
+          aria-label={t("searchModels")}
+          placeholder={t("searchModels")}
+          className="pl-9"
+        />
+      </div>
+      <nav
+        aria-label={t("categories")}
+        className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        <Button
+          size="sm"
+          className="shrink-0 rounded-full"
+          variant={!category ? "default" : "outline"}
+          onClick={() =>
+            setParams((old) => {
+              const next = new URLSearchParams(old);
+              next.delete("category");
+              return next;
+            })
+          }
+        >
+          {t("all")}
+        </Button>
+        {categories.data?.map((row) => (
+          <Button
+            size="sm"
+            key={row.id}
+            className="shrink-0 rounded-full"
+            variant={category === row.slug ? "default" : "outline"}
+            onClick={() =>
+              setParams((old) => {
+                const next = new URLSearchParams(old);
+                next.set("category", row.slug);
+                return next;
+              })
+            }
+          >
+            {row.name}
+          </Button>
+        ))}
+      </nav>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
+        {rows.map((row, index) => (
           <Link
             to={`/model/${row.slug}`}
             key={row.id}
-            className="flex flex-col items-center gap-2 text-center"
+            className="group overflow-hidden rounded-2xl border bg-card text-center transition-transform hover:-translate-y-1"
           >
-            <Avatar src={row.avatarUrl} name={row.name} index={index} />
-            <span className="line-clamp-2 text-sm">{row.name}</span>
+            <div className="relative aspect-[4/3] bg-gradient-to-br from-indigo-800 to-violet-600">
+              {row.coverUrl && (
+                <img
+                  src={streamUrl(row.coverUrl)}
+                  alt=""
+                  loading="lazy"
+                  className="size-full object-cover"
+                />
+              )}
+            </div>
+            <div className="-mt-8 relative flex flex-col items-center gap-1 px-2 pb-3">
+              <Avatar src={row.avatarUrl} name={row.name} index={index} />
+              <span className="line-clamp-2 text-sm font-semibold leading-[1.6]">
+                {row.name}
+              </span>
+              <span className="text-xs text-muted-foreground">
+                {t("albumCount", { count: row.albumCount })}
+              </span>
+            </div>
           </Link>
         ))}
       </div>
-      {models.isPending && <Skeleton className="h-40 rounded-xl" />}
+      {models.isPending && (
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-6">
+          {Array.from({ length: 6 }, (_, index) => (
+            <Skeleton key={index} className="aspect-[3/4] rounded-2xl" />
+          ))}
+        </div>
+      )}
+      {models.isError && (
+        <div role="alert" className="rounded-xl border p-5">
+          <p>{t("loadError")}</p>
+          <Button onClick={() => void models.refetch()}>{t("retry")}</Button>
+        </div>
+      )}
+      {!models.isPending && !models.isError && !rows.length && (
+        <p className="rounded-xl border p-8 text-center text-muted-foreground">
+          {t("noModelsFound")}
+        </p>
+      )}
+      <div ref={sentinel} />
+      {models.isFetchingNextPage && <Skeleton className="h-40 rounded-xl" />}
     </main>
   );
 }
@@ -569,13 +799,14 @@ export function AlbumsCategoryPage() {
   const lang = useLanguage();
   const { t } = useTranslation("albums");
   const categories = usePublicCategories(lang);
+  const models = usePublicModelsPage({ lang, category: slug });
   const albums = usePublicAlbums({ category: slug, lang });
   const list = albums.data?.pages.flatMap((page) => page.items) ?? [];
   const sentinel = useLoadMore(() => {
     void albums.fetchNextPage();
   }, !!albums.hasNextPage && !albums.isFetchingNextPage);
   return (
-    <main className="mx-auto max-w-[720px] space-y-5 px-4 pb-28 pt-7">
+    <main className="mx-auto max-w-[1200px] space-y-5 px-4 pb-28 pt-7">
       <Link
         to="/albums"
         className="inline-flex items-center gap-1 text-muted-foreground"
@@ -586,15 +817,51 @@ export function AlbumsCategoryPage() {
       <h1 className="text-3xl font-bold">
         {categories.data?.find((row) => row.slug === slug)?.name ?? t("albums")}
       </h1>
-      {list.map((row) => (
-        <AlbumCard album={row} key={row.id} />
-      ))}
+      <nav
+        aria-label={t("categories")}
+        className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        <Button
+          size="sm"
+          className="shrink-0 rounded-full"
+          variant="outline"
+          render={<Link to="/albums" />}
+        >
+          {t("all")}
+        </Button>
+        {categories.data?.map((row) => (
+          <Button
+            size="sm"
+            key={row.id}
+            className="shrink-0 rounded-full"
+            variant={row.slug === slug ? "default" : "outline"}
+            render={<Link to={`/category/${row.slug}`} />}
+          >
+            {row.name}
+          </Button>
+        ))}
+      </nav>
+      <ModelsCarousel
+        models={models.data?.pages.flatMap((page) => page.items) ?? []}
+      />
+      <h2 className="text-2xl font-bold">{t("latest")}</h2>
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        {list.map((row) => (
+          <AlbumCard album={row} key={row.id} />
+        ))}
+      </div>
       <div ref={sentinel} />
       {albums.isFetchingNextPage && (
         <Skeleton className="aspect-video rounded-xl" />
       )}
       {!albums.isPending && !list.length && (
         <p className="text-muted-foreground">{t("empty")}</p>
+      )}
+      {albums.isError && (
+        <div role="alert">
+          <p>{t("loadError")}</p>
+          <Button onClick={() => void albums.refetch()}>{t("retry")}</Button>
+        </div>
       )}
     </main>
   );
@@ -604,10 +871,15 @@ export function AlbumDetailPage() {
   const lang = useLanguage();
   const { t } = useTranslation("albums");
   const album = usePublicAlbum(slug, lang);
-  const [type, setType] = useState("all");
+  const [params, setParams] = useSearchParams();
+  const type =
+    params.get("type") === "image" || params.get("type") === "video"
+      ? params.get("type")!
+      : "all";
   const items = usePublicAlbumItems(slug, type, lang);
   const rows = items.data?.pages.flatMap((page) => page.items) ?? [];
   const [viewer, setViewer] = useState<number | null>(null);
+  const [descriptionExpanded, setDescriptionExpanded] = useState(false);
   const settings = useSiteSettings().albums;
   const [ageAccepted, setAgeAccepted] = useState(
     () => sessionStorage.getItem("albums.ageConfirmed") === "true",
@@ -622,7 +894,7 @@ export function AlbumDetailPage() {
   }, !!items.hasNextPage && !items.isFetchingNextPage);
   const total = (album.data?.photoCount ?? 0) + (album.data?.videoCount ?? 0);
   return (
-    <main className="mx-auto max-w-[760px] px-4 pb-28 pt-5">
+    <main className="mx-auto max-w-[1200px] px-4 pb-28 pt-5">
       <Link
         to="/albums"
         className="inline-flex items-center gap-1 text-muted-foreground"
@@ -641,12 +913,13 @@ export function AlbumDetailPage() {
           <h1 className="mt-5 text-3xl font-extrabold leading-[1.6]">
             {album.data.title}
           </h1>
-          <div className="mt-3 flex items-center gap-3">
+          <div className="mt-3 flex flex-wrap items-center gap-3">
             <Avatar
               src={album.data.model?.avatarUrl ?? null}
               name={album.data.model?.name ?? album.data.title}
+              small
             />
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm leading-[1.6] text-muted-foreground">
               <Link
                 to={`/model/${album.data.model?.slug}`}
                 className="font-semibold text-foreground"
@@ -654,13 +927,45 @@ export function AlbumDetailPage() {
                 {album.data.model?.name}
               </Link>{" "}
               · {t("photoCount", { count: album.data.photoCount })} ·{" "}
-              {t("videoCount", { count: album.data.videoCount })}
+              {t("videoCount", { count: album.data.videoCount })} ·{" "}
+              {dateLabel(album.data.publishedAt, lang)}
             </p>
           </div>
+          {!!album.data.categories.length && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {album.data.categories.map((category) => (
+                <Link
+                  key={category.id}
+                  to={`/category/${category.slug}`}
+                  className="rounded-full border border-primary/25 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary"
+                >
+                  {category.name}
+                </Link>
+              ))}
+            </div>
+          )}
           {album.data.description && (
-            <p className="mt-4 whitespace-pre-line leading-[1.6] text-muted-foreground">
-              {album.data.description}
-            </p>
+            <div className="mt-4 text-sm leading-[1.6] text-muted-foreground">
+              <p
+                className={
+                  descriptionExpanded
+                    ? "whitespace-pre-line"
+                    : "line-clamp-3 whitespace-pre-line"
+                }
+              >
+                {album.data.description}
+              </p>
+              {album.data.description.length > 180 && (
+                <Button
+                  variant="link"
+                  size="sm"
+                  className="px-0"
+                  onClick={() => setDescriptionExpanded((value) => !value)}
+                >
+                  {t(descriptionExpanded ? "showLess" : "showMore")}
+                </Button>
+              )}
+            </div>
           )}
           <div className="-mx-4 mt-6 flex gap-2 overflow-x-auto px-4 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {(["all", "image", "video"] as const).map((value) => (
@@ -668,7 +973,10 @@ export function AlbumDetailPage() {
                 key={value}
                 className="shrink-0 rounded-full"
                 variant={type === value ? "default" : "outline"}
-                onClick={() => setType(value)}
+                onClick={() => {
+                  setViewer(null);
+                  setParams(value === "all" ? {} : { type: value });
+                }}
               >
                 {value === "all"
                   ? t("allItems", { count: total })
@@ -678,7 +986,7 @@ export function AlbumDetailPage() {
               </Button>
             ))}
           </div>
-          <div className="columns-2 gap-3">
+          <div className="columns-2 gap-[6px] md:columns-3 xl:columns-4 2xl:columns-5">
             {rows.map((row, index) => (
               <AlbumDetailTile
                 key={row.id}
@@ -701,12 +1009,20 @@ export function AlbumDetailPage() {
               {t("empty")}
             </p>
           )}
+          {items.isError && (
+            <div role="alert" className="py-6 text-center">
+              <p>{t("loadError")}</p>
+              <Button onClick={() => void items.refetch()}>{t("retry")}</Button>
+            </div>
+          )}
           {viewer !== null && !guarded && (
             <AlbumLightbox
               items={rows}
               initial={viewer}
               title={album.data.title}
               close={() => setViewer(null)}
+              hasMore={!!items.hasNextPage && !items.isFetchingNextPage}
+              loadMore={() => void items.fetchNextPage()}
             />
           )}
           <AgeGate
@@ -741,7 +1057,7 @@ function AlbumDetailTile({
       type="button"
       onClick={onOpen}
       aria-label={`${title} ${index + 1}`}
-      className="group relative mb-3 block w-full break-inside-avoid overflow-hidden rounded-2xl bg-muted bg-cover text-left focus-visible:outline-2 focus-visible:outline-primary [content-visibility:auto]"
+      className="group relative mb-[6px] block w-full break-inside-avoid overflow-hidden rounded-xl bg-muted bg-cover text-left focus-visible:outline-2 focus-visible:outline-primary [content-visibility:auto]"
       style={{ backgroundImage: blurBackground(item.blurhash) }}
     >
       <img

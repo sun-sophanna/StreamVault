@@ -12,24 +12,32 @@ import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "../../components/ui/dialog";
 import { streamUrl } from "../catalog/catalogUtils";
-import type { PublicAlbumItem } from "./albumsApi";
+import type { PublicAlbumItem } from "../albums/albumsApi";
 
 export function AlbumLightbox({
   items,
   initial,
   title,
   close,
+  hasMore = false,
+  loadMore,
 }: {
   items: PublicAlbumItem[];
   initial: number;
   title: string;
   close: () => void;
+  hasMore?: boolean;
+  loadMore?: () => void;
 }) {
   const { t } = useTranslation("albums");
   const [index, setIndex] = useState(initial);
   const [zoom, setZoom] = useState(1);
   const touch = useRef<{ x: number; distance: number } | null>(null);
+  const lastTap = useRef(0);
   const item = items[index];
+  useEffect(() => {
+    if (hasMore && index >= items.length - 3) loadMore?.();
+  }, [hasMore, index, items.length, loadMore]);
   useEffect(() => {
     setZoom(1);
   }, [index]);
@@ -43,10 +51,10 @@ export function AlbumLightbox({
     return () => window.removeEventListener("keydown", key);
   }, [items.length]);
   useEffect(() => {
-    const next = items[index + 1];
-    if (next?.kind === "image") {
+    for (const neighbor of [items[index - 1], items[index + 1]]) {
+      if (neighbor?.kind !== "image") continue;
       const preload = new Image();
-      preload.src = streamUrl(next.previewUrl);
+      preload.src = streamUrl(neighbor.largeUrl ?? neighbor.previewUrl);
     }
   }, [index, items]);
   const distance = (a: React.Touch, b: React.Touch) =>
@@ -60,7 +68,7 @@ export function AlbumLightbox({
     >
       <DialogContent
         showCloseButton={false}
-        className="!fixed !inset-0 !h-dvh !w-screen !max-w-none !translate-x-0 !translate-y-0 !rounded-none border-0 bg-black/95 p-3 text-white"
+        className="!fixed !inset-0 !flex !h-dvh !w-screen !max-w-none !translate-x-0 !translate-y-0 !flex-col !rounded-none border-0 bg-black/95 p-3 text-white"
       >
         <DialogTitle className="sr-only">{title}</DialogTitle>
         <div className="absolute left-3 right-3 top-3 z-10 flex items-center justify-between">
@@ -121,13 +129,19 @@ export function AlbumLightbox({
             )
               return;
             const delta = event.changedTouches[0]!.clientX - touch.current.x;
-            if (Math.abs(delta) > 60)
+            if (Math.abs(delta) > 60 && zoom === 1)
               setIndex((old) =>
                 Math.min(
                   items.length - 1,
                   Math.max(0, old + (delta < 0 ? 1 : -1)),
                 ),
               );
+            else if (Math.abs(delta) < 12 && item?.kind === "image") {
+              const now = Date.now();
+              if (now - lastTap.current < 300)
+                setZoom((old) => (old > 1 ? 1 : 2));
+              lastTap.current = now;
+            }
             touch.current = null;
           }}
         >
@@ -136,6 +150,7 @@ export function AlbumLightbox({
             variant="ghost"
             size="icon"
             aria-label={t("previous")}
+            className="hidden sm:inline-flex"
             disabled={index === 0}
             onClick={() => setIndex(index - 1)}
           >
@@ -156,10 +171,15 @@ export function AlbumLightbox({
               </MediaPlayer>
             ) : item ? (
               <img
-                src={streamUrl(item.previewUrl)}
+                src={streamUrl(
+                  zoom > 1
+                    ? (item.originalUrl ?? item.largeUrl ?? item.previewUrl)
+                    : (item.largeUrl ?? item.previewUrl),
+                )}
                 alt={item.caption || title}
                 style={{ transform: `scale(${zoom})` }}
-                className="max-h-[78dvh] max-w-full touch-pan-y object-contain transition-transform"
+                onDoubleClick={() => setZoom((old) => (old > 1 ? 1 : 2))}
+                className="max-h-[72dvh] max-w-full touch-pan-y cursor-zoom-in object-contain transition-transform"
               />
             ) : null}
           </div>
@@ -168,6 +188,7 @@ export function AlbumLightbox({
             variant="ghost"
             size="icon"
             aria-label={t("next")}
+            className="hidden sm:inline-flex"
             disabled={index === items.length - 1}
             onClick={() => setIndex(index + 1)}
           >
@@ -177,6 +198,35 @@ export function AlbumLightbox({
         <p className="text-center text-sm leading-[1.6]">
           {item?.caption || title}
         </p>
+        {items.length > 1 && (
+          <div
+            className="hidden max-w-full justify-center gap-1 overflow-x-auto pb-1 sm:flex"
+            role="group"
+            aria-label={t("thumbnails")}
+          >
+            {items.map((thumb, thumbIndex) => (
+              <button
+                key={thumb.id}
+                type="button"
+                aria-label={`${t("preview")} ${thumbIndex + 1}`}
+                aria-current={thumbIndex === index ? "true" : undefined}
+                onClick={() => setIndex(thumbIndex)}
+                className={`h-14 w-12 shrink-0 overflow-hidden rounded-md border-2 ${thumbIndex === index ? "border-primary" : "border-transparent opacity-60 hover:opacity-100"}`}
+              >
+                <img
+                  src={
+                    thumb.thumbnailUrl
+                      ? streamUrl(thumb.thumbnailUrl)
+                      : undefined
+                  }
+                  alt=""
+                  loading="lazy"
+                  className="size-full object-cover"
+                />
+              </button>
+            ))}
+          </div>
+        )}
       </DialogContent>
     </Dialog>
   );

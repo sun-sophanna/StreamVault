@@ -126,9 +126,21 @@ test(
       );
       assert.equal(
         (await publicAlbums.models(UserLocale.English)).some(
-          (row) => row.slug === model.slug,
+          (row) => row.slug === model.slug && row.photoCount === 1,
         ),
         true,
+      );
+      const modelPage = await publicAlbums.modelsPage({
+        lang: UserLocale.English,
+        category: category.slug,
+        q: "Amara",
+        limit: 1,
+      });
+      assert.equal(modelPage.items[0]?.slug, model.slug);
+      assert.equal(modelPage.nextCursor, null);
+      assert.equal(
+        (await publicAlbums.home(UserLocale.English)).albums.items[0]?.slug,
+        first.slug,
       );
       assert.equal(
         (await publicAlbums.categories(UserLocale.English)).some(

@@ -77,11 +77,11 @@ const CollectionsPage = React.lazy(async () => ({
 }));
 const AdminAlbumsPage = React.lazy(async () => ({ default: (await import("./features/albums/AdminAlbumsPage")).AdminAlbumsPage }));
 const AdminAlbumEditor = React.lazy(async () => ({ default: (await import("./features/albums/AdminAlbumEditor")).AdminAlbumEditor }));
-const AlbumsHomePage = React.lazy(async () => ({ default: (await import("./features/albums/PublicAlbumsPages")).AlbumsHomePage }));
-const AlbumsModelsPage = React.lazy(async () => ({ default: (await import("./features/albums/PublicAlbumsPages")).AlbumsModelsPage }));
-const AlbumsModelPage = React.lazy(async () => ({ default: (await import("./features/albums/PublicAlbumsPages")).AlbumsModelPage }));
-const AlbumsCategoryPage = React.lazy(async () => ({ default: (await import("./features/albums/PublicAlbumsPages")).AlbumsCategoryPage }));
-const AlbumDetailPage = React.lazy(async () => ({ default: (await import("./features/albums/PublicAlbumsPages")).AlbumDetailPage }));
+const AlbumsHomePage = React.lazy(async () => ({ default: (await import("./features/albums-public/PublicAlbumsPages")).AlbumsHomePage }));
+const AlbumsModelsPage = React.lazy(async () => ({ default: (await import("./features/albums-public/PublicAlbumsPages")).AlbumsModelsPage }));
+const AlbumsModelPage = React.lazy(async () => ({ default: (await import("./features/albums-public/PublicAlbumsPages")).AlbumsModelPage }));
+const AlbumsCategoryPage = React.lazy(async () => ({ default: (await import("./features/albums-public/PublicAlbumsPages")).AlbumsCategoryPage }));
+const AlbumDetailPage = React.lazy(async () => ({ default: (await import("./features/albums-public/PublicAlbumsPages")).AlbumDetailPage }));
 const ImportPage = React.lazy(async () => ({
   default: (await import("./features/import/ImportPage")).ImportPage,
 }));

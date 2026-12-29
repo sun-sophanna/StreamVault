@@ -69,6 +69,22 @@ export const usePublicModels = (lang: string) =>
     queryKey: ["models", lang],
     queryFn: () => albumsApi.publicModels(lang),
   });
+export const usePublicModelsPage = (params: {
+  lang: string;
+  q?: string;
+  category?: string;
+}) =>
+  useInfiniteQuery({
+    queryKey: ["models-page", params],
+    initialPageParam: "",
+    queryFn: ({ pageParam }) =>
+      albumsApi.publicModelsPage({
+        ...params,
+        cursor: pageParam || undefined,
+        limit: 24,
+      }),
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+  });
 export const usePublicModel = (slug: string, lang: string) =>
   useQuery({
     queryKey: ["model", slug, lang],

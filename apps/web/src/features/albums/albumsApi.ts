@@ -78,10 +78,23 @@ export interface PublicAlbumItem {
   caption: string;
   thumbnailUrl: string | null;
   previewUrl: string;
+  largeUrl?: string | null;
+  originalUrl?: string | null;
   durationSec: number | null;
   width: number | null;
   height: number | null;
   blurhash: string | null;
+}
+export interface PublicModel {
+  id: string;
+  slug: string;
+  name: string;
+  bio: string;
+  avatarUrl: string | null;
+  coverUrl: string | null;
+  albumCount: number;
+  photoCount: number;
+  videoCount: number;
 }
 export interface PublicModelItem extends PublicAlbumItem {
   albumSlug: string;
@@ -209,31 +222,22 @@ export const albumsApi = {
       )
     ).data,
   publicModels: async (lang: string) =>
+    (await api.get<PublicModel[]>("/models", { params: { lang } })).data,
+  publicModelsPage: async (params: {
+    lang: string;
+    cursor?: string;
+    q?: string;
+    category?: string;
+    limit?: number;
+  }) =>
     (
-      await api.get<
-        Array<{
-          id: string;
-          slug: string;
-          name: string;
-          bio: string;
-          avatarUrl: string | null;
-          coverUrl: string | null;
-          albumCount: number;
-        }>
-      >("/models", { params: { lang } })
+      await api.get<{ items: PublicModel[]; nextCursor: string | null }>(
+        "/models/page",
+        { params },
+      )
     ).data,
   publicModel: async (slug: string, lang: string) =>
-    (
-      await api.get<{
-        id: string;
-        slug: string;
-        name: string;
-        bio: string;
-        avatarUrl: string | null;
-        coverUrl: string | null;
-        albumCount: number;
-      }>(`/models/${slug}`, { params: { lang } })
-    ).data,
+    (await api.get<PublicModel>(`/models/${slug}`, { params: { lang } })).data,
   publicModelItems: async (
     slug: string,
     params: {

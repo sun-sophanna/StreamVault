@@ -70,6 +70,7 @@ export class AlbumItem {
   @Column({ name: "thumbnail_file_id", type: "uuid", nullable: true }) thumbnailFileId!: string | null;
   @Column({ name: "variant_320_file_id", type: "uuid", nullable: true }) variant320FileId!: string | null;
   @Column({ name: "variant_720_file_id", type: "uuid", nullable: true }) variant720FileId!: string | null;
+  @Column({ name: "variant_1280_file_id", type: "uuid", nullable: true }) variant1280FileId!: string | null;
   @Column({ type: "varchar", length: 100, nullable: true }) blurhash!: string | null;
   @CreateDateColumn({ name: "created_at", type: "timestamptz" }) createdAt!: Date;
   @DeleteDateColumn({ name: "deleted_at", type: "timestamptz", nullable: true }) deletedAt!: Date | null;

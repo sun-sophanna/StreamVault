@@ -37,6 +37,12 @@ class ModelItemsQueryDto {
   @IsOptional() @IsString() cursor?: string;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(60) limit?: number;
 }
+class ModelsPageQueryDto extends AlbumsLocaleDto {
+  @IsOptional() @IsString() cursor?: string;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(60) limit?: number;
+  @IsOptional() @IsString() @MaxLength(160) q?: string;
+  @IsOptional() @IsString() @MaxLength(160) category?: string;
+}
 
 @ApiTags("albums")
 @Controller("albums")
@@ -51,6 +57,13 @@ export class AlbumsPublicController {
     @Headers("accept-language") header?: string,
   ) {
     return this.albums.categories(resolveLocale(query.lang, header));
+  }
+  @Get("home")
+  home(
+    @Query() query: AlbumsLocaleDto,
+    @Headers("accept-language") header?: string,
+  ) {
+    return this.albums.home(resolveLocale(query.lang, header));
   }
   @Get("categories/:slug")
   category(
@@ -99,6 +112,17 @@ export class ModelsPublicController {
   constructor(
     @Inject(AlbumsPublicService) private readonly albums: AlbumsPublicService,
   ) {}
+  @Get("page")
+  page(
+    @Query() query: ModelsPageQueryDto,
+    @Headers("accept-language") header?: string,
+  ) {
+    return this.albums.modelsPage({
+      ...query,
+      limit: query.limit ?? 24,
+      lang: resolveLocale(query.lang, header),
+    });
+  }
   @Get(":slug/items")
   items(
     @Param("slug") slug: string,
