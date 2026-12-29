@@ -898,7 +898,8 @@ export function AdminAlbumEditor() {
         }}
       >
         <DialogContent
-          className="h-[90dvh] max-w-6xl overflow-hidden p-2"
+          style={{ width: "min(calc(100vw - 1rem), 90rem)", maxWidth: "none" }}
+          className="h-[90dvh] overflow-hidden p-2"
           showCloseButton={false}
         >
           <TelegramBrowser

@@ -479,7 +479,8 @@ export function AdminAlbumsPage() {
       )}
       <Dialog open={telegramOpen} onOpenChange={setTelegramOpen}>
         <DialogContent
-          className="flex h-[90dvh] max-w-6xl flex-col overflow-hidden p-3"
+          style={{ width: "min(calc(100vw - 1rem), 90rem)", maxWidth: "none" }}
+          className="flex h-[90dvh] flex-col overflow-hidden p-3"
           showCloseButton={false}
         >
           <DialogHeader>
