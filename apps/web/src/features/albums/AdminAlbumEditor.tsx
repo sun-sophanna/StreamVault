@@ -232,7 +232,7 @@ function DestinationPicker({
       </div>
       {selectedChat?.isForum && (
         <select
-          className="h-10 w-full rounded-xl border border-input bg-background px-3"
+          className="sv-native-select h-10 w-full rounded-xl border border-input bg-background"
           value={value.topicId ?? ""}
           onChange={(event) =>
             onChange({ ...value, topicId: Number(event.target.value) || null })
@@ -439,7 +439,7 @@ export function AdminAlbumEditor() {
                 <select
                   id="album-model"
                   required
-                  className="h-10 w-full rounded-xl border border-input bg-background px-3"
+                  className="sv-native-select h-10 w-full rounded-xl border border-input bg-background"
                   value={form.modelId}
                   onChange={(e) =>
                     setForm({ ...form, modelId: e.target.value })
@@ -538,7 +538,7 @@ export function AdminAlbumEditor() {
               <div className="space-y-2">
                 <Label>{t("rating")}</Label>
                 <select
-                  className="h-10 w-full rounded-xl border border-input bg-background px-3"
+                  className="sv-native-select h-10 w-full rounded-xl border border-input bg-background"
                   value={form.rating}
                   onChange={(e) =>
                     setForm({
@@ -554,7 +554,7 @@ export function AdminAlbumEditor() {
               <div className="space-y-2">
                 <Label>{t("status")}</Label>
                 <select
-                  className="h-10 w-full rounded-xl border border-input bg-background px-3"
+                  className="sv-native-select h-10 w-full rounded-xl border border-input bg-background"
                   value={form.status}
                   onChange={(e) =>
                     setForm({

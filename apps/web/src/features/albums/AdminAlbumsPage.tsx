@@ -164,7 +164,7 @@ function TaxonomyEditor({
           <div className="space-y-2">
             <Label>{t("status")}</Label>
             <select
-              className="h-10 w-full rounded-xl border border-input bg-background px-3"
+              className="sv-native-select h-10 w-full rounded-xl border border-input bg-background"
               value={status}
               onChange={(e) =>
                 setStatus(e.target.value as "draft" | "published")
@@ -315,7 +315,7 @@ export function AdminAlbumsPage() {
                 />
               </div>
               <select
-                className="h-10 rounded-xl border border-input bg-background px-3"
+                className="sv-native-select h-10 rounded-xl border border-input bg-background"
                 value={status}
                 onChange={(e) => {
                   setStatus(e.target.value);
@@ -486,7 +486,7 @@ export function AdminAlbumsPage() {
             <DialogTitle>{t("createFromTelegram")}</DialogTitle>
           </DialogHeader>
           <select
-            className="h-10 shrink-0 rounded-xl border border-input bg-background px-3"
+            className="sv-native-select h-10 shrink-0 rounded-xl border border-input bg-background"
             value={telegramModelId}
             onChange={(event) => setTelegramModelId(event.target.value)}
             aria-label={t("model")}
