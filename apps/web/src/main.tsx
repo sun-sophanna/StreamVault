@@ -77,6 +77,11 @@ const CollectionsPage = React.lazy(async () => ({
 }));
 const AdminAlbumsPage = React.lazy(async () => ({ default: (await import("./features/albums/AdminAlbumsPage")).AdminAlbumsPage }));
 const AdminAlbumEditor = React.lazy(async () => ({ default: (await import("./features/albums/AdminAlbumEditor")).AdminAlbumEditor }));
+const AlbumsHomePage = React.lazy(async () => ({ default: (await import("./features/albums/PublicAlbumsPages")).AlbumsHomePage }));
+const AlbumsModelsPage = React.lazy(async () => ({ default: (await import("./features/albums/PublicAlbumsPages")).AlbumsModelsPage }));
+const AlbumsModelPage = React.lazy(async () => ({ default: (await import("./features/albums/PublicAlbumsPages")).AlbumsModelPage }));
+const AlbumsCategoryPage = React.lazy(async () => ({ default: (await import("./features/albums/PublicAlbumsPages")).AlbumsCategoryPage }));
+const AlbumDetailPage = React.lazy(async () => ({ default: (await import("./features/albums/PublicAlbumsPages")).AlbumDetailPage }));
 const ImportPage = React.lazy(async () => ({
   default: (await import("./features/import/ImportPage")).ImportPage,
 }));
@@ -224,6 +229,11 @@ async function renderApp(): Promise<void> {
                       }
                     />
                     <Route path="feed" element={<React.Suspense fallback={<PublicRouteLoading />}><TimelinePage /></React.Suspense>} />
+                    <Route path="albums" element={<React.Suspense fallback={<PublicRouteLoading />}><AlbumsHomePage /></React.Suspense>} />
+                    <Route path="models" element={<React.Suspense fallback={<PublicRouteLoading />}><AlbumsModelsPage /></React.Suspense>} />
+                    <Route path="model/:slug" element={<React.Suspense fallback={<PublicRouteLoading />}><AlbumsModelPage /></React.Suspense>} />
+                    <Route path="album/:slug" element={<React.Suspense fallback={<PublicRouteLoading />}><AlbumDetailPage /></React.Suspense>} />
+                    <Route path="category/:slug" element={<React.Suspense fallback={<PublicRouteLoading />}><AlbumsCategoryPage /></React.Suspense>} />
                     <Route
                       path="search"
                       element={

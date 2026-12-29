@@ -170,6 +170,52 @@ function videoMessage(id: number): Api.Message {
   });
 }
 
+test("album uploads target the selected forum topic and preserve original quality", async () => {
+  const chat = new Api.Channel({
+    id: bigInt(123),
+    accessHash: bigInt(1),
+    title: "Forum",
+    forum: true,
+  } as ConstructorParameters<typeof Api.Channel>[0]);
+  let destination: unknown;
+  let options: Record<string, unknown> | undefined;
+  const client = {
+    getEntity: async () => chat,
+    sendFile: async (entity: unknown, value: Record<string, unknown>) => {
+      destination = entity;
+      options = value;
+      return videoMessage(99);
+    },
+  };
+  const telegram = {
+    getMtprotoClient: async () => client,
+    retry: async <T>(operation: () => Promise<T>) => operation(),
+  } as unknown as TelegramService;
+  const channel = { id: "source", telegramChannelId: "123" } as TelegramChannel;
+  const service = new TelegramImportService(
+    telegram,
+    {} as MediaIndexService,
+    {
+      findOneBy: async () => channel,
+    } as unknown as Repository<TelegramChannel>,
+    {} as Repository<Folder>,
+  );
+  const result = await service.uploadToChat(
+    "123",
+    "/tmp/example.mp4",
+    "example.mp4",
+    123,
+    true,
+    7,
+  );
+  assert.equal(destination, chat);
+  assert.equal(options?.forceDocument, true);
+  assert.equal(options?.replyTo, 7);
+  assert.equal(options?.topMsgId, 7);
+  assert.equal(result.messageId, 99);
+  assert.equal(result.channel.id, "source");
+});
+
 test("MTProto scan reports media without saving and import jobs copy or reference it", async () => {
   const source = new Api.Chat({
     id: bigInt(100),
@@ -235,7 +281,10 @@ test("MTProto scan reports media without saving and import jobs copy or referenc
     telegram,
     imports,
     index,
-    { register: async () => undefined, track: async () => undefined } as unknown as JobTrackerService,
+    {
+      register: async () => undefined,
+      track: async () => undefined,
+    } as unknown as JobTrackerService,
   );
   const progress: unknown[] = [];
   const makeJob = (mode: ImportMode) =>

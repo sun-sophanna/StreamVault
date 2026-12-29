@@ -11,6 +11,7 @@ const namespaces = [
   "account",
   "telegramBrowser",
   "feed",
+  "albums",
 ];
 const root = join(import.meta.dirname, "../apps/web/src/locales");
 let errors = 0;

@@ -396,17 +396,35 @@ export function TelegramBrowser({
   onClose,
   standalone = false,
   onAdded,
+  rememberLastChat = false,
+  onCreateAlbum,
 }: {
   onClose?: () => void;
   standalone?: boolean;
   onAdded?: (fileIds: string[]) => void;
+  rememberLastChat?: boolean;
+  onCreateAlbum?: (fileIds: string[], title: string) => void;
 }) {
   const { t, i18n } = useTranslation("telegramBrowser");
   const navigate = useNavigate();
   const [folderId, setFolderId] = useState("all");
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
-  const [chat, setChat] = useState<TelegramChat | null>(null);
+  const [chat, setChat] = useState<TelegramChat | null>(() => {
+    if (!rememberLastChat) return null;
+    try {
+      const saved = JSON.parse(
+        localStorage.getItem("albums.lastBrowserChat") ?? "null",
+      ) as TelegramChat | null;
+      return saved &&
+        typeof saved.id === "string" &&
+        typeof saved.title === "string"
+        ? saved
+        : null;
+    } catch {
+      return null;
+    }
+  });
   const [topicId, setTopicId] = useState<number | null>(null);
   const [topicSheetOpen, setTopicSheetOpen] = useState(false);
   const [type, setType] = useState<"all" | "photo" | "video">("all");
@@ -458,6 +476,8 @@ export function TelegramBrowser({
   );
   const chooseChat = (value: TelegramChat) => {
     setChat(value);
+    if (rememberLastChat)
+      localStorage.setItem("albums.lastBrowserChat", JSON.stringify(value));
     setTopicId(value.isForum ? 1 : null);
     setTopicSheetOpen(false);
     setType("all");
@@ -502,7 +522,9 @@ export function TelegramBrowser({
         mode,
         folderId: destination === "root" ? null : destination,
       });
-      onAdded?.(result.results.flatMap((item) => item.fileId ? [item.fileId] : []));
+      onAdded?.(
+        result.results.flatMap((item) => (item.fileId ? [item.fileId] : [])),
+      );
       const count = (status: string) =>
         result.results.filter((item) => item.status === status).length;
       toast.success(
@@ -939,6 +961,42 @@ export function TelegramBrowser({
                                 {t("selectAllAlbum")}
                               </Button>
                             )}
+                            {onCreateAlbum && entry.type === "album" && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="mb-2"
+                                onClick={() => {
+                                  void add
+                                    .mutateAsync({
+                                      items: entry.items.map(
+                                        ({ chatId, messageId }) => ({
+                                          chatId,
+                                          messageId,
+                                        }),
+                                      ),
+                                      mode: "reference",
+                                      folderId: null,
+                                    })
+                                    .then((result) => {
+                                      const ids = result.results.flatMap(
+                                        (row) =>
+                                          row.fileId ? [row.fileId] : [],
+                                      );
+                                      if (ids.length)
+                                        onCreateAlbum(
+                                          ids,
+                                          entry.items[0]?.caption.split(
+                                            "\n",
+                                          )[0] ?? "",
+                                        );
+                                    })
+                                    .catch(() => toast.error(t("error")));
+                                }}
+                              >
+                                {t("createAlbum")}
+                              </Button>
+                            )}
                             <div
                               className={`grid overflow-hidden rounded-lg bg-muted gap-1 ${entryItems(entry).length === 1 ? "grid-cols-1" : "grid-cols-2"}`}
                             >
@@ -974,7 +1032,10 @@ export function TelegramBrowser({
                                     alt=""
                                     loading="lazy"
                                     decoding="async"
-                                    onError={(event) => { event.currentTarget.style.display = "none"; }}
+                                    onError={(event) => {
+                                      event.currentTarget.style.display =
+                                        "none";
+                                    }}
                                     className="absolute inset-0 size-full object-cover transition-transform duration-300 group-hover:scale-105"
                                   />
                                   <span className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-1 bg-gradient-to-t from-black/75 to-transparent p-2 text-xs text-white">

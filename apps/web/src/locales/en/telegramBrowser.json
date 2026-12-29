@@ -29,6 +29,7 @@
   "select": "Select",
   "doneSelecting": "Done",
   "selectAllAlbum": "Select all in album",
+  "createAlbum": "Create album from this Telegram album",
   "selectedCount": "{{count}} selected",
   "inLibrary": "In library",
   "openViewer": "Open media viewer",

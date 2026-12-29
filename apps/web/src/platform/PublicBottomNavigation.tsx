@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Home, Search, Bookmark, UserRound, Clapperboard } from "lucide-react";
+import { Home, Search, Bookmark, UserRound, Clapperboard, Images } from "lucide-react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { usePlatform } from ".";
@@ -10,7 +10,7 @@ export function PublicBottomNavigation() {
   const location = useLocation();
   const navigate = useNavigate();
   const { t } = useTranslation("common");
-  const feed = useSiteSettings().feed;
+  const { feed, albums } = useSiteSettings();
   useEffect(() => {
     if (!platform.isMiniApp || location.pathname === "/") { platform.backButton.hide(); return; }
     const off = platform.backButton.show(() => { if (Number(window.history.state?.idx) > 0) void navigate(-1); else void navigate("/"); });
@@ -24,14 +24,16 @@ export function PublicBottomNavigation() {
   const tabs = [
     { to: "/", label: t("nav.home"), icon: Home },
     ...(feed.enabled && feed.showInMenu ? [{ to: "/feed", label: t("nav.feed"), icon: Clapperboard }] : []),
+    ...(albums.enabled && albums.showInMenu ? [{ to: "/albums", label: t("nav.albums"), icon: Images }] : []),
     { to: "/search", label: t("nav.search"), icon: Search },
-    { to: "/my-list", label: t("nav.myList"), icon: Bookmark },
+    ...(!albums.enabled ? [{ to: "/my-list", label: t("nav.myList"), icon: Bookmark }] : []),
     { to: "/account", label: t("nav.profile"), icon: UserRound },
   ];
-  return <nav aria-label={t("nav.main")} className={`sv-bottom-nav ${feed.enabled && feed.showInMenu ? "grid-cols-5" : "grid-cols-4"}`}>
+  return <nav aria-label={t("nav.main")} className="sv-bottom-nav" style={{ gridTemplateColumns: `repeat(${tabs.length},minmax(0,1fr))` }}>
     {tabs.map(({ to, label, icon: Icon }) => <NavLink key={to} to={to} end={to === "/"} onClick={() => platform.haptic("selection")} className={({ isActive }) => {
       const browsing = to === "/search" && /^\/(movies|series|new|genre)(\/|$)/.test(location.pathname);
-      return `sv-bottom-tab ${isActive || browsing ? "sv-bottom-tab-active" : ""}`;
+      const albumPage = to === "/albums" && /^\/(album|model|models|category)(\/|$)/.test(location.pathname);
+      return `sv-bottom-tab ${isActive || browsing || albumPage ? "sv-bottom-tab-active" : ""}`;
     }}>
       <Icon className="size-5 shrink-0" aria-hidden="true" /><span className="max-w-full truncate">{label}</span>
     </NavLink>)}

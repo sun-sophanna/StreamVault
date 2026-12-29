@@ -17,7 +17,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 
 export function Navbar() {
   const { t, i18n } = useTranslation("common");
-  const { branding, feed } = useSiteSettings();
+  const { branding, feed, albums } = useSiteSettings();
   const { resolved } = useTheme();
   const { user, status, logout } = useAuth();
   const navigate = useNavigate();
@@ -36,6 +36,7 @@ export function Navbar() {
     { to: "/series", label: t("nav.series") },
     { to: "/new", label: t("nav.new") },
     ...(feed.enabled && feed.showInMenu ? [{ to: "/feed", label: t("nav.feed") }] : []),
+    ...(albums.enabled && albums.showInMenu ? [{ to: "/albums", label: t("nav.albums") }] : []),
   ];
   const browseLinks = links.filter((link) => ["/movies", "/series", "/new"].includes(link.to));
   const randomTitle = () => {
@@ -89,6 +90,8 @@ export function Navbar() {
         <nav aria-label={t("nav.main")} className="flex flex-col gap-1">
           {browseLinks.map((link) => <NavLink key={link.to} to={link.to} end={link.end} onClick={() => setDrawerOpen(false)} className={({ isActive }) =>
             `sv-nav-link ${isActive ? "sv-nav-active" : ""}`}>{link.label}</NavLink>)}
+          {albums.enabled && albums.showInMenu && <Link to="/albums" className="sv-nav-link" onClick={() => setDrawerOpen(false)}>{t("nav.albums")}</Link>}
+          <Link to="/my-list" className="sv-nav-link" onClick={() => setDrawerOpen(false)}>{t("nav.myList")}</Link>
           <GenresMenu mobile onNavigate={() => setDrawerOpen(false)} />
           <button type="button" className="sv-nav-link text-left" onClick={() => { setDrawerOpen(false); randomTitle(); }}>{t("nav.random")}</button>
           {status === "anonymous" && <Link to="/login" className="sv-nav-link">{t("nav.login")}</Link>}

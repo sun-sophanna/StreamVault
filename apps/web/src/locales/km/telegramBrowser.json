@@ -29,6 +29,7 @@
   "select": "ជ្រើស",
   "doneSelecting": "រួចរាល់",
   "selectAllAlbum": "ជ្រើសទាំងអស់ក្នុងអាល់ប៊ុម",
+  "createAlbum": "បង្កើតអាល់ប៊ុមពីអាល់ប៊ុម Telegram នេះ",
   "selectedCount": "បានជ្រើស {{count}}",
   "inLibrary": "នៅក្នុងបណ្ណាល័យ",
   "openViewer": "បើកកម្មវិធីមើលមេឌៀ",
