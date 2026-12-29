@@ -404,7 +404,7 @@ export function AdminAlbumEditor() {
     save.mutate();
   };
   return (
-    <div className="mx-auto max-w-7xl space-y-5 p-4 sm:p-6">
+    <div className="w-full space-y-5">
       <Link
         to="/admin/albums"
         className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"

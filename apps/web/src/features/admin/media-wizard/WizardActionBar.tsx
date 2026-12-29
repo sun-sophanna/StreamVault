@@ -7,7 +7,7 @@ export function WizardActionBar({ draft }: { draft: MediaDraft }) {
   const status = draft.status === "saved" && draft.savedAt
     ? t("wizard.flow.savedAt", { time: new Intl.DateTimeFormat(i18n.language, { hour: "2-digit", minute: "2-digit" }).format(draft.savedAt) })
     : t(`wizard.flow.saveStatus.${draft.status}`);
-  return <div data-testid="wizard-action-bar" className="sticky bottom-0 z-20 -mx-4 border-t bg-background/95 px-4 py-3 shadow-[0_-8px_24px_-18px_rgba(0,0,0,.4)] backdrop-blur sm:-mx-6 sm:px-6">
+  return <div data-testid="wizard-action-bar" className="sticky bottom-0 z-20 -mx-3 border-t bg-background/95 px-3 py-3 shadow-[0_-8px_24px_-18px_rgba(0,0,0,.4)] backdrop-blur sm:-mx-4 sm:px-4 lg:-mx-6 lg:px-6">
     <div className="mx-auto grid max-w-7xl grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap">
       <Button type="button" variant="outline" className="h-auto min-h-10 min-w-0 whitespace-normal py-2 text-center leading-snug sm:w-auto" disabled={draft.step === 0} onClick={() => void draft.goToStep(draft.step - 1)}>{t("wizard.previous")}</Button>
       <Button type="button" variant="outline" className="h-auto min-h-10 min-w-0 whitespace-normal py-2 text-center leading-snug sm:w-auto" disabled={draft.step === 5 || !draft.videoCount} onClick={() => void draft.goToStep(draft.step + 1, true)}>{t("wizard.next")}</Button>

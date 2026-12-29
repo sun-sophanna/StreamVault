@@ -472,7 +472,7 @@ function AdminChrome({ children }: { children: ReactNode }) {
             </DropdownMenuContent>
           </DropdownMenu>
         </header>
-        <div className="mx-auto w-full max-w-[90rem] min-w-0 flex-1 px-4 py-6 leading-[1.7] sm:px-6 lg:px-10">
+        <div className="mx-auto w-full max-w-[90rem] min-w-0 flex-1 px-3 py-4 leading-[1.7] sm:px-4 lg:px-6">
           {children}
         </div>
       </SidebarInset>
