@@ -23,8 +23,9 @@ Environment variable templates belong in `.env.example` files; secrets must not 
 ## Getting started
 
 Install dependencies with `pnpm install`. Copy `apps/api/.env.example` to
-`apps/api/.env` and `apps/web/.env.example` to `apps/web/.env`. Start
-PostgreSQL and Redis with `docker compose up -d`, then run `pnpm dev`.
+`apps/api/.env` and `apps/web/.env.example` to `apps/web/.env`. Set the API's
+hosted PostgreSQL URL, start Redis with `docker compose up -d`, then run
+`pnpm dev`.
 The API serves `GET /health` on port 3000 and Vite serves the website on
 port 5173.
 
@@ -33,14 +34,16 @@ repository root.
 
 ## API database and authentication
 
-Set the API variables in `apps/api/.env` using its example file. Use distinct,
-random values of at least 32 characters for the access and refresh JWT secrets.
-The JWT TTL values are durations in seconds. Run
-`pnpm --filter api migration:run` before starting the API. For later schema
-changes, generate a migration with
-`pnpm --filter api migration:generate src/database/migrations/Name`, then
-review and run it. Use `pnpm --filter api migration:revert` to undo the last
-migration.
+Set `DATABASE_URL` in `apps/api/.env` to the hosted PostgreSQL connection. If
+the provider supplies a direct connection separately from its pooler, set
+`DATABASE_MIGRATION_URL` to the direct connection for TypeORM migrations. The
+development Compose file runs Redis only. Use distinct, random values of at
+least 32 characters for the access and refresh JWT secrets. The JWT TTL values
+are durations in seconds. Run `pnpm --filter @streamvault/api migration:run`
+before starting the API. For later schema changes, generate a migration with
+`pnpm --filter @streamvault/api migration:generate src/database/migrations/Name`, then
+review and run it. Use `pnpm --filter @streamvault/api migration:revert` to undo
+the last migration.
 
 The API provides registration, login, refresh, logout, and current-user
 endpoints under `/auth`. The first registered account becomes an admin;

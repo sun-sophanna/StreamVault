@@ -47,6 +47,9 @@ import { AlbumsModule } from "./albums/albums.module";
         DATABASE_URL: Joi.string()
           .uri({ scheme: ["postgres", "postgresql"] })
           .required(),
+        DATABASE_MIGRATION_URL: Joi.string()
+          .uri({ scheme: ["postgres", "postgresql"] })
+          .optional(),
         REDIS_URL: Joi.string()
           .uri({ scheme: ["redis", "rediss"] })
           .required(),
