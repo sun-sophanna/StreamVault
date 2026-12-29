@@ -88,7 +88,7 @@ export function VideoStep({ draft }: { draft: MediaDraft }) {
     {draft.draftId && draft.detail.data?.type === MediaType.Series && <SeasonManager mediaId={draft.draftId} isPublished={draft.detail.data.isPublished} />}
     {draft.prefill.data?.status === "pending" && <p className="text-sm text-muted-foreground">{t("wizard.flow.processingMetadata")}</p>}
     {draft.blocked.includes("video") && <p role="alert" className="text-sm text-destructive">{t("wizard.flow.needVideo")}</p>}
-    <Dialog open={telegramOpen} onOpenChange={setTelegramOpen}><DialogContent style={{ width: "min(calc(100vw - 1rem), 90rem)", maxWidth: "none" }} className="h-[85vh] overflow-hidden p-0"><DialogHeader className="sr-only"><DialogTitle>{t("wizard.flow.telegramSource")}</DialogTitle></DialogHeader>
+    <Dialog open={telegramOpen} onOpenChange={setTelegramOpen}><DialogContent style={{ width: "min(calc(100vw - 1rem), 90rem)", maxWidth: "none" }} className="h-[85vh] overflow-hidden p-0" showCloseButton={false}><DialogHeader className="sr-only"><DialogTitle>{t("wizard.flow.telegramSource")}</DialogTitle></DialogHeader>
       <TelegramBrowser onClose={() => setTelegramOpen(false)} onAdded={(ids) => { for (const id of ids) void filesApi.file(id).then((file) => { if (file.mime.startsWith("video/")) void draft.chooseVideo(file); }); setTelegramOpen(false); }} /></DialogContent></Dialog>
   </section>;
 }

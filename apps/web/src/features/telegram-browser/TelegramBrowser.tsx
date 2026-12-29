@@ -19,6 +19,7 @@ import {
   MessagesSquare,
   Play,
   Search,
+  X,
 } from "lucide-react";
 import { MediaPlayer, MediaProvider } from "@vidstack/react";
 import {
@@ -398,12 +399,14 @@ export function TelegramBrowser({
   onAdded,
   rememberLastChat = false,
   onCreateAlbum,
+  showCloseButton = true,
 }: {
   onClose?: () => void;
   standalone?: boolean;
   onAdded?: (fileIds: string[]) => void;
   rememberLastChat?: boolean;
   onCreateAlbum?: (fileIds: string[], title: string) => void;
+  showCloseButton?: boolean;
 }) {
   const { t, i18n } = useTranslation("telegramBrowser");
   const navigate = useNavigate();
@@ -605,6 +608,18 @@ export function TelegramBrowser({
             >
               <ExternalLink className="size-4" />{" "}
               <span className="hidden sm:inline">{t("openPage")}</span>
+            </Button>
+          )}
+          {!standalone && onClose && showCloseButton && (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="shrink-0"
+              aria-label={t("close")}
+              title={t("close")}
+              onClick={onClose}
+            >
+              <X className="size-4" />
             </Button>
           )}
           {standalone && (

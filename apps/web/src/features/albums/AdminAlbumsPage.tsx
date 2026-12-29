@@ -483,8 +483,16 @@ export function AdminAlbumsPage() {
           className="flex h-[90dvh] flex-col overflow-hidden p-3"
           showCloseButton={false}
         >
-          <DialogHeader>
+          <DialogHeader className="flex-row items-center justify-between gap-3">
             <DialogTitle>{t("createFromTelegram")}</DialogTitle>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setTelegramOpen(false)}
+            >
+              {t("close")}
+            </Button>
           </DialogHeader>
           <select
             className="sv-native-select h-10 shrink-0 rounded-xl border border-input bg-background"
@@ -518,6 +526,7 @@ export function AdminAlbumsPage() {
             >
               <TelegramBrowser
                 rememberLastChat
+                showCloseButton={false}
                 onClose={() => setTelegramOpen(false)}
                 onCreateAlbum={(ids, title) =>
                   createFromTelegram.mutate({ ids, title })

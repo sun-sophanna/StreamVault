@@ -607,6 +607,7 @@ export function LibraryPage() {
                 }}
                 className="overflow-hidden p-2"
                 aria-describedby={undefined}
+                showCloseButton={false}
               >
                 <DialogTitle className="sr-only">
                   {t("title", { ns: "telegramBrowser" })}
