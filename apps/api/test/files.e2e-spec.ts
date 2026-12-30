@@ -16,6 +16,7 @@ import { TelegramService } from "../src/telegram/telegram.service";
 import { FileEntity } from "../src/files/file.entity";
 import { User } from "../src/users/user.entity";
 import sharp from "sharp";
+import { disposableDatabaseUrl } from "./disposable-database";
 
 let app: INestApplication;
 let adminDatabase: DataSource;
@@ -26,10 +27,7 @@ const uploaded: Buffer[] = [];
 const deleted: number[] = [];
 
 before(async () => {
-  const baseUrl = new URL(
-    process.env.DATABASE_URL ??
-      "postgres://streamvault:streamvault@localhost:5432/streamvault",
-  );
+  const baseUrl = disposableDatabaseUrl();
   databaseName = `streamvault_files_${randomUUID().replaceAll("-", "")}`;
   const adminUrl = new URL(baseUrl);
   adminUrl.pathname = "/postgres";

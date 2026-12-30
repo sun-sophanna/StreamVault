@@ -18,16 +18,14 @@ import { SettingsService } from "../src/settings/settings.service";
 import { User } from "../src/users/user.entity";
 import { TelegramService } from "../src/telegram/telegram.service";
 import { TelegramChannel } from "../src/telegram/telegram-channel.entity";
+import { disposableDatabaseUrl } from "./disposable-database";
 
 let app: INestApplication;
 let adminDatabase: DataSource;
 let databaseName: string;
 
 before(async () => {
-  const base = new URL(
-    process.env.DATABASE_URL ??
-      "postgres://streamvault:streamvault@localhost:5432/streamvault",
-  );
+  const base = disposableDatabaseUrl();
   databaseName = `streamvault_media_${randomUUID().replaceAll("-", "")}`;
   const adminUrl = new URL(base);
   adminUrl.pathname = "/postgres";

@@ -30,7 +30,9 @@ The API serves `GET /health` on port 3000 and Vite serves the website on
 port 5173.
 
 Run `pnpm build`, `pnpm lint`, `pnpm typecheck`, and `pnpm test` from the
-repository root.
+repository root. API tests require Docker: the test runner starts a disposable
+PostgreSQL container on a random loopback port and removes it afterward. Tests
+never use the hosted database or require a persistent local PostgreSQL server.
 
 ## API database and authentication
 

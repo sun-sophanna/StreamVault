@@ -9,16 +9,14 @@ import { DataSource } from "typeorm";
 import { configureApp } from "../src/configure-app";
 import { FileEntity } from "../src/files/file.entity";
 import { TelegramService } from "../src/telegram/telegram.service";
+import { disposableDatabaseUrl } from "./disposable-database";
 
 let app: INestApplication;
 let adminDatabase: DataSource;
 let databaseName: string;
 
 before(async () => {
-  const base = new URL(
-    process.env.DATABASE_URL ??
-      "postgres://streamvault:streamvault@localhost:5432/streamvault",
-  );
+  const base = disposableDatabaseUrl();
   databaseName = `streamvault_search_${randomUUID().replaceAll("-", "")}`;
   const adminUrl = new URL(base);
   adminUrl.pathname = "/postgres";

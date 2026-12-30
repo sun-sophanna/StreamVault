@@ -9,6 +9,7 @@ import { DataSource } from "typeorm";
 import { configureApp } from "../src/configure-app";
 import { TelegramLinkService } from "../src/telegram/telegram-link.service";
 import { EmailService } from "../src/auth/email.service";
+import { disposableDatabaseUrl } from "./disposable-database";
 
 let app: INestApplication;
 let adminDatabase: DataSource;
@@ -16,10 +17,7 @@ let databaseName: string;
 const sentLinks: Array<{ to: string; path: string; token: string }> = [];
 
 before(async () => {
-  const baseUrl = new URL(
-    process.env.DATABASE_URL ??
-      "postgres://streamvault:streamvault@localhost:5432/streamvault",
-  );
+  const baseUrl = disposableDatabaseUrl();
   databaseName = `streamvault_e2e_${randomUUID().replaceAll("-", "")}`;
   const adminUrl = new URL(baseUrl);
   adminUrl.pathname = "/postgres";
