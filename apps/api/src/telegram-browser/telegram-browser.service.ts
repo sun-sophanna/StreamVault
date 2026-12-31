@@ -25,7 +25,7 @@ import { TelegramRateLimiter } from "../telegram/telegram-rate-limiter.service";
 import { User } from "../users/user.entity";
 import { parseByteRange } from "../streaming/range";
 import { BrowserAddDto, BrowserItemDto, BrowserMediaQueryDto, ChatsQueryDto } from "./browser.dto";
-import { browserImageMime, browserImageSizes, emojiDivider, groupAlbums, matchesFolder } from "./browser-utils";
+import { browserImageMime, browserImageSizes, emojiDivider, groupAlbums, isMarkedAdvertisement, matchesFolder } from "./browser-utils";
 
 type BrowserFilter = Api.DialogFilter | Api.DialogFilterChatlist;
 interface ChatCursor { offsetDate: number; offsetId: number; offsetPeer: string }
@@ -248,9 +248,14 @@ export class TelegramBrowserService implements OnModuleDestroy {
       const filter = query.type === "photo" ? new Api.InputMessagesFilterPhotos() : query.type === "video" ? new Api.InputMessagesFilterVideo() : query.topicId ? new Api.InputMessagesFilterEmpty() : undefined;
       const messages = await this.inChat(() => client.getMessages(entity, { limit: Math.min(query.limit * 3, 100), offsetId: query.cursor ?? 0,
         filter, topMsgId: query.topicId }));
+      const adGroups = new Set(messages.flatMap((message) =>
+        message instanceof Api.Message && message.groupedId && isMarkedAdvertisement(message)
+          ? [message.groupedId.toString()]
+          : []));
       const rows: Array<Record<string, unknown> & { messageId: number; groupedId?: string | null }> = [];
       for (const message of messages) {
         if (!(message instanceof Api.Message)) continue;
+        if (isMarkedAdvertisement(message) || message.groupedId && adGroups.has(message.groupedId.toString())) continue;
         const metadata = mediaFromMessage(message);
         if (!metadata) {
           if (query.type === "all") { const emoji = emojiDivider(message); if (emoji) rows.push({ type: "divider", emoji, date: new Date(message.date * 1000).toISOString(), messageId: message.id }); }

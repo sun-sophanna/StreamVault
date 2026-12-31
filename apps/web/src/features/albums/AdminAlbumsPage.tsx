@@ -24,6 +24,7 @@ import {
 } from "../../components/ui/tabs";
 import { Textarea } from "../../components/ui/textarea";
 import { FilePicker } from "../admin/FilePicker";
+import { filesApi } from "../files/api/filesApi";
 import { TelegramBrowser } from "../telegram-browser/TelegramBrowser";
 import {
   albumsApi,
@@ -39,6 +40,57 @@ type Editor =
   | { kind: "category"; value?: AlbumCategory }
   | null;
 const emptyText = () => ({ en: "", km: "" });
+
+function TaxonomyImagePicker({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string | null;
+  onChange: (id: string | null) => void;
+}) {
+  const { t } = useTranslation("albums");
+  const [telegramOpen, setTelegramOpen] = useState(false);
+  const [error, setError] = useState(false);
+  return (
+    <div className="space-y-2">
+      <FilePicker label={label} kind="image" value={value} onChange={onChange} />
+      <Button type="button" variant="outline" size="sm" onClick={() => { setError(false); setTelegramOpen(true); }}>
+        {t("pickTelegramImage")}
+      </Button>
+      {error && <p role="alert" className="text-sm text-destructive">{t("imageOnly")}</p>}
+      <Dialog open={telegramOpen} onOpenChange={setTelegramOpen}>
+        <DialogContent
+          style={{ width: "min(calc(100vw - 1rem), 90rem)", maxWidth: "none" }}
+          className="h-[90dvh] overflow-hidden p-0"
+          showCloseButton={false}
+        >
+          <DialogHeader className="sr-only"><DialogTitle>{t("pickTelegramImage")}</DialogTitle></DialogHeader>
+          <TelegramBrowser
+            rememberLastChat
+            mediaType="photo"
+            singleSelect
+            selectLabel={t("choose")}
+            onClose={() => setTelegramOpen(false)}
+            onAdded={(ids) => {
+              const id = ids[0];
+              if (!id) return;
+              void filesApi.file(id).then((file) => {
+                if (!file.mime.startsWith("image/")) {
+                  setError(true);
+                  return;
+                }
+                onChange(id);
+                setTelegramOpen(false);
+              }).catch(() => setError(true));
+            }}
+          />
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
 
 function TaxonomyEditor({
   editor,
@@ -148,16 +200,14 @@ function TaxonomyEditor({
             ))}
           </Tabs>
           {editor.kind === "model" && (
-            <FilePicker
+            <TaxonomyImagePicker
               label={t("avatar")}
-              kind="image"
               value={avatarFileId}
               onChange={setAvatarFileId}
             />
           )}
-          <FilePicker
+          <TaxonomyImagePicker
             label={t("cover")}
-            kind="image"
             value={coverFileId}
             onChange={setCoverFileId}
           />
@@ -335,6 +385,14 @@ export function AdminAlbumsPage() {
               </select>
             </div>
             <TabsContent value="albums">
+              {albums.isError && (
+                <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
+                  <span>{t("loadError")}</span>
+                  <Button type="button" variant="outline" size="sm" onClick={() => void albums.refetch()}>
+                    {t("retry")}
+                  </Button>
+                </div>
+              )}
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
                   <thead>
@@ -383,7 +441,7 @@ export function AdminAlbumsPage() {
               {albums.isPending && (
                 <p className="p-4 text-muted-foreground">{t("loadingMore")}</p>
               )}
-              {!albums.isPending && !albums.data?.items.length && (
+              {!albums.isPending && !albums.isError && !albums.data?.items.length && (
                 <p className="p-4 text-muted-foreground">{t("empty")}</p>
               )}
               <div className="flex justify-end gap-2 pt-3">

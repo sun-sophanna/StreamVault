@@ -6,6 +6,8 @@ import { ChevronLeft, ChevronRight, Play, Search } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
   Link,
+  Navigate,
+  useLocation,
   useNavigate,
   useParams,
   useSearchParams,
@@ -19,10 +21,13 @@ import {
   DialogTitle,
 } from "../../components/ui/dialog";
 import { Skeleton } from "../../components/ui/skeleton";
+import { AlbumCollageGrid } from "../../components/media/AlbumCollageGrid";
 import { streamUrl } from "../catalog/catalogUtils";
 import { useSiteSettings } from "../settings/SiteConfigProvider";
-import { albumLayout } from "../catalog/timelineLayout";
 import { AlbumLightbox } from "./AlbumLightbox";
+import { AnimatedPhotoAlbum, type AlbumPhoto } from "./components/animated-photo-album";
+import { AlbumViewSwitcher, type AlbumView } from "./components/AlbumViewSwitcher";
+import { useAuth } from "../auth/AuthProvider";
 import type {
   PublicAlbum,
   PublicAlbumItem,
@@ -40,10 +45,10 @@ import {
 } from "../albums/hooks";
 
 const gradients = [
-  "from-violet-600 to-pink-500",
-  "from-blue-800 to-violet-600",
+  "from-violet-700 to-fuchsia-700",
+  "from-blue-800 to-violet-700",
   "from-emerald-800 to-sky-800",
-  "from-amber-800 to-rose-700",
+  "from-amber-800 to-rose-800",
 ];
 const blurCache = new Map<string, string>();
 function blurBackground(hash: string | null): string | undefined {
@@ -109,7 +114,7 @@ function Avatar({
 }) {
   return (
     <span
-      className={`grid shrink-0 place-items-center overflow-hidden rounded-full bg-gradient-to-br font-semibold text-white ${small ? "size-10 text-base" : "size-16 text-xl"} ${gradients[index % gradients.length]} ${active ? "ring-[3px] ring-primary ring-offset-2 ring-offset-background" : ""}`}
+      className={`sv-album-avatar grid shrink-0 place-items-center overflow-hidden rounded-full bg-gradient-to-br font-semibold text-white ${small ? "size-10 text-base" : "size-16 text-xl"} ${gradients[index % gradients.length]} ${active ? "ring-[3px] ring-primary ring-offset-2 ring-offset-background" : ""}`}
     >
       {src ? (
         <img
@@ -193,25 +198,14 @@ function AlbumCollage({
   blurred: boolean;
 }) {
   const count = album.photoCount + album.videoCount;
-  const layout = albumLayout(count);
-  const items = album.previewItems.slice(0, layout.visible);
-  const grid = {
-    single: "grid-cols-1 aspect-video",
-    pair: "grid-cols-2 aspect-video",
-    triple: "grid-cols-3 grid-rows-2 aspect-[16/10]",
-    quad: "grid-cols-2 grid-rows-2 aspect-[16/10]",
-    mosaic: "grid-cols-6 grid-rows-2 aspect-[16/10]",
-  }[layout.kind];
   return (
-    <div
-      className={`grid gap-[3px] overflow-hidden rounded-2xl bg-muted ${grid}`}
-    >
-      {items.map((item, index) => (
-        <span
-          key={item.id}
-          className={`relative min-w-0 overflow-hidden bg-muted bg-cover ${layout.kind === "triple" && index === 0 ? "col-span-2 row-span-2" : layout.kind === "mosaic" ? (index < 2 ? "col-span-3" : "col-span-2") : ""}`}
-          style={{ backgroundImage: blurBackground(item.blurhash) }}
-        >
+    <AlbumCollageGrid
+      items={album.previewItems}
+      totalCount={count}
+      getKey={(item) => item.id}
+      getTileStyle={(item) => ({ backgroundImage: blurBackground(item.blurhash) })}
+      renderTile={(item, index, hiddenCount) => (
+        <>
           <img
             src={
               item.thumbnailUrl
@@ -227,33 +221,33 @@ function AlbumCollage({
           {item.kind === "video" && !blurred && (
             <>
               <span className="absolute inset-0 grid place-items-center">
-                <span className="grid size-11 place-items-center rounded-full bg-black/65 text-white">
+                <span className="sv-album-media-overlay grid size-11 place-items-center rounded-full bg-black/65 text-white">
                   <Play className="ml-0.5 size-5" fill="currentColor" />
                 </span>
               </span>
               {item.durationSec && (
-                <span className="absolute bottom-2 right-2 rounded-md bg-black/70 px-1.5 py-0.5 text-xs text-white">
+                <span className="sv-album-media-overlay absolute bottom-2 right-2 rounded-md bg-black/70 px-1.5 py-0.5 text-xs text-white">
                   {Math.floor(item.durationSec / 60)}:
                   {String(Math.floor(item.durationSec % 60)).padStart(2, "0")}
                 </span>
               )}
             </>
           )}
-          {index === 4 && layout.hidden > 0 && (
-            <span className="absolute inset-0 grid place-items-center bg-black/55 text-2xl font-bold text-white">
-              +{layout.hidden}
+          {index === 4 && hiddenCount > 0 && (
+            <span className="sv-album-media-overlay absolute inset-0 grid place-items-center bg-black/55 text-2xl font-bold text-white">
+              +{hiddenCount}
             </span>
           )}
-        </span>
-      ))}
-      {!items.length && album.coverUrl && (
+        </>
+      )}
+      fallback={album.coverUrl && (
         <img
           src={streamUrl(album.coverUrl)}
           alt=""
           className={`size-full object-cover ${blurred ? "blur-2xl" : ""}`}
         />
       )}
-    </div>
+    />
   );
 }
 function AlbumCard({ album }: { album: PublicAlbum }) {
@@ -287,7 +281,7 @@ function AlbumCard({ album }: { album: PublicAlbum }) {
             small
           />
           <div className="min-w-0 flex-1">
-            <span className="line-clamp-1 text-lg font-bold leading-[1.6] group-hover:text-primary">
+            <span className="line-clamp-2 text-lg font-bold leading-[1.6] text-card-foreground group-hover:text-primary">
               {album.title}
             </span>
             <p className="text-sm leading-[1.6] text-muted-foreground">
@@ -459,6 +453,9 @@ export function AlbumsHomePage() {
 
 export function AlbumsModelPage() {
   const { slug = "" } = useParams();
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
   const lang = useLanguage();
   const { t } = useTranslation("albums");
   const model = usePublicModel(slug, lang);
@@ -471,7 +468,7 @@ export function AlbumsModelPage() {
     slug,
     tab === "videos" ? "video" : "image",
     lang,
-    tab !== "albums",
+    tab !== "albums" && !!user,
   );
   const media = modelMedia.data?.pages.flatMap((page) => page.items) ?? [];
   const albumSentinel = useLoadMore(
@@ -488,6 +485,8 @@ export function AlbumsModelPage() {
       !!modelMedia.hasNextPage &&
       !modelMedia.isFetchingNextPage,
   );
+  if (tab !== "albums" && !user)
+    return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   return (
     <main className="mx-auto max-w-[1200px] px-4 pb-28 pt-5">
       <Link
@@ -570,6 +569,10 @@ export function AlbumsModelPage() {
                 className="rounded-full"
                 variant={tab === value ? "default" : "outline"}
                 onClick={() => {
+                  if (value !== "albums" && !user) {
+                    navigate("/login", { state: { from: location.pathname } });
+                    return;
+                  }
                   setViewer(null);
                   setTab(value);
                 }}
@@ -618,7 +621,7 @@ export function AlbumsModelPage() {
                   {item.kind === "video" && (
                     <span className="absolute inset-0 grid place-items-center">
                       <Play
-                        className="size-8 rounded-full bg-black/65 p-2 text-white"
+                        className="sv-album-media-overlay size-8 rounded-full bg-black/65 p-2 text-white"
                         fill="currentColor"
                       />
                     </span>
@@ -643,7 +646,7 @@ export function AlbumsModelPage() {
               </Button>
             </div>
           )}
-          {viewer !== null && tab !== "albums" && (
+          {viewer !== null && tab !== "albums" && user && (
             <AlbumLightbox
               items={media}
               initial={viewer}
@@ -868,6 +871,8 @@ export function AlbumsCategoryPage() {
 }
 export function AlbumDetailPage() {
   const { slug = "" } = useParams();
+  const { user, status } = useAuth();
+  const location = useLocation();
   const lang = useLanguage();
   const { t } = useTranslation("albums");
   const album = usePublicAlbum(slug, lang);
@@ -876,11 +881,15 @@ export function AlbumDetailPage() {
     params.get("type") === "image" || params.get("type") === "video"
       ? params.get("type")!
       : "all";
-  const items = usePublicAlbumItems(slug, type, lang);
+  const items = usePublicAlbumItems(slug, type, lang, !!user);
   const rows = items.data?.pages.flatMap((page) => page.items) ?? [];
   const [viewer, setViewer] = useState<number | null>(null);
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
   const settings = useSiteSettings().albums;
+  const urlView = params.get("view");
+  const storedView = (() => { try { return localStorage.getItem("albums.view"); } catch { return null; } })();
+  const view: AlbumView = urlView === "grid" || urlView === "stack" ? urlView : storedView === "grid" || storedView === "stack" ? storedView : settings.defaultView ?? "grid";
+  useEffect(() => { try { localStorage.setItem("albums.view", view); } catch { /* private browsing */ } }, [view]);
   const [ageAccepted, setAgeAccepted] = useState(
     () => sessionStorage.getItem("albums.ageConfirmed") === "true",
   );
@@ -893,6 +902,24 @@ export function AlbumDetailPage() {
     if (!guarded) void items.fetchNextPage();
   }, !!items.hasNextPage && !items.isFetchingNextPage);
   const total = (album.data?.photoCount ?? 0) + (album.data?.videoCount ?? 0);
+  const stackItems: AlbumPhoto[] = rows.map((row) => ({
+    id: row.id,
+    src: streamUrl(row.kind === "video" ? (row.thumbnailUrl ?? "") : row.previewUrl),
+    thumbSrc: row.thumbnailUrl ? streamUrl(row.thumbnailUrl) : undefined,
+    previewSrc: streamUrl(row.kind === "video" ? (row.thumbnailUrl ?? "") : (row.largeUrl ?? row.previewUrl)),
+    width: row.width && row.height ? row.width : 4,
+    height: row.width && row.height ? row.height : 3,
+    alt: row.caption || album.data?.title || "",
+    blurhash: row.blurhash ?? undefined,
+    type: row.kind,
+    durationSec: row.durationSec ?? undefined,
+    videoSrc: row.kind === "video" ? streamUrl(row.previewUrl) : undefined,
+  }));
+  if (status === "loading") return <main className="mx-auto max-w-[1200px] px-4 pt-5"><Skeleton className="h-44 rounded-xl" /></main>;
+  if (!user) {
+    const from = `${location.pathname}${location.search}${location.hash}`;
+    return <Navigate to={`/login?returnTo=${encodeURIComponent(from)}`} replace state={{ from }} />;
+  }
   return (
     <main className="mx-auto max-w-[1200px] px-4 pb-28 pt-5">
       <Link
@@ -967,7 +994,8 @@ export function AlbumDetailPage() {
               )}
             </div>
           )}
-          <div className="-mx-4 mt-6 flex gap-2 overflow-x-auto px-4 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="-mx-4 mt-6 flex items-center justify-between gap-3 px-4 pb-3">
+          <div className="flex min-w-0 gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {(["all", "image", "video"] as const).map((value) => (
               <Button
                 key={value}
@@ -975,7 +1003,7 @@ export function AlbumDetailPage() {
                 variant={type === value ? "default" : "outline"}
                 onClick={() => {
                   setViewer(null);
-                  setParams(value === "all" ? {} : { type: value });
+                  setParams((old) => { const next = new URLSearchParams(old); if (value === "all") next.delete("type"); else next.set("type", value); return next; });
                 }}
               >
                 {value === "all"
@@ -986,7 +1014,18 @@ export function AlbumDetailPage() {
               </Button>
             ))}
           </div>
-          <div className="columns-2 gap-[6px] md:columns-3 xl:columns-4 2xl:columns-5">
+          <AlbumViewSwitcher value={view} onChange={(nextView) => setParams((old) => { const next = new URLSearchParams(old); next.set("view", nextView); return next; })} />
+          </div>
+          {view === "stack" ? <AnimatedPhotoAlbum
+            albumId={album.data.id}
+            title={album.data.title}
+            items={stackItems}
+            totalCount={type === "image" ? album.data.photoCount : type === "video" ? album.data.videoCount : total}
+            isLoading={items.isPending}
+            hasMore={!!items.hasNextPage && !items.isFetchingNextPage && !guarded}
+            onLoadMore={() => { if (!guarded) void items.fetchNextPage(); }}
+            className={guarded ? "pointer-events-none blur-2xl" : undefined}
+          /> : <div className="columns-2 gap-[6px] md:columns-3 xl:columns-4 2xl:columns-5">
             {rows.map((row, index) => (
               <AlbumDetailTile
                 key={row.id}
@@ -997,8 +1036,8 @@ export function AlbumDetailPage() {
                 blurred={guarded}
               />
             ))}
-          </div>
-          <div ref={sentinel} />
+          </div>}
+          {view === "grid" && <div ref={sentinel} />}
           {items.isFetchingNextPage && (
             <p className="py-5 text-center text-muted-foreground">
               {t("loadingMore")}
@@ -1073,11 +1112,11 @@ function AlbumDetailTile({
       {item.kind === "video" && !blurred && (
         <>
           <span className="absolute inset-0 grid place-items-center">
-            <span className="grid size-11 place-items-center rounded-full bg-black/65 text-white">
+            <span className="sv-album-media-overlay grid size-11 place-items-center rounded-full bg-black/65 text-white">
               <Play className="size-5" fill="currentColor" />
             </span>
           </span>
-          <span className="absolute bottom-2 right-2 rounded bg-black/75 px-1.5 py-0.5 text-xs text-white">
+          <span className="sv-album-media-overlay absolute bottom-2 right-2 rounded bg-black/75 px-1.5 py-0.5 text-xs text-white">
             {item.durationSec
               ? `${Math.floor(item.durationSec / 60)}:${String(Math.floor(item.durationSec % 60)).padStart(2, "0")}`
               : t("video")}

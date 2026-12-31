@@ -1,5 +1,4 @@
 import { useState, type FormEvent } from "react";
-import { UserRole } from "@streamvault/shared";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "./AuthProvider";
@@ -8,6 +7,7 @@ import { AuthCard } from "./AuthCard";
 import { AuthField } from "./AuthField";
 import { Button } from "../../components/ui/button";
 import { TelegramLoginWidget } from "./TelegramLoginWidget";
+import { authReturnPath } from "./authReturnPath";
 import {
   authErrorKey,
   validateEmail,
@@ -33,15 +33,12 @@ export function LoginPage() {
   const [requestError, setRequestError] = useState<AuthErrorKey | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const requestedPath = (location.state as { from?: string } | null)?.from;
-  const safePath =
-    requestedPath?.startsWith("/") && !requestedPath.startsWith("//")
-      ? requestedPath
-      : null;
+  const safePath = authReturnPath(new URLSearchParams(location.search).get("returnTo")) ?? authReturnPath(requestedPath);
 
   if (status === "authenticated" && user) {
     return (
       <Navigate
-        to={user.mustChangePassword ? "/account" : safePath ?? (user.role === UserRole.Viewer ? "/" : "/admin")}
+        to={user.mustChangePassword ? "/account" : safePath ?? "/"}
         replace
       />
     );
@@ -61,7 +58,7 @@ export function LoginPage() {
     try {
       const signedIn = await login({ email: email.trim(), password });
       navigate(
-        signedIn.mustChangePassword ? "/account" : safePath ?? (signedIn.role === UserRole.Viewer ? "/" : "/admin"),
+        signedIn.mustChangePassword ? "/account" : safePath ?? "/",
         { replace: true },
       );
     } catch (error) {
@@ -80,7 +77,7 @@ export function LoginPage() {
         <>
           {t("login.noAccount", { brand: branding.siteName })}{" "}
           <Link
-            to="/register"
+            to={safePath ? `/register?returnTo=${encodeURIComponent(safePath)}` : "/register"}
             className="sv-auth-link"
           >
             {t("login.registerLink")}

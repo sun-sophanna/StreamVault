@@ -1,5 +1,5 @@
-import { Controller, Get, Headers, Inject, Param, Query } from "@nestjs/common";
-import { ApiTags } from "@nestjs/swagger";
+import { Controller, Get, Headers, Inject, Param, Query, UseGuards } from "@nestjs/common";
+import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import { UserLocale } from "@streamvault/shared";
 import { Type } from "class-transformer";
 import {
@@ -13,6 +13,7 @@ import {
   Min,
 } from "class-validator";
 import { resolveLocale } from "../media/locale";
+import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { AlbumsPublicService } from "./albums.public.service";
 
 class AlbumsQueryDto {
@@ -85,6 +86,8 @@ export class AlbumsPublicController {
     });
   }
   @Get(":slug/items")
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
   items(
     @Param("slug") slug: string,
     @Query() query: AlbumItemsQueryDto,
@@ -124,6 +127,8 @@ export class ModelsPublicController {
     });
   }
   @Get(":slug/items")
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
   items(
     @Param("slug") slug: string,
     @Query() query: ModelItemsQueryDto,

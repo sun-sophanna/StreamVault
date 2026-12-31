@@ -12,11 +12,10 @@ import { AppShell } from "./components/AppShell";
 import { NotFoundPage } from "./components/NotFoundPage";
 import { AuthProvider } from "./features/auth/AuthProvider";
 import { ProtectedRoute } from "./features/auth/ProtectedRoute";
-import { MediaType } from "@streamvault/shared";
+import { defaultSiteSettings, MediaType } from "@streamvault/shared";
 import "./styles.css";
 import { SiteConfigProvider } from "./features/settings/SiteConfigProvider";
-import { siteConfigApi } from "./features/settings/api/siteConfigApi";
-import { siteConfigKey } from "./features/settings/api/hooks";
+import { StartupScreen } from "./features/settings/StartupScreen";
 import { applyTheme } from "./features/settings/ThemeProvider";
 import { MotionConfig } from "framer-motion";
 import { adminToastEvent } from "./features/admin/CommandPalette";
@@ -82,6 +81,7 @@ const AlbumsModelsPage = React.lazy(async () => ({ default: (await import("./fea
 const AlbumsModelPage = React.lazy(async () => ({ default: (await import("./features/albums-public/PublicAlbumsPages")).AlbumsModelPage }));
 const AlbumsCategoryPage = React.lazy(async () => ({ default: (await import("./features/albums-public/PublicAlbumsPages")).AlbumsCategoryPage }));
 const AlbumDetailPage = React.lazy(async () => ({ default: (await import("./features/albums-public/PublicAlbumsPages")).AlbumDetailPage }));
+const AlbumDemoPage = import.meta.env.DEV ? React.lazy(async () => ({ default: (await import("./features/albums-public/components/animated-photo-album/AlbumDemoPage")).AlbumDemoPage })) : null;
 const ImportPage = React.lazy(async () => ({
   default: (await import("./features/import/ImportPage")).ImportPage,
 }));
@@ -164,29 +164,16 @@ const root = document.getElementById("root");
 if (!root) {
   throw new Error("Root element is missing");
 }
+const appRoot = ReactDOM.createRoot(root);
+const savedTheme = localStorage.getItem("streamvault.theme");
+applyTheme(savedTheme === "dark" || savedTheme === "light" || savedTheme === "system" ? savedTheme : defaultSiteSettings.theme.defaultTheme, defaultSiteSettings.theme);
+appRoot.render(<StartupScreen brandName={defaultSiteSettings.branding.siteName} />);
 
 async function renderApp(): Promise<void> {
   const platform = await detectPlatform();
   platform.ready();
   platform.expand();
-  try {
-    const config = await Promise.race([
-      siteConfigApi.public(),
-      new Promise<never>((_resolve, reject) =>
-        setTimeout(() => reject(new Error("Site config timed out")), 2500),
-      ),
-    ]);
-    queryClient.setQueryData(siteConfigKey, config);
-    const saved = localStorage.getItem("streamvault.theme");
-    const mode =
-      saved === "dark" || saved === "light" || saved === "system"
-        ? saved
-        : config.groups.theme.defaultTheme;
-    applyTheme(mode, config.groups.theme);
-  } catch {
-    /* The public site uses built-in defaults when configuration is unavailable. */
-  }
-  ReactDOM.createRoot(root!).render(
+  appRoot.render(
     <React.StrictMode>
       <PlatformContext.Provider value={platform}>
       <MotionConfig reducedMotion="user">
@@ -233,6 +220,7 @@ async function renderApp(): Promise<void> {
                     <Route path="models" element={<React.Suspense fallback={<PublicRouteLoading />}><AlbumsModelsPage /></React.Suspense>} />
                     <Route path="model/:slug" element={<React.Suspense fallback={<PublicRouteLoading />}><AlbumsModelPage /></React.Suspense>} />
                     <Route path="album/:slug" element={<React.Suspense fallback={<PublicRouteLoading />}><AlbumDetailPage /></React.Suspense>} />
+                    {AlbumDemoPage && <Route path="dev/album-demo" element={<React.Suspense fallback={<PublicRouteLoading />}><AlbumDemoPage /></React.Suspense>} />}
                     <Route path="category/:slug" element={<React.Suspense fallback={<PublicRouteLoading />}><AlbumsCategoryPage /></React.Suspense>} />
                     <Route
                       path="search"

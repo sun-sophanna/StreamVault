@@ -60,6 +60,11 @@ export function emojiDivider(message: Api.Message): string | null {
   return emojiOnly.test(normalized.trim()) ? text : null;
 }
 
+const adLabel = /(?:^|\n)\s*(?:\[(?:ad|ads|sponsored|advertisement|promo)\]|(?:ad|ads|sponsored|advertisement|paid promotion|promoted post)\s*[:：-]|#(?:ad|ads|sponsored|advertisement|promo)\b|(?:ការផ្សាយពាណិជ្ជកម្ម|ផ្សាយពាណិជ្ជកម្ម)\s*[:：-]?)/iu;
+export function isMarkedAdvertisement(message: Api.Message): boolean {
+  return adLabel.test(message.message);
+}
+
 export function groupAlbums<T extends { messageId: number; groupedId?: string | null }>(items: T[]): Array<T | { type: "album"; groupedId: string; items: T[] }> {
   const groups = new Map<string, T[]>();
   for (const item of items) if (item.groupedId) groups.set(item.groupedId, [...(groups.get(item.groupedId) ?? []), item]);

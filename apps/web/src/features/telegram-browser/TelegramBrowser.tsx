@@ -30,6 +30,7 @@ import type { DefaultLayoutTranslations } from "@vidstack/react/player/layouts/d
 import "@vidstack/react/player/styles/default/theme.css";
 import "@vidstack/react/player/styles/default/layouts/video.css";
 import { Button } from "../../components/ui/button";
+import { AlbumCollageGrid } from "../../components/media/AlbumCollageGrid";
 import { Input } from "../../components/ui/input";
 import { Badge } from "../../components/ui/badge";
 import { Skeleton } from "../../components/ui/skeleton";
@@ -75,6 +76,25 @@ import type {
 const keyOf = (item: TelegramItemRef) => `${item.chatId}:${item.messageId}`;
 const entryItems = (entry: TelegramEntry): TelegramMediaItem[] =>
   entry.type === "album" ? entry.items : entry.type === "media" ? [entry] : [];
+type MediaEntry = Exclude<TelegramEntry, { type: "divider" }>;
+type MediaRow =
+  | { type: "divider"; entry: Extract<TelegramEntry, { type: "divider" }> }
+  | { type: "media"; entries: MediaEntry[] };
+function splitMediaRows(entries: TelegramEntry[]): MediaRow[] {
+  const rows: MediaRow[] = [];
+  let mediaEntries: MediaEntry[] = [];
+  for (const entry of entries) {
+    if (entry.type === "divider") {
+      if (mediaEntries.length) rows.push({ type: "media", entries: mediaEntries });
+      rows.push({ type: "divider", entry });
+      mediaEntries = [];
+    } else {
+      mediaEntries.push(entry);
+    }
+  }
+  if (mediaEntries.length) rows.push({ type: "media", entries: mediaEntries });
+  return rows;
+}
 const colors = [
   "bg-indigo-600",
   "bg-teal-600",
@@ -133,7 +153,7 @@ function ChatAvatar({
     .toUpperCase();
   return (
     <span
-      className={`${size} ${chat.isForum ? "rounded-[30%]" : "rounded-full"} ${color} relative grid shrink-0 place-items-center overflow-hidden text-sm font-semibold text-white`}
+      className={`${size} ${chat.isForum ? "rounded-[30%]" : "rounded-full"} ${color} sv-on-dark-media relative grid shrink-0 place-items-center overflow-hidden text-sm font-semibold text-white`}
     >
       {initials}
       {chat.avatarUrl && (
@@ -338,7 +358,7 @@ function Viewer({
               className="max-h-full max-w-full object-contain"
             />
           ) : playback.isPending ? (
-            <LoaderCircle className="size-8 animate-spin text-white" />
+            <LoaderCircle className="sv-on-dark-media size-8 animate-spin text-white" />
           ) : playback.data ? (
             <MediaPlayer
               key={current.messageId}
@@ -357,7 +377,7 @@ function Viewer({
               />
             </MediaPlayer>
           ) : (
-            <p className="text-white">{t("viewerError")}</p>
+            <p className="sv-on-dark-media text-white">{t("viewerError")}</p>
           )}
           {album.length > 1 && (
             <>
@@ -400,6 +420,9 @@ export function TelegramBrowser({
   rememberLastChat = false,
   onCreateAlbum,
   showCloseButton = true,
+  mediaType,
+  singleSelect = false,
+  selectLabel,
 }: {
   onClose?: () => void;
   standalone?: boolean;
@@ -407,6 +430,9 @@ export function TelegramBrowser({
   rememberLastChat?: boolean;
   onCreateAlbum?: (fileIds: string[], title: string) => void;
   showCloseButton?: boolean;
+  mediaType?: "photo" | "video";
+  singleSelect?: boolean;
+  selectLabel?: string;
 }) {
   const { t, i18n } = useTranslation("telegramBrowser");
   const navigate = useNavigate();
@@ -430,8 +456,8 @@ export function TelegramBrowser({
   });
   const [topicId, setTopicId] = useState<number | null>(null);
   const [topicSheetOpen, setTopicSheetOpen] = useState(false);
-  const [type, setType] = useState<"all" | "photo" | "video">("all");
-  const [selecting, setSelecting] = useState(false);
+  const [type, setType] = useState<"all" | "photo" | "video">(mediaType ?? "all");
+  const [selecting, setSelecting] = useState(singleSelect);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [lastIndex, setLastIndex] = useState<number | null>(null);
   const [viewer, setViewer] = useState<{
@@ -457,7 +483,17 @@ export function TelegramBrowser({
     return () => window.clearTimeout(timer);
   }, [searchInput]);
   const chatItems = chats.data?.pages.flatMap((page) => page.items) ?? [];
-  const entries = media.data?.pages.flatMap((page) => page.items) ?? [];
+  const rawEntries = media.data?.pages.flatMap((page) => page.items) ?? [];
+  const entries = mediaType
+    ? rawEntries.flatMap<TelegramEntry>((entry) => {
+        if (entry.type === "divider") return [];
+        if (entry.type === "album") {
+          const items = entry.items.filter((item) => item.kind === mediaType);
+          return items.length ? [{ ...entry, items }] : [];
+        }
+        return entry.kind === mediaType ? [entry] : [];
+      })
+    : rawEntries;
   const allItems = useMemo(
     () => entries.flatMap(entryItems).filter((item) => !item.alreadyInLibrary),
     [entries],
@@ -483,7 +519,7 @@ export function TelegramBrowser({
       localStorage.setItem("albums.lastBrowserChat", JSON.stringify(value));
     setTopicId(value.isForum ? 1 : null);
     setTopicSheetOpen(false);
-    setType("all");
+    setType(mediaType ?? "all");
     setSelected(new Set());
     setLastIndex(null);
   };
@@ -501,6 +537,7 @@ export function TelegramBrowser({
     if (index < 0) return;
     setSelected((before) => {
       const next = new Set(before);
+      if (singleSelect) return next.has(keyOf(item)) ? new Set() : new Set([keyOf(item)]);
       if (shift && lastIndex !== null) {
         for (const candidate of allItems.slice(
           Math.min(index, lastIndex),
@@ -514,7 +551,7 @@ export function TelegramBrowser({
     setLastIndex(index);
   };
   const addSelected = async () => {
-    const refs = selectedItems.map(({ chatId, messageId }) => ({
+    const refs = selectedItems.slice(0, singleSelect ? 1 : undefined).map(({ chatId, messageId }) => ({
       chatId,
       messageId,
     }));
@@ -753,7 +790,7 @@ export function TelegramBrowser({
                     >
                       <ChatAvatar chat={value} size="size-9" />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[13px] font-medium leading-[1.6]">
+                        <span className="line-clamp-2 text-[13px] font-medium leading-[1.6] wrap-break-word">
                           {value.title}
                         </span>
                         <span className="block text-xs text-muted-foreground">
@@ -837,7 +874,7 @@ export function TelegramBrowser({
                   </Button>
                   <ChatAvatar chat={chat} size="size-9" />
                   <div className="min-w-0 flex-1">
-                    <h2 className="truncate text-sm font-semibold leading-[1.6]">
+                    <h2 className="line-clamp-2 text-sm font-semibold leading-[1.6] wrap-break-word">
                       {chat.title}
                     </h2>
                     <p className="text-xs text-muted-foreground">
@@ -850,7 +887,7 @@ export function TelegramBrowser({
                       )}
                     </p>
                   </div>
-                  <Button
+                  {!singleSelect && <Button
                     variant={selecting ? "default" : "outline"}
                     size="sm"
                     onClick={() => {
@@ -859,11 +896,11 @@ export function TelegramBrowser({
                     }}
                   >
                     {t(selecting ? "doneSelecting" : "select")}
-                  </Button>
+                  </Button>}
                 </div>
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   <div className="flex gap-1 rounded-lg bg-muted p-1">
-                    {(["all", "photo", "video"] as const).map((value) => (
+                    {(mediaType ? [mediaType] : ["all", "photo", "video"] as const).map((value) => (
                       <button
                         type="button"
                         key={value}
@@ -926,30 +963,35 @@ export function TelegramBrowser({
                   />
                 ) : (
                   <div className="mx-auto grid max-w-6xl grid-cols-1 items-start gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-                    {entries.map((entry) =>
-                      entry.type === "divider" ? (
+                    {splitMediaRows(entries).map((row) =>
+                      row.type === "divider" ? (
                         <div
-                          key={`d-${entry.messageId}`}
+                          key={`d-${row.entry.messageId}`}
                           className="col-span-full flex items-center gap-3 text-sm text-muted-foreground"
                         >
                           <span className="h-px flex-1 bg-border" />
-                          <span className="text-xl">{entry.emoji}</span>
+                          <span className="text-xl">{row.entry.emoji}</span>
                           <time className="text-xs">
-                            {dateLabel(entry.date, i18n.language)}
+                            {dateLabel(row.entry.date, i18n.language)}
                           </time>
                           <span className="h-px flex-1 bg-border" />
                         </div>
                       ) : (
+                        <div
+                          key={`row-${row.entries[0]?.type === "album" ? row.entries[0].groupedId : row.entries[0]?.messageId}`}
+                          className="col-span-full grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4"
+                        >
+                        {row.entries.map((entry) => (
                         <div
                           key={
                             entry.type === "album"
                               ? `a-${entry.groupedId}`
                               : `m-${entry.messageId}`
                           }
-                          className="rounded-xl border bg-background p-2 shadow-sm"
+                          className="flex h-full flex-col rounded-xl border bg-background p-2 shadow-sm"
                         >
                           <div className="relative">
-                            {selecting && entry.type === "album" && (
+                            {selecting && !singleSelect && entry.type === "album" && (
                               <Button
                                 size="sm"
                                 variant="secondary"
@@ -1012,10 +1054,12 @@ export function TelegramBrowser({
                                 {t("createAlbum")}
                               </Button>
                             )}
-                            <div
-                              className={`grid overflow-hidden rounded-lg bg-muted gap-1 ${entryItems(entry).length === 1 ? "grid-cols-1" : "grid-cols-2"}`}
-                            >
-                              {entryItems(entry).map((item, index, album) => (
+                            <AlbumCollageGrid
+                              items={entryItems(entry)}
+                              showAll={selecting}
+                              aspectRatio={selecting ? undefined : 16 / 10}
+                              getKey={(item) => String(item.messageId)}
+                              renderTile={(item, index, hiddenCount) => (
                                 <button
                                   key={item.messageId}
                                   type="button"
@@ -1028,20 +1072,20 @@ export function TelegramBrowser({
                                   onClick={(event) =>
                                     selecting
                                       ? toggle(item, event.shiftKey)
-                                      : setViewer({ item, album })
+                                      : setViewer({ item, album: entryItems(entry) })
                                   }
                                   disabled={selecting && item.alreadyInLibrary}
-                                  className={`group relative block min-h-24 overflow-hidden bg-muted text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary ${album.length === 3 && index === 0 ? "row-span-2" : ""} ${album.length >= 5 && index === 0 ? "col-span-2" : ""}`}
-                                  style={{
-                                    aspectRatio:
-                                      album.length === 1
-                                        ? "16 / 10"
-                                        : album.length === 3 && index === 0
-                                          ? "1 / 1.5"
-                                          : "4 / 3",
-                                  }}
+                                  className="group relative block size-full min-h-0 overflow-hidden bg-muted text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
                                 >
                                   <div className="absolute inset-0 bg-gradient-to-br from-primary/20 to-muted" />
+                                  <img
+                                    src={item.thumbnailUrl}
+                                    alt=""
+                                    aria-hidden="true"
+                                    loading="lazy"
+                                    decoding="async"
+                                    className="absolute inset-0 size-full scale-110 object-cover opacity-50 blur-xl"
+                                  />
                                   <img
                                     src={item.previewUrl}
                                     alt=""
@@ -1051,9 +1095,9 @@ export function TelegramBrowser({
                                       event.currentTarget.style.display =
                                         "none";
                                     }}
-                                    className="absolute inset-0 size-full object-cover transition-transform duration-300 group-hover:scale-105"
+                                    className="absolute inset-0 size-full object-contain"
                                   />
-                                  <span className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-1 bg-gradient-to-t from-black/75 to-transparent p-2 text-xs text-white">
+                                  <span className="sv-on-dark-media absolute inset-x-0 bottom-0 flex items-end justify-between gap-1 bg-gradient-to-t from-black/75 to-transparent p-2 text-xs text-white">
                                     <span className="rounded bg-black/50 px-1.5 py-0.5">
                                       {t(item.kind)}
                                     </span>
@@ -1064,7 +1108,12 @@ export function TelegramBrowser({
                                     )}
                                   </span>
                                   {item.kind !== "photo" && (
-                                    <Play className="absolute left-1/2 top-1/2 size-10 -translate-x-1/2 -translate-y-1/2 fill-white text-white drop-shadow" />
+                                    <Play className="sv-on-dark-media absolute left-1/2 top-1/2 size-10 -translate-x-1/2 -translate-y-1/2 fill-white text-white drop-shadow" />
+                                  )}
+                                  {index === 4 && hiddenCount > 0 && (
+                                    <span className="sv-on-dark-media absolute inset-0 grid place-items-center bg-black/55 text-2xl font-bold text-white">
+                                      +{hiddenCount}
+                                    </span>
                                   )}
                                   {item.alreadyInLibrary && (
                                     <Badge className="absolute right-2 top-2">
@@ -1073,7 +1122,7 @@ export function TelegramBrowser({
                                   )}
                                   {selecting && !item.alreadyInLibrary && (
                                     <span
-                                      className={`absolute left-2 top-2 grid size-6 place-items-center rounded-md border-2 ${selected.has(keyOf(item)) ? "border-primary bg-primary text-primary-foreground" : "border-white bg-black/50 text-white"}`}
+                                      className={`absolute left-2 top-2 grid size-6 place-items-center rounded-md border-2 ${selected.has(keyOf(item)) ? "border-primary bg-primary text-primary-foreground" : "sv-on-dark-media border-white bg-black/50 text-white"}`}
                                     >
                                       {selected.has(keyOf(item)) && (
                                         <Check className="size-4" />
@@ -1081,20 +1130,20 @@ export function TelegramBrowser({
                                     </span>
                                   )}
                                 </button>
-                              ))}
-                            </div>
+                              )}
+                            />
                           </div>
-                          {entryItems(entry)[0]?.caption && (
-                            <p className="mt-2 whitespace-pre-wrap px-1 text-sm leading-relaxed">
-                              {entryItems(entry)[0]?.caption}
-                            </p>
-                          )}
-                          <time className="mt-2 block px-1 text-xs text-muted-foreground">
+                          <p className="mt-2 line-clamp-2 min-h-[3.2em] whitespace-pre-wrap px-1 text-sm leading-[1.6]">
+                            {entryItems(entry)[0]?.caption || "\u00a0"}
+                          </p>
+                          <time className="mt-auto block px-1 pt-2 text-xs text-muted-foreground">
                             {dateLabel(
                               entryItems(entry)[0]?.date ?? null,
                               i18n.language,
                             )}
                           </time>
+                        </div>
+                        ))}
                         </div>
                       ),
                     )}
@@ -1124,7 +1173,7 @@ export function TelegramBrowser({
                   <strong className="mr-auto text-sm">
                     {t("selectedCount", { count: selectedItems.length })}
                   </strong>
-                  <Button
+                  {!singleSelect && <Button
                     variant="outline"
                     size="sm"
                     onClick={() => void copyLinks()}
@@ -1132,8 +1181,8 @@ export function TelegramBrowser({
                   >
                     <Copy className="size-4" />
                     {t("copyLinks")}
-                  </Button>
-                  <Button
+                  </Button>}
+                  {!singleSelect && <Button
                     variant="outline"
                     size="sm"
                     onClick={() => void draft()}
@@ -1141,9 +1190,9 @@ export function TelegramBrowser({
                   >
                     <Film className="size-4" />
                     {t("createMovie")}
-                  </Button>
-                  <Button size="sm" onClick={() => setAddOpen(true)}>
-                    {t("addToLibrary")}
+                  </Button>}
+                  <Button size="sm" disabled={add.isPending} onClick={() => singleSelect ? void addSelected() : setAddOpen(true)}>
+                    {selectLabel ?? t("addToLibrary")}
                   </Button>
                 </div>
               )}

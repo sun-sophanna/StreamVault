@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import axios from "axios";
 import {
   authExpiredEvent,
   clearTokens,
@@ -25,6 +26,8 @@ import { useTelegramAuthMutation, useTelegramBrowserAuthMutation } from "./api/u
 interface AuthContextValue {
   user: AuthUser | null;
   status: "loading" | "authenticated" | "anonymous";
+  serverUnavailable: boolean;
+  retrySession: () => void;
   login: (input: LoginInput) => Promise<AuthUser>;
   register: (input: RegisterInput) => Promise<AuthUser>;
   loginTelegramBrowser: (data: string) => Promise<AuthUser>;
@@ -45,6 +48,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logoutMutation = useLogoutMutation();
   const telegramMutation = useTelegramAuthMutation();
   const browserTelegramMutation = useTelegramBrowserAuthMutation();
+  const authRejected = axios.isAxiosError(meQuery.error) &&
+    (meQuery.error.response?.status === 401 || meQuery.error.response?.status === 403);
 
   useEffect(() => {
     if (!platform.isMiniApp || !platform.initData || telegramStarted.current) return;
@@ -57,11 +62,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [platform, telegramMutation, queryClient]);
 
   useEffect(() => {
-    if (!hasSession || !meQuery.isError) return;
+    if (!hasSession || !authRejected) return;
     clearTokens();
     setHasSession(false);
     queryClient.removeQueries({ queryKey: meQueryKey });
-  }, [hasSession, meQuery.isError, queryClient]);
+  }, [hasSession, authRejected, queryClient]);
 
   useEffect(() => {
     const expire = () => {
@@ -82,13 +87,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
     return {
       user: hasSession ? (meQuery.data ?? null) : null,
+      serverUnavailable: hasSession && meQuery.isError && !authRejected,
+      retrySession: () => { void meQuery.refetch(); },
       status: telegramPending ? "loading" : !hasSession
-        ? telegramPending ? "loading" : "anonymous"
-        : meQuery.isPending
-          ? "loading"
-          : meQuery.data
-            ? "authenticated"
-            : "anonymous",
+        ? "anonymous"
+        : meQuery.data ? "authenticated" : "loading",
       login: async (input) => {
         const result = await loginMutation.mutateAsync(input);
         setTokens(result);
@@ -116,7 +119,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     loginMutation,
     logoutMutation,
     meQuery.data,
+    meQuery.isError,
     meQuery.isPending,
+    meQuery.refetch,
+    authRejected,
     queryClient,
     registerMutation,
     browserTelegramMutation,

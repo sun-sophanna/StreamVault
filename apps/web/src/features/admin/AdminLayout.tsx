@@ -6,6 +6,7 @@ import {
   ChevronsUpDown,
   Folder,
   Home,
+  ExternalLink,
   Import,
   ListTodo,
   LogOut,
@@ -340,6 +341,10 @@ function AdminChrome({ children }: { children: ReactNode }) {
                       <User className="size-4" />
                       {t("adminLayout.profile")}
                     </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => navigate("/")}>
+                      <ExternalLink className="size-4" />
+                      {t("adminLayout.viewWebsite")}
+                    </DropdownMenuItem>
                     {languages.enabled.length > 1 && (
                       <DropdownMenuItem onClick={toggleLanguage}>
                         <Languages className="size-4" />
@@ -387,6 +392,15 @@ function AdminChrome({ children }: { children: ReactNode }) {
               )}
             </BreadcrumbList>
           </Breadcrumb>
+          <Link
+            to="/"
+            aria-label={t("adminLayout.viewWebsite")}
+            title={t("adminLayout.viewWebsite")}
+            className="inline-flex h-9 shrink-0 items-center gap-2 rounded-lg px-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary sm:px-3"
+          >
+            <ExternalLink className="size-4" aria-hidden="true" />
+            <span className="hidden lg:inline">{t("adminLayout.viewWebsite")}</span>
+          </Link>
           <Button
             variant="outline"
             className="hidden min-w-36 justify-start text-muted-foreground sm:flex"

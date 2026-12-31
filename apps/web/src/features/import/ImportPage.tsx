@@ -10,7 +10,7 @@ import { PageHeader } from "../../components/admin/PageHeader";
 import { rememberStartedJob } from "../admin/api/startedJobs";
 import { Alert, AlertDescription } from "../../components/ui/alert";
 import { Badge } from "../../components/ui/badge";
-import { Button } from "../../components/ui/button";
+import { Button, buttonVariants } from "../../components/ui/button";
 import {
   Card,
   CardContent,
@@ -649,16 +649,12 @@ function InboxTab() {
               >
                 {t("import.move")}
               </Button>
-              <Button
-                variant="outline"
-                render={
-                  <Link
-                    to={`/admin/media/new?fileId=${encodeURIComponent(file.id)}`}
-                  />
-                }
+              <Link
+                className={buttonVariants({ variant: "outline" })}
+                to={`/admin/media/new?fileId=${encodeURIComponent(file.id)}`}
               >
                 {t("import.createMovie")}
-              </Button>
+              </Link>
               <ConfirmDialog
                 trigger={
                   <Button variant="destructive" disabled={remove.isPending}>
@@ -708,9 +704,9 @@ export function ImportPage() {
         title={t("import.title")}
         description={t("import.description")}
         actions={
-          <Button variant="outline" render={<Link to="/admin" />}>
+          <Link className={buttonVariants({ variant: "outline" })} to="/admin">
             {t("import.back")}
-          </Button>
+          </Link>
         }
       />
       <Tabs defaultValue="connect">

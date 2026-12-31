@@ -11,6 +11,7 @@ import { imageUrl } from "../catalog/catalogUtils";
 import { useSiteConfig } from "./api/hooks";
 import { ThemeProvider } from "./ThemeProvider";
 import { LayoutStyleProvider } from "./LayoutStyleProvider";
+import { StartupScreen } from "./StartupScreen";
 import { languageStorageKey } from "../../i18n";
 
 const fallback: SiteConfig = { version: 1, groups: defaultSiteSettings };
@@ -33,7 +34,7 @@ export function SiteConfigProvider({ children }: { children: ReactNode }) {
   const config = query.data ?? fallback;
   const { i18n, t } = useTranslation("common");
   const location = useLocation();
-  const { user } = useAuth();
+  const { user, status, serverUnavailable, retrySession } = useAuth();
   const language = i18n.resolvedLanguage?.startsWith("en") ? "en" : "km";
   const { branding, seo, languages, access } = config.groups;
   useEffect(() => {
@@ -87,7 +88,11 @@ export function SiteConfigProvider({ children }: { children: ReactNode }) {
     <SiteConfigContext.Provider value={config}>
       <ThemeProvider theme={config.groups.theme}>
         <LayoutStyleProvider appearance={config.groups.appearance}>
-        {maintenance ? (
+        {!query.data && (query.isPending || query.isError) ? (
+          <StartupScreen brandName={branding.siteName} offline={query.isError} onRetry={() => void query.refetch()} />
+        ) : status === "loading" ? (
+          <StartupScreen brandName={branding.siteName} offline={serverUnavailable} onRetry={serverUnavailable ? retrySession : undefined} />
+        ) : maintenance ? (
           <main className="grid min-h-screen place-items-center bg-background px-6 text-center text-foreground">
             <div>
               <h1 className="text-3xl font-semibold">{branding.siteName}</h1>

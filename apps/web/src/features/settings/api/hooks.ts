@@ -12,6 +12,8 @@ export const useSiteConfig = () =>
     queryKey: siteConfigKey,
     queryFn: siteConfigApi.public,
     staleTime: 60_000,
+    retry: false,
+    refetchInterval: (query) => query.state.status === "error" ? 5_000 : false,
   });
 export const useSettingsGroup = <G extends SiteSettingsGroup>(group: G) =>
   useQuery({

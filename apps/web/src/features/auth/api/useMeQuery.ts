@@ -9,5 +9,6 @@ export function useMeQuery(enabled: boolean) {
     queryFn: me,
     enabled,
     retry: false,
+    refetchInterval: (query) => query.state.status === "error" ? 5_000 : false,
   });
 }

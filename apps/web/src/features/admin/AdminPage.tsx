@@ -77,7 +77,7 @@ export function AdminPage() {
 
   if (dashboard.isError && !data) {
     return (
-      <main className="space-y-6">
+      <main className="sv-admin-dashboard space-y-6">
         <PageHeader
           title={t("dashboard.title")}
           description={t("dashboard.subtitle")}
@@ -100,7 +100,7 @@ export function AdminPage() {
   }
 
   return (
-    <main className="space-y-6">
+    <main className="sv-admin-dashboard space-y-6">
       <PageHeader
         title={t("dashboard.title")}
         description={t("dashboard.subtitle")}
@@ -134,7 +134,7 @@ export function AdminPage() {
       )}
       <section
         aria-label={t("dashboard.title")}
-        className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
+        className="sv-dashboard-stats grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
       >
         {dashboard.isPending ? (
           Array.from({ length: 4 }, (_, index) => (
@@ -164,7 +164,7 @@ export function AdminPage() {
           </>
         )}
       </section>
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="sv-dashboard-panels sv-dashboard-charts grid gap-4 xl:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle>{t("dashboard.playChart")}</CardTitle>
@@ -275,7 +275,7 @@ export function AdminPage() {
           </CardContent>
         </Card>
       </div>
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="sv-dashboard-panels sv-dashboard-content grid gap-4 xl:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle>{t("dashboard.topTitles")}</CardTitle>
@@ -352,7 +352,7 @@ export function AdminPage() {
           </CardContent>
         </Card>
       </div>
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="sv-dashboard-panels sv-dashboard-status grid gap-4 xl:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle>{t("dashboard.failedJobs")}</CardTitle>
