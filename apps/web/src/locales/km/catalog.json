@@ -1,0 +1,158 @@
+{
+  "hero": {
+    "featured": "មេឌៀពិសេស",
+    "previous": "ចំណងជើងពិសេសមុន",
+    "next": "ចំណងជើងពិសេសបន្ទាប់",
+    "carousel": "បញ្ជីរូបភាពរឿងពិសេស",
+    "slides": "ជ្រើសរើសរឿងពិសេស",
+    "slide": "បង្ហាញរូបភាពទី {{number}}"
+  },
+  "meta": {
+    "movie": "ភាពយន្ត",
+    "series": "ភាគបន្ត",
+    "yearUnknown": "មិនស្គាល់ឆ្នាំ"
+  },
+  "actions": {
+    "play": "ចាក់",
+    "moreInfo": "ព័ត៌មានបន្ថែម",
+    "seeAll": "មើលទាំងអស់",
+    "addMedia": "បន្ថែមមេឌៀ",
+    "loadMore": "មើលបន្ថែម",
+    "search": "ស្វែងរក",
+    "close": "បិទ",
+    "addList": "បន្ថែមទៅបញ្ជីខ្ញុំ",
+    "removeList": "ដកចេញពីបញ្ជីខ្ញុំ"
+  },
+  "rows": {
+    "trending": "កំពុងពេញនិយម",
+    "new": "ទើបបន្ថែម",
+    "collection": "បណ្ដុំ",
+    "continueWatching": "បន្តមើល",
+    "scrollBack": "រុករករូបភាពទៅក្រោយ",
+    "scrollForward": "រុករករូបភាពទៅមុខ"
+  },
+  "poster": {
+    "fallback": "គ្មានរូបភាព"
+  },
+  "progress": {
+    "percent": "បានមើល {{percent}}%"
+  },
+  "states": {
+    "error": "មានបញ្ហាក្នុងការផ្ទុកបណ្ណាល័យ។",
+    "retry": "ព្យាយាមម្តងទៀត",
+    "emptyCatalog": "រោងភាពយន្តរបស់អ្នករួចរាល់ហើយ",
+    "emptyCatalogHelp": "រឿងដែលបានផ្សព្វផ្សាយនឹងបង្ហាញនៅទីនេះ។",
+    "noMatches": "រកមិនឃើញរឿង",
+    "tryFilters": "សាកល្បងពាក្យស្វែងរក ឬតម្រងផ្សេងទៀត។",
+    "loadingMore": "កំពុងផ្ទុក…"
+  },
+  "browse": {
+    "eyebrow": "ស្វែងយល់",
+    "movies": "ភាពយន្ត",
+    "series": "ភាគបន្ត",
+    "moviesHelp": "ស្វែងរកភាពយន្តដែលអ្នកចូលចិត្តបន្ទាប់។",
+    "seriesHelp": "រឿងដែលអ្នកចង់ត្រឡប់មកមើលទៀត។",
+    "advancedSearch": "ស្វែងរករឿង",
+    "exploreGenres": "រកមើលតាមប្រភេទ",
+    "allTitles": "រឿងទាំងអស់"
+  },
+  "listing": {
+    "new": "ភាពយន្តថ្មីៗ",
+    "pageCount": "ទំព័រ {{page}} នៃ {{total}}",
+    "pagination": "រុករកទំព័រ",
+    "infinite": "រំកិលមើលបន្ត",
+    "paged": "បង្ហាញជាទំព័រ",
+    "sort": {
+      "popular": "ពេញនិយម",
+      "rating": "វាយតម្លៃខ្ពស់",
+      "newest": "ចេញថ្មី",
+      "upcoming": "នឹងចេញ"
+    }
+  },
+  "search": {
+    "eyebrow": "រកមើល",
+    "title": "ស្វែងរករឿង",
+    "description": "ស្វែងរកភាពយន្ត និងភាគបន្តក្នុងបណ្ណាល័យរបស់អ្នក។",
+    "placeholder": "ស្វែងរកតាមចំណងជើង…",
+    "label": "ស្វែងរករឿង",
+    "suggestions": "ការណែនាំ",
+    "recent": "ការស្វែងរកថ្មីៗ",
+    "clearRecent": "លុបប្រវត្តិ",
+    "trending": "ការស្វែងរកពេញនិយម",
+    "resultCount": "លទ្ធផល {{formatted}}"
+  },
+  "filters": {
+    "genre": "ប្រភេទរឿង",
+    "allGenres": "គ្រប់ប្រភេទ",
+    "type": "ប្រភេទ",
+    "allTypes": "ទាំងអស់",
+    "title": "តម្រង",
+    "clearAll": "សម្អាតទាំងអស់",
+    "q": "ស្វែងរក",
+    "yearFrom": "ពីឆ្នាំ",
+    "yearTo": "ដល់ឆ្នាំ",
+    "yearRange": "ឆ្នាំចេញផ្សាយ",
+    "from": "ពី",
+    "to": "ដល់",
+    "ratingMin": "ពិន្ទុអប្បបរមា",
+    "country": "ប្រទេស",
+    "countryHint": "លេខកូដប្រទេស ឧ. KH",
+    "language": "ភាសាដើម",
+    "languageHint": "លេខកូដភាសា ឧ. km",
+    "audioLanguage": "ភាសាសំឡេង",
+    "audioLanguageHint": "លេខកូដភាសា ឧ. en",
+    "subtitleLanguage": "ភាសាអក្សររត់",
+    "subtitleLanguageHint": "លេខកូដភាសា ឧ. en",
+    "quality": "គុណភាព",
+    "ageRating": "កម្រិតអាយុ",
+    "any": "ទាំងអស់",
+    "sort": "តម្រៀបតាម",
+    "sortOptions": {
+      "relevance": "ពាក់ព័ន្ធ",
+      "newest": "ថ្មីបំផុត",
+      "rating": "ពិន្ទុ",
+      "popular": "ពេញនិយម",
+      "title": "ចំណងជើង"
+    }
+  },
+  "detail": {
+    "share": "ចែករំលែក",
+    "breadcrumb": "ទីតាំងទំព័រ",
+    "home": "ទំព័រដើម",
+    "watchNow": "មើលឥឡូវ",
+    "released": "ឆ្នាំចេញផ្សាយ",
+    "duration": "រយៈពេល",
+    "country": "ប្រទេស",
+    "language": "ភាសា",
+    "studio": "ស្ទូឌីយោ",
+    "genres": "ប្រភេទ",
+    "cast": "តួសម្តែង",
+    "unknown": "—",
+    "episodes": "ភាគ",
+    "season": "រដូវកាល {{number}}",
+    "minutes": "{{number}} នាទី",
+    "noEpisodes": "ភាគនឹងមានឆាប់ៗនេះ។",
+    "gallery": "រូបភាពពីរឿង",
+    "openGallery": "បើកមើលរូបភាពពេញអេក្រង់",
+    "screenshot": "រូបភាពពីរឿង",
+    "galleryImage": "បង្ហាញរូបភាពទី {{number}}",
+    "castCrew": "តួសម្ដែង និងក្រុមការងារ",
+    "chooseSeason": "ជ្រើសរើសរដូវកាល",
+    "moreLikeThis": "រឿងស្រដៀងគ្នា",
+    "trailer": "មើលវីដេអូខ្លី",
+    "roles": { "actor": "តួសម្ដែង", "director": "អ្នកដឹកនាំ", "writer": "អ្នកនិពន្ធ" }
+  },
+  "list": {
+    "eyebrow": "រក្សាទុកមើលពេលក្រោយ",
+    "title": "បញ្ជីរបស់ខ្ញុំ",
+    "description": "ភាពយន្ត និងភាគបន្តដែលអ្នកចង់មើល។",
+    "signIn": "ចូលគណនីដើម្បីរក្សាទុក និងមើលរឿងដែលអ្នកចូលចិត្ត។",
+    "signInAction": "ចូលគណនី",
+    "empty": "បញ្ជីរបស់អ្នកនៅទទេ",
+    "emptyHelp": "បន្ថែមរឿងពីទំព័រព័ត៌មានរឿង ដើម្បីមើលនៅទីនេះ។"
+  },
+  "player": {
+    "title": "ឧបករណ៍ចាក់វីដេអូ",
+    "loading": "កំពុងរៀបចំវីដេអូ…"
+  }
+}

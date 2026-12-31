@@ -1,0 +1,7 @@
+{
+  "title": "Latest", "subtitle": "New movies and series, newest first", "categories": "Categories", "all": "All", "movies": "Movies", "series": "Series", "collections": "Collections",
+  "showMore": "Show more", "showLess": "Show less", "watchNow": "Watch now", "moreInfo": "More info", "copyLink": "Copy link", "copied": "Link copied", "addToList": "Add to My List", "removeFromList": "Remove from My List", "addedToList": "Added to My List", "removedFromList": "Removed from My List", "listError": "Could not update My List",
+  "today": "Today", "yesterday": "Yesterday", "thisWeek": "This week", "earlier": "Earlier",
+  "newTitles": "New titles available", "empty": "No titles here yet", "error": "Could not load titles", "retry": "Retry", "end": "You’re up to date", "loadMore": "Load more",
+  "previous": "Previous", "next": "Next", "close": "Close viewer", "closePlayer": "Close player", "photo": "Photo", "video": "Video", "fullVideo": "Full video", "trailer": "Trailer", "info": "Info", "link": "Link", "zoomIn": "Zoom in", "zoomOut": "Zoom out", "noPreview": "Preview unavailable"
+}

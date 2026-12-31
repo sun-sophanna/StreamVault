@@ -1,0 +1,56 @@
+{
+  "brand": "StreamVault",
+  "nav": {
+    "home": "ទំព័រដើម",
+    "main": "ម៉ឺនុយចម្បង",
+    "movies": "ភាពយន្ត",
+    "series": "ភាគបន្ត",
+    "new": "ថ្មីៗ",
+    "feed": "រឿងថ្មីៗ",
+    "albums": "អាល់ប៊ុម",
+    "browse": "រុករក",
+    "random": "ចៃដន្យ",
+    "myList": "បញ្ជីរបស់ខ្ញុំ",
+    "search": "ស្វែងរក",
+    "profile": "ប្រវត្តិរូប",
+    "catalog": "បណ្ណាល័យ",
+    "admin": "គ្រប់គ្រង",
+    "login": "ចូលគណនី",
+    "register": "ចាប់ផ្តើម",
+    "logout": "ចាកចេញ",
+    "openMenu": "បើកម៉ឺនុយ",
+    "closeMenu": "បិទម៉ឺនុយ"
+  },
+  "language": {
+    "label": "ភាសា",
+    "khmer": "ខ្មែរ",
+    "english": "English"
+  },
+  "datePicker": { "clear": "សម្អាតកាលបរិច្ឆេទ", "time": "ម៉ោង" },
+  "actions": {
+    "explore": "មើលបណ្ណាល័យ",
+    "backHome": "ត្រឡប់ទៅទំព័រដើម"
+  },
+  "status": {
+    "loading": "កំពុងផ្ទុក…",
+    "checking": "កំពុងពិនិត្យ…",
+    "online": "ដំណើរការ",
+    "offline": "មិនអាចភ្ជាប់បាន"
+  },
+  "errors": {
+    "notFoundTitle": "រកមិនឃើញទំព័រ",
+    "notFoundBody": "ទំព័រដែលអ្នកស្វែងរកមិនមាននៅទីនេះទេ។"
+  },
+  "footer": "ទីកន្លែងថ្មីសម្រាប់មេឌៀរបស់អ្នក។",
+  "theme": {
+    "dark": "ងងឹត",
+    "light": "ភ្លឺ",
+    "system": "តាមប្រព័ន្ធ",
+    "change": "ប្ដូររូបរាងទៅជា {{mode}}"
+  },
+  "site": {
+    "maintenance": "កំពុងថែទាំគេហទំព័រ",
+    "announcementClose": "បិទសេចក្ដីជូនដំណឹង",
+    "genres": "ប្រភេទ"
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "brand": "StreamVault",
+  "nav": {
+    "home": "Home",
+    "main": "Main navigation",
+    "movies": "Movies",
+    "series": "Series",
+    "new": "New",
+    "feed": "Feed",
+    "albums": "Albums",
+    "browse": "Browse",
+    "random": "Surprise me",
+    "myList": "My List",
+    "search": "Search",
+    "profile": "Profile",
+    "catalog": "Catalog",
+    "admin": "Admin",
+    "login": "Log in",
+    "register": "Get started",
+    "logout": "Log out",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu"
+  },
+  "language": {
+    "label": "Language",
+    "khmer": "ខ្មែរ",
+    "english": "English"
+  },
+  "datePicker": { "clear": "Clear date", "time": "Time" },
+  "actions": {
+    "explore": "Explore the library",
+    "backHome": "Back to home"
+  },
+  "status": {
+    "loading": "Loading…",
+    "checking": "Checking…",
+    "online": "Online",
+    "offline": "Offline"
+  },
+  "errors": {
+    "notFoundTitle": "Page not found",
+    "notFoundBody": "The page you requested is not here."
+  },
+  "footer": "A new home for your media.",
+  "theme": {
+    "dark": "Dark",
+    "light": "Light",
+    "system": "System",
+    "change": "Switch theme to {{mode}}"
+  },
+  "site": {
+    "maintenance": "The site is under maintenance.",
+    "announcementClose": "Dismiss announcement",
+    "genres": "Genres"
+  }
+}
