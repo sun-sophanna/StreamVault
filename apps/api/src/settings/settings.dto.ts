@@ -47,6 +47,24 @@ export class ThemeDto {
   @IsIn(["inter", "noto-sans-khmer"]) fontChoice!: string;
 }
 
+export class PopPaletteDto {
+  @IsHexColor() pink!: string;
+  @IsHexColor() cyan!: string;
+  @IsHexColor() yellow!: string;
+  @IsHexColor() lime!: string;
+  @IsHexColor() lilac!: string;
+}
+
+export class AppearanceDto {
+  @IsIn(["classic", "pop"]) layoutStyle!: string;
+  @IsBoolean() allowViewerSwitch!: boolean;
+  @IsIn(["inherit", "classic", "pop"]) miniAppStyle!: string;
+  @IsBoolean() marqueeEnabled!: boolean;
+  @ValidateNested() @Type(() => LocalizedTextDto) marqueeText!: LocalizedTextDto;
+  @ValidateNested() @Type(() => LocalizedTextDto) heroHeadline!: LocalizedTextDto;
+  @ValidateNested() @Type(() => PopPaletteDto) palette!: PopPaletteDto;
+}
+
 export class HomeSectionDto {
   @IsString() @MaxLength(80) id!: string;
   @IsIn(["hero", "genre", "collection", "trending", "new", "continue"])
@@ -179,6 +197,7 @@ export class UpdateSettingDto {
 export const groupDtoClasses = {
   branding: BrandingDto,
   theme: ThemeDto,
+  appearance: AppearanceDto,
   home: HomeDto,
   menu: MenuDto,
   seo: SeoDto,

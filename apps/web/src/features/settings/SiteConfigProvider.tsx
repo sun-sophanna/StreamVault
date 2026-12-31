@@ -10,6 +10,7 @@ import { useAuth } from "../auth/AuthProvider";
 import { imageUrl } from "../catalog/catalogUtils";
 import { useSiteConfig } from "./api/hooks";
 import { ThemeProvider } from "./ThemeProvider";
+import { LayoutStyleProvider } from "./LayoutStyleProvider";
 import { languageStorageKey } from "../../i18n";
 
 const fallback: SiteConfig = { version: 1, groups: defaultSiteSettings };
@@ -85,6 +86,7 @@ export function SiteConfigProvider({ children }: { children: ReactNode }) {
   return (
     <SiteConfigContext.Provider value={config}>
       <ThemeProvider theme={config.groups.theme}>
+        <LayoutStyleProvider appearance={config.groups.appearance}>
         {maintenance ? (
           <main className="grid min-h-screen place-items-center bg-background px-6 text-center text-foreground">
             <div>
@@ -97,6 +99,7 @@ export function SiteConfigProvider({ children }: { children: ReactNode }) {
         ) : (
           children
         )}
+        </LayoutStyleProvider>
       </ThemeProvider>
     </SiteConfigContext.Provider>
   );

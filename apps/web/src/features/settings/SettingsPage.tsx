@@ -42,7 +42,8 @@ import {
   SelectValue,
 } from "../../components/ui/select";
 
-const groups: SiteSettingsGroup[] = [
+type EditableGroup = Exclude<SiteSettingsGroup, "appearance">;
+const groups: EditableGroup[] = [
   "branding",
   "theme",
   "home",
@@ -55,7 +56,7 @@ const groups: SiteSettingsGroup[] = [
   "feed",
   "albums",
 ];
-const groupIcons: Record<SiteSettingsGroup, LucideIcon> = {
+const groupIcons: Record<EditableGroup, LucideIcon> = {
   branding: Building2,
   theme: Palette,
   home: Home,
@@ -237,7 +238,7 @@ export function SettingsPage() {
   const { t } = useTranslation("admin");
   const { user } = useAuth();
   const live = useSiteSettings();
-  const [group, setGroup] = useState<SiteSettingsGroup>("branding");
+  const [group, setGroup] = useState<EditableGroup>("branding");
   const current = useSettingsGroup(group);
   const catalogMedia = useAdminMedia();
   const update = useUpdateSettingsGroup(group);

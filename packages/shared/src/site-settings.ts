@@ -3,6 +3,7 @@ export type LocalizedText = Record<SiteLanguage, string>;
 export type SiteThemeMode = "dark" | "light" | "system";
 export type SiteCornerRadius = "small" | "medium" | "large";
 export type SiteFont = "inter" | "noto-sans-khmer";
+export type LayoutStyle = "classic" | "pop";
 export type HomeSectionType =
   "hero" | "genre" | "collection" | "trending" | "new" | "continue";
 
@@ -20,6 +21,15 @@ export interface SiteSettingsGroups {
     defaultTheme: SiteThemeMode;
     cornerRadius: SiteCornerRadius;
     fontChoice: SiteFont;
+  };
+  appearance: {
+    layoutStyle: LayoutStyle;
+    allowViewerSwitch: boolean;
+    miniAppStyle: "inherit" | LayoutStyle;
+    marqueeEnabled: boolean;
+    marqueeText: LocalizedText;
+    heroHeadline: LocalizedText;
+    palette: { pink: string; cyan: string; yellow: string; lime: string; lilac: string };
   };
   home: {
     sections: Array<{
@@ -103,6 +113,15 @@ export const defaultSiteSettings: SiteSettingsGroups = {
     defaultTheme: "dark",
     cornerRadius: "large",
     fontChoice: "inter",
+  },
+  appearance: {
+    layoutStyle: "classic",
+    allowViewerSwitch: true,
+    miniAppStyle: "inherit",
+    marqueeEnabled: false,
+    marqueeText: { km: "", en: "" },
+    heroHeadline: { km: "មើលរឿងថ្មីៗ", en: "WATCH WHAT’S NEW" },
+    palette: { pink: "#ff6b9d", cyan: "#5ce1e6", yellow: "#ffd23f", lime: "#b8f35d", lilac: "#c9a7ff" },
   },
   home: {
     sections: [
