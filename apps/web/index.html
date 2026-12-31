@@ -15,8 +15,14 @@
               ? "light"
               : "dark";
         document.documentElement.dataset.theme = mode;
+        const requested = new URLSearchParams(location.search).get("style");
+        const choice = localStorage.getItem("streamvault.layoutStyle");
+        const site = localStorage.getItem("streamvault.siteLayoutStyle");
+        document.documentElement.dataset.style =
+          [requested, choice, site].find((value) => value === "classic" || value === "pop") || "classic";
       } catch {
         document.documentElement.dataset.theme = "dark";
+        document.documentElement.dataset.style = "classic";
       }
     </script>
   </head>

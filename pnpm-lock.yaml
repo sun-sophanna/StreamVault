@@ -177,6 +177,12 @@ importers:
       '@fontsource/noto-sans-khmer':
         specifier: ^5.0.0
         version: 5.3.0
+      '@fontsource/space-grotesk':
+        specifier: ^6.0.2
+        version: 6.0.2
+      '@fontsource/space-mono':
+        specifier: ^6.0.2
+        version: 6.0.2
       '@hookform/resolvers':
         specifier: ^7.0.12
         version: 7.0.12(@standard-schema/spec@1.1.0)(ajv-formats@2.1.1(ajv@8.20.0))(ajv@8.20.0)(class-transformer@0.5.1)(class-validator@0.14.4)(joi@17.13.9)(react-hook-form@7.93.0(@types/react@19.3.3)(react@19.3.1))(valibot@1.6.0(typescript@5.9.3))(zod@4.6.7)
@@ -920,6 +926,12 @@ packages:
 
   '@fontsource/noto-sans-khmer@5.3.0':
     resolution: {integrity: sha512-gdbZkSmmMa7up92bksz5uKkjt70hCmLr9Q9B/Bxu4qYfXr+BvRLvf7NDAO4WP64coTdCcrzmHFciXirbdJEToQ==}
+
+  '@fontsource/space-grotesk@6.0.2':
+    resolution: {integrity: sha512-8gK8Ap75z//mHyxKNRoMByYel89sJ421bC9p1PDShgcqIWnrtr3PoSZOVSxVL/2OMxNBskpc5UR4D7EzWCTWgQ==}
+
+  '@fontsource/space-mono@6.0.2':
+    resolution: {integrity: sha512-63wmQIzU+ZUGCD3aqH4BzWTp+M14cUqiA79y1N6Hrylx7y6yXNXGeofo8ptSaouoaecvRHanasarbhnIznxcGg==}
 
   '@grammyjs/types@5.2.0':
     resolution: {integrity: sha512-URnzUV3rBEkEtsHz/+/na8uDJS45eD0vXGM73Ucps2nKpdVfhT4+EyYV8lDftazVRoWN2mT2hjMzMEbSPURBhA==}
@@ -5399,6 +5411,10 @@ snapshots:
   '@fontsource/inter@5.3.0': {}
 
   '@fontsource/noto-sans-khmer@5.3.0': {}
+
+  '@fontsource/space-grotesk@6.0.2': {}
+
+  '@fontsource/space-mono@6.0.2': {}
 
   '@grammyjs/types@5.2.0': {}
 

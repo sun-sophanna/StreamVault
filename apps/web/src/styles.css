@@ -4,11 +4,16 @@
 @import "@fontsource/noto-sans-khmer/khmer-400.css";
 @import "@fontsource/noto-sans-khmer/khmer-600.css";
 @import "@fontsource/noto-sans-khmer/khmer-700.css";
+@import "@fontsource/space-grotesk/latin-500.css";
+@import "@fontsource/space-grotesk/latin-700.css";
+@import "@fontsource/space-mono/latin-400.css";
+@import "@fontsource/space-mono/latin-700.css";
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is([data-theme="dark"] *));
+@custom-variant pop (&:is([data-style="pop"] *));
 
 @theme {
   --color-background: var(--sv-bg);
@@ -2551,4 +2556,90 @@ html[lang="km"] body {
   html {
     @apply font-sans;
   }
+}
+
+/* The optional Pop palette is isolated from Classic by data-style. */
+:root[data-style="pop"] {
+  --sv-pop-pink: #ff6b9d;
+  --sv-pop-cyan: #5ce1e6;
+  --sv-pop-yellow: #ffd23f;
+  --sv-pop-lime: #b8f35d;
+  --sv-pop-lilac: #c9a7ff;
+  --sv-pop-ink: #111111;
+  --sv-pop-page: #fffbea;
+  --sv-pop-panel: #ffffff;
+  --sv-pop-border-width: 3px;
+  --sv-pop-shadow: 6px 6px 0 var(--sv-pop-ink);
+  --sv-pop-shadow-small: 4px 4px 0 var(--sv-pop-ink);
+  --sv-pop-radius: 0.25rem;
+  --sv-bg: var(--sv-pop-page);
+  --sv-surface: var(--sv-pop-panel);
+  --sv-surface-raised: #fff7d8;
+  --sv-text: var(--sv-pop-ink);
+  --sv-muted: #424242;
+  --sv-border: var(--sv-pop-ink);
+  --sv-shadow-card: var(--sv-pop-shadow);
+  --sv-shadow-glass: var(--sv-pop-shadow);
+  --background: var(--sv-pop-page);
+  --foreground: var(--sv-pop-ink);
+  --card: var(--sv-pop-panel);
+  --card-foreground: var(--sv-pop-ink);
+  --popover: var(--sv-pop-panel);
+  --popover-foreground: var(--sv-pop-ink);
+  --primary: var(--sv-pop-ink);
+  --primary-foreground: #ffffff;
+  --secondary: var(--sv-pop-lime);
+  --secondary-foreground: var(--sv-pop-ink);
+  --accent: var(--sv-pop-pink);
+  --accent-foreground: var(--sv-pop-ink);
+  --muted: #fff7d8;
+  --muted-foreground: #424242;
+  --border: var(--sv-pop-ink);
+  --input: var(--sv-pop-ink);
+  --ring: var(--sv-pop-ink);
+  --radius: var(--sv-pop-radius);
+}
+
+:root[data-style="pop"][data-theme="dark"] {
+  --sv-pop-ink: #f5f0e0;
+  --sv-pop-page: #151515;
+  --sv-pop-panel: #1f1f1f;
+  --sv-surface-raised: #2a2a2a;
+  --sv-muted: #d0cbbb;
+  --background: var(--sv-pop-page);
+  --foreground: var(--sv-pop-ink);
+  --card: var(--sv-pop-panel);
+  --card-foreground: var(--sv-pop-ink);
+  --popover: var(--sv-pop-panel);
+  --popover-foreground: var(--sv-pop-ink);
+  --primary: var(--sv-pop-ink);
+  --primary-foreground: #111111;
+  --secondary: var(--sv-pop-lime);
+  --secondary-foreground: #111111;
+  --accent-foreground: #111111;
+  --muted: #2a2a2a;
+  --muted-foreground: #d0cbbb;
+}
+
+:root[data-style="pop"] body {
+  font-family: "Space Grotesk", "Noto Sans Khmer", sans-serif;
+}
+:root[data-style="pop"] h1,
+:root[data-style="pop"] h2,
+:root[data-style="pop"] h3 {
+  font-family: "Space Grotesk", "Noto Sans Khmer", sans-serif;
+  font-weight: 700;
+}
+:root[data-style="pop"] code,
+:root[data-style="pop"] kbd,
+:root[data-style="pop"] .sv-pop-mono {
+  font-family: "Space Mono", "Noto Sans Khmer", monospace;
+}
+html[lang="km"][data-style="pop"] body,
+html[lang="km"][data-style="pop"] h1,
+html[lang="km"][data-style="pop"] h2,
+html[lang="km"][data-style="pop"] h3 {
+  font-family: "Noto Sans Khmer", "Space Grotesk", sans-serif;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
 }
