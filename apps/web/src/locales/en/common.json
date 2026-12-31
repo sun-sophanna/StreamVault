@@ -1,5 +1,12 @@
 {
   "brand": "StreamVault",
+  "startup": {
+    "loadingTitle": "Getting things ready",
+    "loadingDescription": "Connecting to the media library…",
+    "offlineTitle": "The server is still starting",
+    "offlineDescription": "We’ll reconnect automatically. You can also try again now.",
+    "retry": "Try again"
+  },
   "nav": {
     "home": "Home",
     "main": "Main navigation",

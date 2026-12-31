@@ -90,6 +90,7 @@ export interface SiteSettingsGroups {
     enabled: boolean;
     showInMenu: boolean;
     requireAgeGate: boolean;
+    defaultView?: "grid" | "stack";
   };
 }
 
@@ -228,5 +229,5 @@ export const defaultSiteSettings: SiteSettingsGroups = {
   },
   player: { defaultQuality: "auto", autoplayNext: true, watermarkText: "" },
   feed: { enabled: true, title: { km: "ថ្មីៗបំផុត", en: "Latest" }, showInMenu: true, pinnedMediaIds: [] },
-  albums: { enabled: false, showInMenu: true, requireAgeGate: true },
+  albums: { enabled: false, showInMenu: true, requireAgeGate: true, defaultView: "grid" },
 };

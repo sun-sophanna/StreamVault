@@ -1,12 +1,13 @@
 import { useState, type FormEvent } from "react";
-import { UserLocale, UserRole } from "@streamvault/shared";
-import { Link, Navigate, useNavigate } from "react-router-dom";
+import { UserLocale } from "@streamvault/shared";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "./AuthProvider";
 import { AuthCard } from "./AuthCard";
 import { AuthField } from "./AuthField";
 import { Button } from "../../components/ui/button";
 import { useSiteSettings } from "../settings/SiteConfigProvider";
+import { authReturnPath } from "./authReturnPath";
 import {
   authErrorKey,
   validateEmail,
@@ -26,6 +27,9 @@ export function RegisterPage() {
   const { user, status, register } = useAuth();
   const { access, branding } = useSiteSettings();
   const navigate = useNavigate();
+  const location = useLocation();
+  const safePath = authReturnPath(new URLSearchParams(location.search).get("returnTo"));
+  const loginPath = safePath ? `/login?returnTo=${encodeURIComponent(safePath)}` : "/login";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -35,7 +39,7 @@ export function RegisterPage() {
 
   if (status === "authenticated" && user) {
     return (
-      <Navigate to={user.role === UserRole.Viewer ? "/" : "/admin"} replace />
+      <Navigate to={safePath ?? "/"} replace />
     );
   }
 
@@ -47,7 +51,7 @@ export function RegisterPage() {
         description={t("register.closedDescription")}
         footer={
           <Link
-            to="/login"
+            to={loginPath}
             className="sv-auth-link"
           >
             {t("register.loginLink")}
@@ -84,7 +88,7 @@ export function RegisterPage() {
           ? UserLocale.English
           : UserLocale.Khmer,
       });
-      navigate(signedIn.role === UserRole.Viewer ? "/" : "/admin", {
+      navigate(signedIn.mustChangePassword ? "/account" : safePath ?? "/", {
         replace: true,
       });
     } catch (error) {
@@ -103,7 +107,7 @@ export function RegisterPage() {
         <>
           {t("register.haveAccount")}{" "}
           <Link
-            to="/login"
+            to={loginPath}
             className="sv-auth-link"
           >
             {t("register.loginLink")}

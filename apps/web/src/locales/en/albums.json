@@ -45,6 +45,8 @@
   "avatar": "Avatar",
   "cover": "Cover",
   "chooseImage": "Choose image",
+  "pickTelegramImage": "Choose photo from Telegram",
+  "imageOnly": "Choose a photo. Videos cannot be used here.",
   "draft": "Draft",
   "published": "Published",
   "scheduled": "Scheduled",
@@ -114,5 +116,24 @@
   "selectedCount": "{{count}} items selected",
   "clear": "Clear",
   "photo": "Photo",
-  "video": "Video"
+  "video": "Video",
+  "animated": {
+    "grid": "Grid",
+    "stack": "Stack",
+    "view": "Album view",
+    "open": "Open album",
+    "collapse": "Collapse album",
+    "photos": "{{count}} photos",
+    "videos": "{{count}} videos",
+    "previous": "Previous",
+    "next": "Next",
+    "close": "Close",
+    "failed": "Image failed to load",
+    "loading": "Loading image",
+    "retry": "Retry",
+    "empty": "No photos yet",
+    "demo": "Animated album demo",
+    "demoCount": "{{count}} items",
+    "demoItem": "Demo item {{count}}"
+  }
 }

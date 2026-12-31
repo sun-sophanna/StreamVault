@@ -45,7 +45,7 @@ function HeroBanner({ item, title }: { item: CatalogMedia; title?: string }) {
   return (
     <section
       ref={target}
-      className="hero-banner relative isolate min-h-[420px] overflow-hidden rounded-[1.75rem] border border-white/10 bg-gradient-to-br from-[#392965] via-[#171322] to-[#09090d] shadow-[0_28px_90px_rgba(0,0,0,.36)] sm:min-h-[430px]"
+      className="hero-banner relative isolate h-[420px] overflow-hidden rounded-[1.75rem] border border-white/10 bg-gradient-to-br from-[#392965] via-[#171322] to-[#09090d] shadow-[0_28px_90px_rgba(0,0,0,.36)] sm:h-[430px]"
       aria-roledescription={t("hero.carousel")}
     >
       {image && (
@@ -65,23 +65,28 @@ function HeroBanner({ item, title }: { item: CatalogMedia; title?: string }) {
         initial={reduce ? false : { opacity: 0, y: 18 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4 }}
-        className="flex min-h-[420px] max-w-3xl flex-col justify-end p-7 pb-12 sm:min-h-[430px] sm:p-10 sm:pb-12 lg:p-12"
+        className="flex h-full max-w-3xl flex-col justify-end p-7 pb-9 sm:p-10 sm:pb-9 lg:p-10"
       >
-        <span className="mb-5 w-fit rounded-full border border-white/25 bg-black/30 px-4 py-1.5 text-xs font-bold uppercase tracking-[0.18em] text-[#d1c7ff] backdrop-blur">
+        <span className="mb-2 max-w-full truncate self-start rounded-full border border-white/25 bg-black/30 px-4 py-1.5 text-xs font-bold uppercase tracking-[0.18em] text-[#d1c7ff] backdrop-blur">
           {title || t("hero.featured")}
         </span>
-        {logo ? (
-          <img
-            src={imageUrl(logo.fileId, "image")}
-            alt={item.title}
-            className="mb-4 max-h-36 max-w-[min(80vw,28rem)] object-contain object-left"
-          />
-        ) : (
-          <h1 className="max-w-2xl text-[clamp(2.4rem,5vw,4.5rem)] font-bold leading-[1.2] tracking-tight break-words">
-            {item.title}
-          </h1>
-        )}
-        <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-semibold text-zinc-200">
+        <div className="flex h-28 shrink-0 items-end sm:h-32">
+          {logo ? (
+            <img
+              src={imageUrl(logo.fileId, "image")}
+              alt={item.title}
+              className="max-h-full max-w-[min(80vw,28rem)] object-contain object-left"
+            />
+          ) : (
+            <h1
+              lang={lang}
+              className={`line-clamp-2 max-w-2xl break-words font-bold tracking-tight ${lang === "km" ? "text-[clamp(1.7rem,3vw,2.5rem)] leading-[1.6]" : "text-[clamp(2rem,4vw,3.5rem)] leading-[1.12]"}`}
+            >
+              {item.title}
+            </h1>
+          )}
+        </div>
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-semibold text-zinc-200">
           {item.year && <span>{formatNumber(item.year, lang)}</span>}
           <span>
             {item.type === MediaType.Movie ? t("meta.movie") : t("meta.series")}
@@ -93,7 +98,7 @@ function HeroBanner({ item, title }: { item: CatalogMedia; title?: string }) {
           )}
         </div>
         {detail.data?.genres.length ? (
-          <div className="mt-3 hidden flex-wrap gap-2 sm:flex">
+          <div className="mt-2 hidden flex-wrap gap-2 sm:flex">
             {detail.data.genres.slice(0, 3).map((genre) => (
               <Link
                 key={genre.id}
@@ -105,10 +110,10 @@ function HeroBanner({ item, title }: { item: CatalogMedia; title?: string }) {
             ))}
           </div>
         ) : null}
-        <p className="mt-4 hidden max-w-xl text-sm leading-[1.7] text-zinc-200 sm:line-clamp-2 sm:text-base">
+        <p className="mt-2 hidden max-w-xl text-sm leading-[1.7] text-zinc-200 sm:line-clamp-2 sm:text-base">
           {item.description}
         </p>
-        <div className="mt-6 flex flex-wrap gap-3">
+        <div className="mt-3 flex flex-wrap gap-3">
           <Link
             to={`/watch/${encodeURIComponent(item.slug)}`}
             className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-[#6d4aff] px-7 py-3 font-semibold text-white shadow-lg shadow-[#6d4aff]/25 transition hover:-translate-y-0.5 hover:bg-[#8062ff]"

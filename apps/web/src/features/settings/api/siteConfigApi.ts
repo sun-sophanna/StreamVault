@@ -7,7 +7,7 @@ import { api } from "../../../lib/apiClient";
 
 export const siteConfigApi = {
   public: async (): Promise<SiteConfig> =>
-    (await api.get<SiteConfig>("/site/config")).data,
+    (await api.get<SiteConfig>("/site/config", { timeout: 4_000 })).data,
   group: async <G extends SiteSettingsGroup>(
     group: G,
   ): Promise<{ group: G; version: number; value: SiteSettingsGroups[G] }> =>

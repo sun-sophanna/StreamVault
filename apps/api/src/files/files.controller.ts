@@ -41,16 +41,16 @@ export class FilesController {
     return this.files.list(query);
   }
 
-  @Get(":id")
-  get(@Param("id", ParseUUIDPipe) id: string) {
-    return this.files.get(id);
-  }
-
   @Get("inbox")
   inbox(@Query("page") page?: string) {
     const parsed = page ? Number(page) : 1;
     if (!Number.isSafeInteger(parsed) || parsed < 1) return this.files.inbox(1);
     return this.files.inbox(parsed);
+  }
+
+  @Get(":id")
+  get(@Param("id", ParseUUIDPipe) id: string) {
+    return this.files.get(id);
   }
 
   @Post("bulk/move")

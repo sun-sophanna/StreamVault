@@ -229,7 +229,7 @@ export class AlbumsPublicService {
           ? fileMap.get(album.coverFileId)
           : undefined;
         const decorated = await Promise.all(
-          preview.map((item) => this.itemDto(item, lang, fileMap)),
+          preview.map((item) => this.itemDto(item, lang, fileMap, false)),
         );
         return {
           id: album.id,
@@ -275,6 +275,7 @@ export class AlbumsPublicService {
     item: AlbumItem,
     lang: UserLocale,
     files?: Map<string, FileEntity>,
+    includeStream = true,
   ) {
     const file =
       files?.get(item.fileId) ??
@@ -288,7 +289,7 @@ export class AlbumsPublicService {
     const previewId = item.variant720FileId ?? item.fileId;
     const largeId = item.variant1280FileId ?? item.fileId;
     const token =
-      item.kind === "video"
+      item.kind === "video" && includeStream
         ? await this.jwt.signAsync(
             { type: "album-clip", fileId: item.fileId },
             {
@@ -309,8 +310,10 @@ export class AlbumsPublicService {
       blurhash: item.blurhash ?? file.metadata?.blurhash ?? null,
       thumbnailUrl: thumbId ? `/files/${thumbId}/image` : null,
       previewUrl:
-        item.kind === "video"
+        item.kind === "video" && includeStream
           ? `/stream/${item.fileId}?token=${encodeURIComponent(token!)}`
+          : item.kind === "video"
+            ? thumbId ? `/files/${thumbId}/image` : ""
           : `/files/${previewId}/image`,
       largeUrl: item.kind === "image" ? `/files/${largeId}/image` : null,
       originalUrl: item.kind === "image" ? `/files/${item.fileId}/image` : null,

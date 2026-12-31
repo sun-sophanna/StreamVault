@@ -1147,6 +1147,7 @@ export function SettingsPage() {
                   <Toggle label={t("settings.albumsEnabled")} checked={draft.albums.enabled} onChange={(enabled) => set("albums", { ...draft.albums, enabled })} />
                   <Toggle label={t("settings.albumsMenu")} checked={draft.albums.showInMenu} onChange={(showInMenu) => set("albums", { ...draft.albums, showInMenu })} />
                   <Toggle label={t("settings.albumsAgeGate")} checked={draft.albums.requireAgeGate} onChange={(requireAgeGate) => set("albums", { ...draft.albums, requireAgeGate })} />
+                  <SettingsSelect label={t("settings.albumsDefaultView")} value={draft.albums.defaultView ?? "grid"} options={[{ value: "grid", label: t("settings.albumsGridView") }, { value: "stack", label: t("settings.albumsStackView") }]} onChange={(defaultView) => set("albums", { ...draft.albums, defaultView })} />
                 </div>
               )}
               <div className="sticky bottom-0 z-10 -mx-4 -mb-4 flex flex-wrap items-center gap-3 rounded-b-xl border-t border-border bg-card/95 p-4 backdrop-blur sm:-mx-6 sm:-mb-6">

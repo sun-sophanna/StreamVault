@@ -187,6 +187,7 @@ export class AlbumsDto {
   @IsBoolean() enabled!: boolean;
   @IsBoolean() showInMenu!: boolean;
   @IsBoolean() requireAgeGate!: boolean;
+  @IsOptional() @IsIn(["grid", "stack"]) defaultView?: "grid" | "stack";
 }
 
 export class UpdateSettingDto {

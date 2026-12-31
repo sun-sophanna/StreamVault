@@ -24,6 +24,9 @@ export function AppShell() {
   const reduce = useReducedMotion();
   if (location.pathname.startsWith("/admin"))
     return <AdminLayout>{outlet}</AdminLayout>;
+  if (["/login", "/register", "/forgot-password", "/reset-password", "/accept-invite"].includes(location.pathname)) {
+    return <div className="min-h-dvh bg-background text-foreground"><Toaster />{outlet}</div>;
+  }
   const lang = i18n.resolvedLanguage?.startsWith("en") ? "en" : "km";
   const now = Date.now();
   const announcement = access.announcement;

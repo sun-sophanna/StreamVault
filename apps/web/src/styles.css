@@ -147,6 +147,11 @@ html[lang="km"] body {
 :root[data-theme="light"] .text-white {
   color: var(--sv-text) !important;
 }
+:root[data-theme="light"] .sv-album-avatar,
+:root[data-theme="light"] .sv-album-media-overlay,
+:root[data-theme="light"] .sv-on-dark-media {
+  color: #fff !important;
+}
 :root[data-theme="light"] [class*="text-zinc-100"],
 :root[data-theme="light"] [class*="text-zinc-200"] {
   color: var(--sv-text) !important;
@@ -1344,6 +1349,18 @@ html[lang="km"] body {
   min-width: 2.5rem;
   min-height: 2.5rem;
 }
+.sv-album-lightbox-player [data-media-provider] video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center;
+}
+.sv-album-lightbox-player .vds-poster {
+  object-fit: contain;
+}
+.sv-album-lightbox-player[data-started] .vds-poster {
+  display: none;
+}
 @media (max-width: 640px) {
   .sv-mega-menu {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2147,7 +2164,7 @@ html[lang="km"] body {
 .sv-auth-page {
   display: grid;
   place-items: center;
-  min-height: calc(100dvh - 10rem);
+  min-height: 100dvh;
   padding: clamp(0.75rem, 2vh, 1.25rem) 1rem;
 }
 .sv-auth-shell {
@@ -2909,6 +2926,63 @@ html[lang="km"][data-style="pop"] h3 {
 .sv-pop-style-switch { display: inline-flex; gap: 0.35rem; }
 .sv-pop-style-switch button { padding: 0.4rem 0.7rem; border: 2px solid #111111; background: #ffffff; color: #111111; box-shadow: 3px 3px 0 #111111; font-weight: 700; }
 .sv-pop-style-switch button[aria-pressed="true"] { background: var(--sv-pop-lime); }
+
+/* The admin dashboard borrows the Pop palette without changing Classic pages. */
+:root[data-style="pop"] .sv-admin-dashboard > header {
+  padding: clamp(1rem, 2vw, 1.5rem);
+  border: var(--sv-pop-border-width) solid var(--sv-pop-ink);
+  border-radius: var(--sv-pop-radius);
+  background: var(--sv-pop-cyan);
+  box-shadow: var(--sv-pop-shadow);
+  color: #111111;
+}
+:root[data-style="pop"] .sv-admin-dashboard > header h1 {
+  font-size: clamp(1.75rem, 3vw, 2.5rem);
+  text-transform: uppercase;
+}
+:root[data-style="pop"] .sv-admin-dashboard > header .text-muted-foreground {
+  color: #292929;
+}
+:root[data-style="pop"] .sv-admin-dashboard :is(.sv-dashboard-stats, .sv-dashboard-panels) > [data-slot="card"] {
+  --sv-accent: #111111;
+  --chart-1: #111111;
+  color: #111111;
+}
+:root[data-style="pop"] .sv-dashboard-stats > [data-slot="card"]:nth-child(4n + 1),
+:root[data-style="pop"] .sv-dashboard-content > [data-slot="card"]:nth-child(2) {
+  background: var(--sv-pop-pink);
+}
+:root[data-style="pop"] .sv-dashboard-stats > [data-slot="card"]:nth-child(4n + 2),
+:root[data-style="pop"] .sv-dashboard-charts > [data-slot="card"]:nth-child(1) {
+  background: var(--sv-pop-cyan);
+}
+:root[data-style="pop"] .sv-dashboard-stats > [data-slot="card"]:nth-child(4n + 3),
+:root[data-style="pop"] .sv-dashboard-charts > [data-slot="card"]:nth-child(2) {
+  background: var(--sv-pop-yellow);
+}
+:root[data-style="pop"] .sv-dashboard-stats > [data-slot="card"]:nth-child(4n),
+:root[data-style="pop"] .sv-dashboard-status > [data-slot="card"]:nth-child(2) {
+  background: var(--sv-pop-lime);
+}
+:root[data-style="pop"] .sv-dashboard-content > [data-slot="card"]:nth-child(1),
+:root[data-style="pop"] .sv-dashboard-status > [data-slot="card"]:nth-child(1) {
+  background: var(--sv-pop-lilac);
+}
+:root[data-style="pop"] .sv-admin-dashboard :is(.sv-dashboard-stats, .sv-dashboard-panels) > [data-slot="card"] .text-muted-foreground {
+  color: #303030;
+}
+:root[data-style="pop"] .sv-dashboard-stats [data-slot="card-title"] {
+  font-weight: 700;
+  text-transform: uppercase;
+}
+:root[data-style="pop"] .sv-dashboard-panels [data-slot="card-title"] {
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+:root[data-style="pop"] .sv-dashboard-panels :is(.recharts-cartesian-axis-tick-value, .recharts-legend-item-text) {
+  fill: #111111;
+  color: #111111;
+}
 @media (max-width: 850px) { .sv-pop-footer-inner { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 520px) { .sv-pop-footer-inner { grid-template-columns: 1fr 1fr; } .sv-pop-footer-brand { grid-column: 1 / -1; } }
 @media (max-width: 600px) {

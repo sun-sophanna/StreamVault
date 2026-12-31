@@ -159,6 +159,7 @@ export function DataTable<T extends { id: string }>({
     onRowSelectionChange: updateSelection,
     onGlobalFilterChange: setSearch,
     initialState: { pagination: { pageSize } },
+    autoResetPageIndex: false,
     getCoreRowModel: getCoreRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
     getSortedRowModel: getSortedRowModel(),

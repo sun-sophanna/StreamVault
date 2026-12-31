@@ -125,7 +125,9 @@ export interface PublicAlbum {
 const adminBase = "/admin/albums";
 export const albumsApi = {
   adminAlbums: async (params: { q: string; status: string; page: number }) =>
-    (await api.get<Page<Album>>(adminBase, { params })).data,
+    (await api.get<Page<Album>>(adminBase, {
+      params: { ...params, q: params.q || undefined, status: params.status || undefined },
+    })).data,
   adminModels: async (params?: {
     q?: string;
     status?: string;

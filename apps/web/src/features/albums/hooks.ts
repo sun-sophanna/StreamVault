@@ -51,9 +51,10 @@ export const usePublicAlbum = (slug: string, lang: string) =>
     queryKey: ["album", slug, lang],
     queryFn: () => albumsApi.publicAlbum(slug, lang),
   });
-export const usePublicAlbumItems = (slug: string, type: string, lang: string) =>
+export const usePublicAlbumItems = (slug: string, type: string, lang: string, enabled = true) =>
   useInfiniteQuery({
     queryKey: ["album-items", slug, type, lang],
+    enabled,
     initialPageParam: "",
     queryFn: ({ pageParam }) =>
       albumsApi.publicItems(slug, {

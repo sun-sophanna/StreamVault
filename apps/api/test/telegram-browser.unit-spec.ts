@@ -4,7 +4,7 @@ import { test } from "node:test";
 import bigInt from "big-integer";
 import { Api } from "teleproto";
 import { TelegramBrowserService } from "../src/telegram-browser/telegram-browser.service";
-import { browserImageMime, browserImageSizes, emojiDivider, groupAlbums, matchesFolder, pickBrowserImageSize } from "../src/telegram-browser/browser-utils";
+import { browserImageMime, browserImageSizes, emojiDivider, groupAlbums, isMarkedAdvertisement, matchesFolder, pickBrowserImageSize } from "../src/telegram-browser/browser-utils";
 import type { User } from "../src/users/user.entity";
 
 const chat = (id: number, title = `Chat ${id}`) => new Api.Chat({ id: bigInt(id), title } as ConstructorParameters<typeof Api.Chat>[0]);
@@ -164,6 +164,17 @@ test("emoji dividers accept standard and custom emoji but reject text", () => {
   assert.equal(emojiDivider(plain("😀 😀 😀 😀 😀 😀")), null);
   assert.equal(emojiDivider(plain("\uFFFC", [new Api.MessageEntityCustomEmoji({ offset: 0, length: 1, documentId: bigInt(42) })])), "\uFFFC");
   assert.equal(emojiDivider(plain("Hello", [new Api.MessageEntityCustomEmoji({ offset: 0, length: 5, documentId: bigInt(42) })])), null);
+});
+
+test("explicit ad labels are filtered without hiding ordinary media titles", async () => {
+  assert.equal(isMarkedAdvertisement(video(1, undefined, "[AD] Watch this")), true);
+  assert.equal(isMarkedAdvertisement(video(2, undefined, "Film preview\n#sponsored")), true);
+  assert.equal(isMarkedAdvertisement(video(3, undefined, "ផ្សាយពាណិជ្ជកម្ម៖ ហាងថ្មី")), true);
+  assert.equal(isMarkedAdvertisement(video(4, undefined, "Adventure movie trailer")), false);
+  const client = { getMessages: async () => [video(12, 88, "[AD] Sponsor"), video(11, 88), video(10, undefined, "Adventure movie trailer")] };
+  const service = browser({ telegram: { retry: async (run: () => Promise<unknown>) => run(), getMtprotoClient: async () => client } });
+  const result = await service.mediaPage("2", { type: "all", limit: 30 }, user);
+  assert.deepEqual(result.items.map((item) => "items" in item ? "album" : item.messageId), [10]);
 });
 
 test("media page groups album messages from a mocked client", async () => {

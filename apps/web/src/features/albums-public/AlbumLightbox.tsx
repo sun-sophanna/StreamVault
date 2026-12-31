@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { MediaPlayer, MediaProvider } from "@vidstack/react";
+import { MediaPlayer, MediaProvider, Poster } from "@vidstack/react";
 import {
   DefaultVideoLayout,
   defaultLayoutIcons,
@@ -68,7 +68,7 @@ export function AlbumLightbox({
     >
       <DialogContent
         showCloseButton={false}
-        className="!fixed !inset-0 !flex !h-dvh !w-screen !max-w-none !translate-x-0 !translate-y-0 !flex-col !rounded-none border-0 bg-black/95 p-3 text-white"
+        className="sv-public-lightbox !fixed !inset-0 !flex !h-dvh !w-screen !max-w-none !translate-x-0 !translate-y-0 !flex-col !rounded-none border-0 bg-black/95 p-3 text-white"
       >
         <DialogTitle className="sr-only">{title}</DialogTitle>
         <div className="absolute left-3 right-3 top-3 z-10 flex items-center justify-between">
@@ -79,6 +79,7 @@ export function AlbumLightbox({
             <Button
               variant="ghost"
               size="icon"
+              className="text-white hover:text-white"
               aria-label={t("copyLink")}
               onClick={() =>
                 void navigator.clipboard
@@ -91,6 +92,7 @@ export function AlbumLightbox({
             <Button
               variant="ghost"
               size="icon"
+              className="text-white hover:text-white"
               aria-label={t("close")}
               onClick={close}
             >
@@ -150,7 +152,7 @@ export function AlbumLightbox({
             variant="ghost"
             size="icon"
             aria-label={t("previous")}
-            className="hidden sm:inline-flex"
+            className="hidden text-white hover:text-white sm:inline-flex"
             disabled={index === 0}
             onClick={() => setIndex(index - 1)}
           >
@@ -164,10 +166,19 @@ export function AlbumLightbox({
                 src={streamUrl(item.previewUrl)}
                 playsInline
                 muted
-                className="max-h-[80dvh] w-full max-w-full"
+                preload="none"
+                className="sv-album-lightbox-player relative mx-auto max-h-[72dvh] max-w-full overflow-hidden rounded-xl bg-black"
+                style={{
+                  aspectRatio: item.width && item.height ? `${item.width}/${item.height}` : "16/9",
+                  width: `min(100%, ${72 * (item.width && item.height ? item.width / item.height : 16 / 9)}dvh)`,
+                }}
               >
-                <MediaProvider />
-                <DefaultVideoLayout icons={defaultLayoutIcons} />
+                <MediaProvider>
+                  {item.thumbnailUrl && (
+                    <Poster src={streamUrl(item.thumbnailUrl)} alt={item.caption || title} className="vds-poster object-contain" />
+                  )}
+                </MediaProvider>
+                <DefaultVideoLayout icons={defaultLayoutIcons} colorScheme="dark" />
               </MediaPlayer>
             ) : item ? (
               <img
@@ -188,7 +199,7 @@ export function AlbumLightbox({
             variant="ghost"
             size="icon"
             aria-label={t("next")}
-            className="hidden sm:inline-flex"
+            className="hidden text-white hover:text-white sm:inline-flex"
             disabled={index === items.length - 1}
             onClick={() => setIndex(index + 1)}
           >
