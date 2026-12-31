@@ -42,6 +42,15 @@
     "notFoundBody": "The page you requested is not here."
   },
   "footer": "A new home for your media.",
+  "style": {
+    "label": "Layout style",
+    "classic": "Classic",
+    "pop": "Pop",
+    "models": "Models",
+    "explore": "Explore",
+    "account": "Account",
+    "connect": "Connect"
+  },
   "theme": {
     "dark": "Dark",
     "light": "Light",
