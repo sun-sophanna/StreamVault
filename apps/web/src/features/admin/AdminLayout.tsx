@@ -1,7 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import {
   Bell,
-  BookOpen,
   Clapperboard,
   ChevronsUpDown,
   Folder,
@@ -69,8 +68,8 @@ import {
 import { Toaster } from "../../components/ui/sonner";
 import { TooltipProvider } from "../../components/ui/tooltip";
 import { adminToast } from "../../components/admin/toast";
+import telemediaBrand from "../../assets/telemedia-brand.png";
 import { languageStorageKey } from "../../i18n";
-import { imageUrl } from "../catalog/catalogUtils";
 import { useAuth } from "../auth/AuthProvider";
 import { usePermission } from "../auth/usePermission";
 import { useSiteSettings } from "../settings/SiteConfigProvider";
@@ -213,7 +212,7 @@ function AdminChrome({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const location = useLocation();
   const { branding, languages } = useSiteSettings();
-  const { mode, resolved, setMode } = useTheme();
+  const { mode, setMode } = useTheme();
   const jobs = useJobs({}, user?.role === UserRole.Admin);
   const failedJobs = jobs.data?.recentFailed ?? [];
   const failedJobCount = jobs.data?.failedCount ?? 0;
@@ -228,10 +227,6 @@ function AdminChrome({ children }: { children: ReactNode }) {
         (item) =>
           item.id === "media" && location.pathname.startsWith("/admin/media/"),
       );
-  const logoId =
-    resolved === "dark"
-      ? (branding.logoDark ?? branding.logoLight)
-      : (branding.logoLight ?? branding.logoDark);
   const currentLanguage = i18n.language.startsWith("en") ? "en" : "km";
   const nextLanguage = currentLanguage === "en" ? "km" : "en";
   const shortcut = navigator.platform.toLowerCase().includes("mac")
@@ -279,21 +274,20 @@ function AdminChrome({ children }: { children: ReactNode }) {
                 render={<Link to="/admin" />}
                 size="lg"
                 tooltip={branding.siteName}
+                aria-label={branding.siteName}
+                className="h-12 border border-sidebar-border bg-white p-1 hover:bg-white group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-0!"
               >
-                {logoId ? (
+                <img
+                  src={telemediaBrand}
+                  alt=""
+                  className="h-10 w-full scale-[1.5] object-contain group-data-[collapsible=icon]:hidden"
+                />
+                <span className="hidden size-8 shrink-0 overflow-hidden rounded-md bg-white group-data-[collapsible=icon]:block">
                   <img
-                    src={imageUrl(logoId, "image")}
+                    src={telemediaBrand}
                     alt=""
-                    className="size-8 rounded-md object-contain"
+                    className="h-12 w-36 max-w-none -translate-x-3 -translate-y-1.5"
                   />
-                ) : (
-                  <BookOpen
-                    className="size-8 rounded-md bg-primary p-1.5 text-primary-foreground"
-                    aria-hidden="true"
-                  />
-                )}
-                <span className="truncate font-semibold">
-                  {branding.siteName}
                 </span>
               </SidebarMenuButton>
             </SidebarMenuItem>
