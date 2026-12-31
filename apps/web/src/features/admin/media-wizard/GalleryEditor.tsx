@@ -23,8 +23,9 @@ import { api } from "../../../lib/apiClient";
 import { catalogApi } from "../../catalog/api/catalogApi";
 import { streamUrl } from "../../catalog/catalogUtils";
 import { uploadImage, validateImage } from "./imageUpload";
+import { apiBaseUrl } from "../../../lib/apiBaseUrl";
 
-const base = import.meta.env.VITE_API_URL ?? "http://localhost:3000";
+const base = apiBaseUrl;
 interface GalleryImage { id: string; fileId: string; kind: MediaImageKind; sortOrder: number; thumbnailUrl?: string; blurhash?: string | null; translations?: Array<{ locale: string; caption: string }> }
 interface Task { id: string; file: File; progress: number; status: "uploading" | "failed"; }
 const key = (id: string | null) => ["wizard-images", "media", id] as const;

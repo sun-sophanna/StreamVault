@@ -7,8 +7,9 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "../../../component
 import { Tabs, TabsList, TabsTrigger } from "../../../components/ui/tabs";
 import type { MediaDraft } from "./useMediaDraft";
 import { api } from "../../../lib/apiClient";
+import { apiBaseUrl } from "../../../lib/apiBaseUrl";
 
-const base = import.meta.env.VITE_API_URL ?? "http://localhost:3000";
+const base = apiBaseUrl;
 function PreviewBody({ draft }: { draft: MediaDraft }) {
   const { t, i18n } = useTranslation("admin");
   const [tab, setTab] = useState("card");

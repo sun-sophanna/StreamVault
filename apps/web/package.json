@@ -3,10 +3,14 @@
   "version": "0.0.1",
   "private": true,
   "type": "module",
+  "packageManager": "pnpm@10.24.0",
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
     "dev": "vite --host 0.0.0.0",
-    "build": "tsc --noEmit -p tsconfig.json && vite build",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "build": "pnpm --filter @streamvault/shared build && vite build",
+    "typecheck": "pnpm --filter @streamvault/shared build && tsc --noEmit -p tsconfig.json",
     "test": "node --import tsx --test src/features/player/*.spec.ts src/features/admin/*.spec.ts src/features/admin/media-wizard/*.spec.ts src/features/catalog/*.spec.ts && vitest run",
     "test:components": "vitest run",
     "test:e2e": "playwright test"

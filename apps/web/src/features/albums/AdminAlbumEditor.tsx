@@ -71,8 +71,9 @@ import {
 } from "./albumsApi";
 import { useAdminAlbum, useAdminCategories, useAdminModels } from "./hooks";
 import { useAlbumUpload, type UploadDestination } from "./useAlbumUpload";
+import { apiBaseUrl } from "../../lib/apiBaseUrl";
 
-const apiBase = import.meta.env.VITE_API_URL ?? "http://localhost:3000";
+const apiBase = apiBaseUrl;
 const blank = (): AlbumInput => ({
   slug: "",
   modelId: "",

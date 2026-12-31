@@ -16,8 +16,9 @@ import { useUploadQueue, type QueueItem } from "../../../files/useUploadQueue";
 import { useFile } from "../../../files/api/hooks";
 import { filesApi } from "../../../files/api/filesApi";
 import type { MediaDraft } from "../useMediaDraft";
+import { apiBaseUrl } from "../../../../lib/apiBaseUrl";
 
-const base = import.meta.env.VITE_API_URL ?? "http://localhost:3000";
+const base = apiBaseUrl;
 function UploadProgress({ item, upload }: { item: QueueItem; upload: ReturnType<typeof useUploadQueue> }) {
   const { t } = useTranslation("admin");
   const file = useFile(item.fileId);

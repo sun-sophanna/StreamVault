@@ -5,9 +5,10 @@ import type { LibraryFile } from "../files/api/filesApi";
 import { mediaPanel } from "./mediaStyles";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
+import { apiBaseUrl } from "../../lib/apiBaseUrl";
 
 type PickerKind = "image" | "video" | "subtitle";
-const apiBase = import.meta.env.VITE_API_URL ?? "http://localhost:3000";
+const apiBase = apiBaseUrl;
 
 export function FilePicker({
   label,

@@ -2,6 +2,9 @@
   "name": "streamvault",
   "private": true,
   "packageManager": "pnpm@10.24.0",
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
     "dev": "pnpm --filter @streamvault/shared build && pnpm --parallel --filter @streamvault/api --filter @streamvault/web dev",
     "build": "pnpm --filter @streamvault/shared build && pnpm --filter @streamvault/api build && pnpm --filter @streamvault/web build",
@@ -9,6 +12,7 @@
     "typecheck": "pnpm --filter @streamvault/shared build && pnpm --filter @streamvault/api typecheck && pnpm --filter @streamvault/web typecheck",
     "test": "pnpm --filter @streamvault/shared build && pnpm --filter @streamvault/api test",
     "i18n:check": "node scripts/check-translations.mjs",
+    "case:check": "node scripts/check-import-casing.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },

@@ -34,6 +34,7 @@ import {
   type ModelInput,
 } from "./albumsApi";
 import { useAdminAlbums, useAdminCategories, useAdminModels } from "./hooks";
+import { apiBaseUrl } from "../../lib/apiBaseUrl";
 
 type Editor =
   | { kind: "model"; value?: AlbumModel }
@@ -473,7 +474,7 @@ export function AdminAlbumsPage() {
                     <CardContent className="flex items-center gap-3 p-4">
                       {row.avatarFileId ? (
                         <img
-                          src={`${import.meta.env.VITE_API_URL ?? "http://localhost:3000"}/files/${row.avatarFileId}/image`}
+                          src={`${apiBaseUrl}/files/${row.avatarFileId}/image`}
                           className="size-12 rounded-full object-cover"
                           alt=""
                         />

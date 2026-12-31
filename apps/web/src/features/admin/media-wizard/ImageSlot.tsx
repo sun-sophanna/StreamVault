@@ -6,8 +6,9 @@ import { Button } from "../../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../../../components/ui/dialog";
 import { FilePicker } from "../FilePicker";
 import { uploadImage, validateImage } from "./imageUpload";
+import { apiBaseUrl } from "../../../lib/apiBaseUrl";
 
-const base = import.meta.env.VITE_API_URL ?? "http://localhost:3000";
+const base = apiBaseUrl;
 export type ImageSlotKind = "poster" | "backdrop" | "logo";
 
 async function cropFile(source: string, area: Area, kind: ImageSlotKind): Promise<File> {

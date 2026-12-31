@@ -6,8 +6,9 @@ import {
   setTokens,
 } from "./authStorage";
 import type { AuthResponse } from "../features/auth/authTypes";
+import { apiBaseUrl } from "./apiBaseUrl";
 
-const baseURL = import.meta.env.VITE_API_URL ?? "http://localhost:3000";
+const baseURL = apiBaseUrl;
 
 export const api = axios.create({
   baseURL,

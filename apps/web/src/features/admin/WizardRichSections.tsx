@@ -18,6 +18,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { MediaImageKind, PersonRole, UserLocale } from "@streamvault/shared";
 import { useTranslation } from "react-i18next";
 import { api } from "../../lib/apiClient";
+import { apiBaseUrl } from "../../lib/apiBaseUrl";
 import { filesApi, CHUNK_BYTES } from "../files/api/filesApi";
 import { FilePicker } from "./FilePicker";
 import type { Media } from "./api/mediaApi";
@@ -568,7 +569,7 @@ export function WizardGallery({
               >
                 <img
                   alt=""
-                  src={`${import.meta.env.VITE_API_URL ?? "http://localhost:3000"}/files/${item.fileId}/${item.kind === MediaImageKind.Video ? "thumbnail" : "image"}`}
+                  src={`${apiBaseUrl}/files/${item.fileId}/${item.kind === MediaImageKind.Video ? "thumbnail" : "image"}`}
                   className="h-32 w-full rounded-lg object-cover"
                 />
                 <p className="mt-2 text-sm">
@@ -655,7 +656,7 @@ export function WizardPreview({
   missing: string[];
 }) {
   const { t } = useTranslation("admin");
-  const baseUrl = import.meta.env.VITE_API_URL ?? "http://localhost:3000";
+  const baseUrl = apiBaseUrl;
   return (
     <section className="sv-admin-card space-y-5">
       <h2 className="text-xl font-semibold">{t("wizard.preview")}</h2>

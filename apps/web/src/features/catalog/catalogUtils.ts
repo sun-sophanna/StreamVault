@@ -1,6 +1,7 @@
 import { UserLocale } from "@streamvault/shared";
+import { apiBaseUrl } from "../../lib/apiBaseUrl";
 
-const apiBase = import.meta.env.VITE_API_URL ?? "http://localhost:3000";
+const apiBase = apiBaseUrl;
 export const catalogLanguage = (language: string): UserLocale =>
   language.startsWith("en") ? UserLocale.English : UserLocale.Khmer;
 export const imageUrl = (fileId: string, kind: "thumbnail" | "image") =>

@@ -43,6 +43,8 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm case:check
+      - run: CI=1 pnpm --filter @streamvault/web build
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm i18n:check

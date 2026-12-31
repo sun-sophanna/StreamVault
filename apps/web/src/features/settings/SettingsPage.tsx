@@ -28,6 +28,7 @@ import { filesApi, CHUNK_BYTES } from "../files/api/filesApi";
 import { useAdminMedia } from "../admin/api/hooks";
 import { useSettingsGroup, useUpdateSettingsGroup } from "./api/hooks";
 import { useSiteSettings } from "./SiteConfigProvider";
+import { apiBaseUrl } from "../../lib/apiBaseUrl";
 import { PageHeader } from "../../components/admin/PageHeader";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
@@ -1216,7 +1217,7 @@ export function SettingsPage() {
                   ] ? (
                     <img
                       alt={draft.branding.siteName}
-                      src={`${import.meta.env.VITE_API_URL ?? "http://localhost:3000"}/files/${draft.branding[theme === "dark" ? "logoDark" : "logoLight"]}/image`}
+                      src={`${apiBaseUrl}/files/${draft.branding[theme === "dark" ? "logoDark" : "logoLight"]}/image`}
                       className="h-12 max-w-full object-contain"
                     />
                   ) : (
