@@ -8,9 +8,13 @@ import { AdminLayout } from "../features/admin/AdminLayout";
 import { Toaster } from "./ui/sonner";
 import { usePlatform } from "../platform";
 import { PublicBottomNavigation } from "../platform/PublicBottomNavigation";
+import { useLayoutStyle } from "../features/settings/LayoutStyleProvider";
+import { PopMarquee } from "./PopMarquee";
+import { PopFooter } from "./PopFooter";
 
 export function AppShell() {
   const platform = usePlatform();
+  const { style } = useLayoutStyle();
   const { t } = useTranslation("common");
   const { i18n } = useTranslation();
   const { access, branding, socialFooter } = useSiteSettings();
@@ -30,6 +34,7 @@ export function AppShell() {
     (!announcement.endsAt || Date.parse(announcement.endsAt) >= now);
   return (
     <div className={`sv-public-shell min-h-screen bg-background text-foreground ${platform.isMiniApp ? "pb-20" : ""}`}>
+      {style === "pop" && <PopMarquee />}
       {!platform.isMiniApp && <Navbar />}
       <PublicBottomNavigation />
       <Toaster />
@@ -56,7 +61,7 @@ export function AppShell() {
           {outlet}
         </motion.div>
       </AnimatePresence>
-      {!platform.isMiniApp && <footer className="border-t border-[var(--sv-border)] px-5 py-8 text-center text-sm text-muted">
+      {!platform.isMiniApp && (style === "pop" ? <PopFooter /> : <footer className="border-t border-[var(--sv-border)] px-5 py-8 text-center text-sm text-muted">
         <p>
           {socialFooter.footerText[lang] ||
             branding.tagline[lang] ||
@@ -86,7 +91,7 @@ export function AppShell() {
           </a>
         )}
         <p className="mt-3">{socialFooter.copyrightText[lang]}</p>
-      </footer>}
+      </footer>)}
     </div>
   );
 }

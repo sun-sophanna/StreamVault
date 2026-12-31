@@ -6,6 +6,7 @@ import { SYSTEM_ROLE_PERMISSIONS } from "@streamvault/shared";
 import { useAuth } from "../features/auth/AuthProvider";
 import { useSiteSettings } from "../features/settings/SiteConfigProvider";
 import { useTheme } from "../features/settings/ThemeProvider";
+import { useLayoutStyle } from "../features/settings/LayoutStyleProvider";
 import { useCatalogHome } from "../features/catalog/api/hooks";
 import { catalogLanguage, imageUrl } from "../features/catalog/catalogUtils";
 import { LanguageSwitcher } from "./LanguageSwitcher";
@@ -17,7 +18,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 
 export function Navbar() {
   const { t, i18n } = useTranslation("common");
-  const { branding, feed, albums } = useSiteSettings();
+  const { branding, feed, albums, appearance } = useSiteSettings();
+  const { style, setStyle } = useLayoutStyle();
   const { resolved } = useTheme();
   const { user, status, logout } = useAuth();
   const navigate = useNavigate();
@@ -30,6 +32,16 @@ export function Navbar() {
   const granted = user ? user.permissions ?? SYSTEM_ROLE_PERMISSIONS[user.role] : [];
   const canAdmin = granted.some((permission) => permission !== "files.read");
   useEffect(() => { setDrawerOpen(false); setSearchOpen(false); }, [location.pathname]);
+  useEffect(() => {
+    const openSearch = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setSearchOpen(true);
+      }
+    };
+    window.addEventListener("keydown", openSearch);
+    return () => window.removeEventListener("keydown", openSearch);
+  }, []);
   const links = [
     { to: "/", label: t("nav.home"), end: true },
     { to: "/movies", label: t("nav.movies") },
@@ -37,7 +49,11 @@ export function Navbar() {
     { to: "/new", label: t("nav.new") },
     ...(feed.enabled && feed.showInMenu ? [{ to: "/feed", label: t("nav.feed") }] : []),
     ...(albums.enabled && albums.showInMenu ? [{ to: "/albums", label: t("nav.albums") }] : []),
+    ...(style === "pop" && albums.enabled ? [{ to: "/models", label: t("style.models") }] : []),
   ];
+  const desktopLinks = style === "pop"
+    ? links.filter((link) => ["/movies", "/series", "/albums", "/models"].includes(link.to))
+    : links;
   const browseLinks = links.filter((link) => ["/movies", "/series", "/new"].includes(link.to));
   const randomTitle = () => {
     const candidates = [...(home.data?.trending ?? []), ...(home.data?.new ?? [])];
@@ -53,7 +69,7 @@ export function Navbar() {
           <span className="truncate">{branding.siteName || t("brand")}</span>
         </Link>
         <nav className="sv-desktop-nav" aria-label={t("nav.main")}>
-          {links.map((link) => <NavLink key={link.to} to={link.to} end={link.end}
+          {desktopLinks.map((link) => <NavLink key={link.to} to={link.to} end={link.end}
             className={({ isActive }) => `sv-nav-link ${isActive ? "sv-nav-active" : ""}`}>{link.label}</NavLink>)}
           <GenresMenu />
         </nav>
@@ -74,6 +90,10 @@ export function Navbar() {
               <DropdownMenuItem render={<Link to="/account" />}>{t("nav.profile")}</DropdownMenuItem>
               <DropdownMenuItem render={<Link to="/my-list" />}>{t("nav.myList")}</DropdownMenuItem>
               {canAdmin && <DropdownMenuItem render={<Link to="/admin" />}>{t("nav.admin")}</DropdownMenuItem>}
+              {appearance.allowViewerSwitch && <>
+                <DropdownMenuItem onClick={() => setStyle("classic")}>{t("style.classic")}</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setStyle("pop")}>{t("style.pop")}</DropdownMenuItem>
+              </>}
               <DropdownMenuItem onClick={() => void logout()}>{t("nav.logout")}</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu> : status === "anonymous" ? <Link to="/login" className="sv-nav-login">{t("nav.login")}</Link> : null}
@@ -91,6 +111,7 @@ export function Navbar() {
           {browseLinks.map((link) => <NavLink key={link.to} to={link.to} end={link.end} onClick={() => setDrawerOpen(false)} className={({ isActive }) =>
             `sv-nav-link ${isActive ? "sv-nav-active" : ""}`}>{link.label}</NavLink>)}
           {albums.enabled && albums.showInMenu && <Link to="/albums" className="sv-nav-link" onClick={() => setDrawerOpen(false)}>{t("nav.albums")}</Link>}
+          {style === "pop" && albums.enabled && <Link to="/models" className="sv-nav-link" onClick={() => setDrawerOpen(false)}>{t("style.models")}</Link>}
           <Link to="/my-list" className="sv-nav-link" onClick={() => setDrawerOpen(false)}>{t("nav.myList")}</Link>
           <GenresMenu mobile onNavigate={() => setDrawerOpen(false)} />
           <button type="button" className="sv-nav-link text-left" onClick={() => { setDrawerOpen(false); randomTitle(); }}>{t("nav.random")}</button>
