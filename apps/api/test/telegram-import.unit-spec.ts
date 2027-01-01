@@ -94,7 +94,7 @@ test("bot forwarding copies once, recognizes duplicates, and summarizes albums",
 test("reference import stores source coordinates and file deletion preserves Telegram media", async () => {
   let stored: Partial<FileEntity> | undefined;
   const filesRepository = {
-    findOne: async () => null,
+    findOneBy: async () => null,
     create: (value: Partial<FileEntity>) => value,
     save: async (value: Partial<FileEntity>) => {
       stored = value;
@@ -145,6 +145,39 @@ test("reference import stores source coordinates and file deletion preserves Tel
     {} as TransferQueue,
   );
   await fileService.delete("file");
+});
+
+test("a deleted Telegram file can be selected and imported again", async () => {
+  const active: FileEntity[] = [];
+  const filesRepository = {
+    existsBy: async ({ telegramUniqueId }: { telegramUniqueId: string }) =>
+      active.some((file) => file.telegramUniqueId === telegramUniqueId),
+    find: async () => active,
+    findOneBy: async ({ channelId, telegramUniqueId }: { channelId?: string; telegramUniqueId: string }) =>
+      active.find((file) => file.telegramUniqueId === telegramUniqueId && (!channelId || file.channelId === channelId)) ?? null,
+    create: (value: Partial<FileEntity>) => value,
+    save: async (value: Partial<FileEntity>) => {
+      const file = { ...value, id: "replacement-file" } as FileEntity;
+      active.push(file);
+      return file;
+    },
+  } as unknown as Repository<FileEntity>;
+  const index = new MediaIndexService(
+    filesRepository,
+    { existsBy: async () => true } as unknown as Repository<Folder>,
+    {} as Repository<User>,
+    {} as Repository<TelegramChannel>,
+  );
+  assert.equal(await index.alreadyImported(media.uniqueId), false);
+  assert.equal(await index.findImported(media.uniqueId), null);
+  assert.deepEqual([...await index.importedUniqueIds([media.uniqueId])], []);
+  const result = await index.saveMedia({
+    channelId: "source-channel", messageId: 88, media,
+    source: FileSource.Import, folderId: "folder", isReference: true,
+  });
+  assert.equal(result.duplicate, false);
+  assert.equal(result.file.id, "replacement-file");
+  assert.equal(await index.alreadyImported(media.uniqueId), true);
 });
 
 function videoMessage(id: number): Api.Message {

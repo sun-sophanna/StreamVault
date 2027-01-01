@@ -14,9 +14,13 @@ import {
 
 const folderKey = ["library-folders"] as const;
 const filesKey = ["library-files"] as const;
+const telegramMediaKey = ["telegram-browser", "media"] as const;
 const refreshLibrary = (client: ReturnType<typeof useQueryClient>) => {
   void client.invalidateQueries({ queryKey: folderKey });
   void client.invalidateQueries({ queryKey: filesKey });
+};
+const refreshTelegramMedia = (client: ReturnType<typeof useQueryClient>) => {
+  void client.invalidateQueries({ queryKey: telegramMediaKey });
 };
 
 export const useFolders = () =>
@@ -85,7 +89,10 @@ export const useDeleteFolder = () => {
   const client = useQueryClient();
   return useMutation({
     mutationFn: filesApi.deleteFolder,
-    onSuccess: () => refreshLibrary(client),
+    onSuccess: () => {
+      refreshLibrary(client);
+      refreshTelegramMedia(client);
+    },
   });
 };
 export const useUpdateFile = () => {
@@ -119,7 +126,10 @@ export const useDeleteFile = () => {
   const client = useQueryClient();
   return useMutation({
     mutationFn: filesApi.deleteFile,
-    onSuccess: () => refreshLibrary(client),
+    onSuccess: () => {
+      refreshLibrary(client);
+      refreshTelegramMedia(client);
+    },
   });
 };
 export const useBulkMove = () => {
@@ -133,7 +143,10 @@ export const useBulkDelete = () => {
   const client = useQueryClient();
   return useMutation({
     mutationFn: filesApi.bulkDelete,
-    onSuccess: () => refreshLibrary(client),
+    onSuccess: () => {
+      refreshLibrary(client);
+      refreshTelegramMedia(client);
+    },
   });
 };
 export const useCreateUpload = () =>

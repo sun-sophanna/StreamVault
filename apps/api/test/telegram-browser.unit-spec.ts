@@ -26,7 +26,7 @@ function browser(overrides: Record<string, unknown>) {
     jwt: { signAsync: async () => "image-token" },
     telegram: { retry: async (run: () => Promise<unknown>) => run() },
     imports: { requireFolder: async () => undefined, resolveSource: async () => chat(2) },
-    index: { alreadyImported: async () => false, findImported: async () => null },
+    index: { alreadyImported: async () => false, importedUniqueIds: async () => new Set<string>(), findImported: async () => null },
     db: { getRepository: () => ({ save: async () => undefined }) },
     ...overrides,
   }) as unknown as TelegramBrowserService;
@@ -183,6 +183,29 @@ test("media page groups album messages from a mocked client", async () => {
   const result = await service.mediaPage("2", { type: "all", limit: 30 }, user);
   assert.equal(result.items.length, 2);
   assert.equal(result.items[0]?.type, "album");
+});
+
+test("cached Telegram media refreshes its library badge after a file is deleted", async () => {
+  const cache = new Map<string, string>();
+  let inLibrary = true;
+  let telegramReads = 0;
+  const service = browser({
+    redis: {
+      get: async (key: string) => cache.get(key) ?? null,
+      set: async (key: string, value: string) => { cache.set(key, value); return "OK"; },
+    },
+    telegram: { retry: async (run: () => Promise<unknown>) => run(),
+      getMtprotoClient: async () => ({ getMessages: async () => { telegramReads++; return [video(10)]; } }) },
+    index: { importedUniqueIds: async (ids: string[]) => new Set(inLibrary ? ids : []) },
+  });
+  const first = await service.mediaPage("2", { type: "all", limit: 30 }, user);
+  const firstItem = first.items[0];
+  assert.equal(firstItem && "alreadyInLibrary" in firstItem ? firstItem.alreadyInLibrary : undefined, true);
+  inLibrary = false;
+  const second = await service.mediaPage("2", { type: "all", limit: 30 }, user);
+  const secondItem = second.items[0];
+  assert.equal(secondItem && "alreadyInLibrary" in secondItem ? secondItem.alreadyInLibrary : undefined, false);
+  assert.equal(telegramReads, 1);
 });
 
 test("add skips duplicate media without copying or creating a file", async () => {

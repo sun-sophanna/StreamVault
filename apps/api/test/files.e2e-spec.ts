@@ -101,6 +101,27 @@ after(async () => {
     await rm(uploadDirectory, { recursive: true, force: true });
 });
 
+test("soft-deleted Telegram media can be added to the same channel again", async () => {
+  const files = app.get(DataSource).getRepository(FileEntity);
+  const uniqueId = `reimport-${randomUUID()}`;
+  const first = await files.save(files.create({
+    name: "telegram-photo.jpg", size: "100", mime: "image/jpeg",
+    status: FileStatus.Ready, source: FileSource.Import,
+    channelId, telegramMessageId: 101, telegramUniqueId: uniqueId,
+    isReference: true,
+  }));
+  await files.softDelete(first.id);
+  const replacement = await files.save(files.create({
+    name: "telegram-photo.jpg", size: "100", mime: "image/jpeg",
+    status: FileStatus.Ready, source: FileSource.Import,
+    channelId, telegramMessageId: 101, telegramUniqueId: uniqueId,
+    isReference: true,
+  }));
+  assert.notEqual(replacement.id, first.id);
+  assert.equal(await files.countBy({ telegramUniqueId: uniqueId }), 1);
+  await files.delete([first.id, replacement.id]);
+});
+
 test("folder, resumable upload, search, bulk actions, and role protection", async () => {
   const server = app.getHttpServer();
   const admin = await request(server)

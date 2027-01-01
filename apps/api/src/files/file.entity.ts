@@ -31,6 +31,7 @@ export interface FileVideoMetadata {
 @Entity("files")
 @Index("IDX_files_channel_unique", ["channelId", "telegramUniqueId"], {
   unique: true,
+  where: '"deleted_at" IS NULL',
 })
 export class FileEntity {
   @PrimaryGeneratedColumn("uuid")

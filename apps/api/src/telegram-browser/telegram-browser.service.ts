@@ -29,6 +29,10 @@ import { browserImageMime, browserImageSizes, emojiDivider, groupAlbums, isMarke
 
 type BrowserFilter = Api.DialogFilter | Api.DialogFilterChatlist;
 interface ChatCursor { offsetDate: number; offsetId: number; offsetPeer: string }
+type CachedBrowserRow = Record<string, unknown> & { messageId: number; groupedId?: string | null };
+type CachedBrowserEntry = CachedBrowserRow | { type: "album"; groupedId: string; items: CachedBrowserRow[] };
+const isAlbumEntry = (entry: CachedBrowserEntry): entry is Extract<CachedBrowserEntry, { items: CachedBrowserRow[] }> =>
+  entry.type === "album" && "items" in entry;
 const imageCacheDir = join(tmpdir(), "streamvault-browser-images");
 
 @Injectable()
@@ -241,8 +245,8 @@ export class TelegramBrowserService implements OnModuleDestroy {
   }
 
   async mediaPage(chatId: string, query: BrowserMediaQueryDto, user: User) {
-    const key = `media:${user.id}:${chatId}:${query.topicId ?? 0}:${query.type}:${query.cursor ?? 0}:${query.limit}`;
-    return this.cached(key, 30, async () => {
+    const key = `media:v2:${user.id}:${chatId}:${query.topicId ?? 0}:${query.type}:${query.cursor ?? 0}:${query.limit}`;
+    const page = await this.cached(key, 30, async () => {
       const entity = await this.requireChat(chatId);
       const client = await this.telegram.getMtprotoClient();
       const filter = query.type === "photo" ? new Api.InputMessagesFilterPhotos() : query.type === "video" ? new Api.InputMessagesFilterVideo() : query.topicId ? new Api.InputMessagesFilterEmpty() : undefined;
@@ -252,7 +256,7 @@ export class TelegramBrowserService implements OnModuleDestroy {
         message instanceof Api.Message && message.groupedId && isMarkedAdvertisement(message)
           ? [message.groupedId.toString()]
           : []));
-      const rows: Array<Record<string, unknown> & { messageId: number; groupedId?: string | null }> = [];
+      const rows: CachedBrowserRow[] = [];
       for (const message of messages) {
         if (!(message instanceof Api.Message)) continue;
         if (isMarkedAdvertisement(message) || message.groupedId && adGroups.has(message.groupedId.toString())) continue;
@@ -266,7 +270,7 @@ export class TelegramBrowserService implements OnModuleDestroy {
         rows.push({ type: "media", chatId, messageId: message.id, kind, width: metadata.width ?? null, height: metadata.height ?? null,
           duration: metadata.durationSec ?? null, size: metadata.size, mime: metadata.mime, caption: metadata.caption ?? "", date: new Date(message.date * 1000).toISOString(),
           thumbnailUrl: await this.imageUrl("thumb", chatId, message.id, user),
-          previewUrl: await this.imageUrl("preview", chatId, message.id, user), alreadyInLibrary: await this.index.alreadyImported(metadata.uniqueId),
+          previewUrl: await this.imageUrl("preview", chatId, message.id, user), telegramUniqueId: metadata.uniqueId,
           groupedId: message.groupedId?.toString() ?? null });
       }
       const selected = rows.slice(0, query.limit);
@@ -275,6 +279,21 @@ export class TelegramBrowserService implements OnModuleDestroy {
       const lastId = selected.length >= query.limit ? selected.at(-1)?.messageId : messages.at(-1)?.id;
       return { items: groupAlbums(selected), nextCursor: (rows.length > selected.length || messages.length >= Math.min(query.limit * 3, 100)) && lastId ? lastId : null };
     });
+    const rows = page.items.flatMap((entry) => isAlbumEntry(entry) ? entry.items : [entry]);
+    const imported = await this.index.importedUniqueIds(rows.flatMap((row) =>
+      typeof row.telegramUniqueId === "string" ? [row.telegramUniqueId] : []));
+    const withLibraryStatus = (row: CachedBrowserRow) => {
+      const { telegramUniqueId, ...publicRow } = row;
+      return typeof telegramUniqueId === "string"
+        ? { ...publicRow, alreadyInLibrary: imported.has(telegramUniqueId) }
+        : publicRow;
+    };
+    return {
+      ...page,
+      items: page.items.map((entry) => isAlbumEntry(entry)
+        ? { ...entry, items: entry.items.map(withLibraryStatus) }
+        : withLibraryStatus(entry)),
+    };
   }
 
   private async imageUrl(kind: "avatar" | "thumb" | "preview", chatId: string, messageId: number | undefined, user: User) {
@@ -456,15 +475,14 @@ export class TelegramBrowserService implements OnModuleDestroy {
         const media = message instanceof Api.Message ? mediaFromMessage(message) : null;
         if (!media) { results.push({ ...item, status: "skipped", reason: "no_media" }); continue; }
         const existing = await this.index.findImported(media.uniqueId);
-        if (existing) { results.push({ ...item, status: "skipped", reason: "duplicate", fileId: existing.deletedAt ? null : existing.id, mime: existing.mime,
-          streamTokenUrl: !existing.deletedAt && existing.mime.startsWith("video/") ? `/stream/${existing.id}/token` : null }); continue; }
+        if (existing) { results.push({ ...item, status: "skipped", reason: "duplicate", fileId: existing.id, mime: existing.mime,
+          streamTokenUrl: existing.mime.startsWith("video/") ? `/stream/${existing.id}/token` : null }); continue; }
         if (dto.mode === "reference") {
           const record = await this.imports.ensureSource(source);
           const saved = await this.index.saveMedia({ channelId: record.id, messageId: item.messageId, media, source: FileSource.Import,
             folderId: dto.folderId, ownerId: user.id, originalChatId: source.id.toString(), originalMessageId: item.messageId, isReference: true });
-          const available = !saved.file.deletedAt;
-          results.push({ ...item, status: saved.duplicate ? "skipped" : "added", fileId: available ? saved.file.id : null, mime: media.mime,
-            streamTokenUrl: available && media.mime.startsWith("video/") ? `/stream/${saved.file.id}/token` : null });
+          results.push({ ...item, status: saved.duplicate ? "skipped" : "added", fileId: saved.file.id, mime: media.mime,
+            streamTokenUrl: media.mime.startsWith("video/") ? `/stream/${saved.file.id}/token` : null });
         } else {
           copyGroups.set(item.chatId, [...(copyGroups.get(item.chatId) ?? []), item.messageId]);
           results.push({ ...item, status: "queued" });

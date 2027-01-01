@@ -6,7 +6,7 @@ import {
   TelegramChannelKind,
   UserRole,
 } from "@streamvault/shared";
-import { IsNull, Repository } from "typeorm";
+import { In, IsNull, Repository } from "typeorm";
 import { FileEntity } from "../files/file.entity";
 import { Folder } from "../files/folder.entity";
 import { User } from "../users/user.entity";
@@ -37,26 +37,27 @@ export class MediaIndexService {
   ) {}
 
   async alreadyImported(uniqueId: string): Promise<boolean> {
-    return (
-      (await this.files.count({
-        where: { telegramUniqueId: uniqueId },
-        withDeleted: true,
-      })) > 0
-    );
+    return this.files.existsBy({ telegramUniqueId: uniqueId });
+  }
+
+  async importedUniqueIds(uniqueIds: string[]): Promise<Set<string>> {
+    if (uniqueIds.length === 0) return new Set();
+    const files = await this.files.find({
+      select: { telegramUniqueId: true },
+      where: { telegramUniqueId: In(uniqueIds) },
+    });
+    return new Set(files.flatMap((file) => file.telegramUniqueId ? [file.telegramUniqueId] : []));
   }
 
   async findImported(uniqueId: string): Promise<FileEntity | null> {
-    return this.files.findOne({ where: { telegramUniqueId: uniqueId }, withDeleted: true });
+    return this.files.findOneBy({ telegramUniqueId: uniqueId });
   }
 
   async findDuplicate(
     channelId: string,
     uniqueId: string,
   ): Promise<FileEntity | null> {
-    return this.files.findOne({
-      where: { channelId, telegramUniqueId: uniqueId },
-      withDeleted: true,
-    });
+    return this.files.findOneBy({ channelId, telegramUniqueId: uniqueId });
   }
 
   async ensureInbox(ownerId?: string): Promise<Folder> {
