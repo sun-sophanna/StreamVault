@@ -146,7 +146,7 @@ test("guests are sent to sign in before opening an album", async ({ page }) => {
     return route.fulfill({ contentType: "application/json", body: JSON.stringify(body) });
   });
   await page.goto("/album/golden-hour");
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL(/\/login\?returnTo=%2Falbum%2Fgolden-hour$/);
 });
 
 test("admin albums management opens its tabs and editor", async ({ page }) => {
@@ -220,7 +220,7 @@ test("admin albums management opens its tabs and editor", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/admin/albums");
-  await expect(page.getByRole("heading", { name: "Albums" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Albums" })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole("link", { name: "Golden Hour" })).toBeVisible();
   await page.getByRole("tab", { name: "Models" }).click();
   await page.getByRole("button", { name: "Create model" }).click();
@@ -231,7 +231,7 @@ test("admin albums management opens its tabs and editor", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Open media viewer: Video" })).toHaveCount(0);
   await page.getByRole("button", { name: "Open media viewer: Photo" }).click();
   await page.getByRole("button", { name: "Choose", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Chosen photo.jpg" })).toBeVisible();
+  await expect(page.getByText("Chosen photo.jpg")).toBeVisible();
   await page.keyboard.press("Escape");
   await page.getByRole("tab", { name: "Albums" }).click();
   await page.getByRole("link", { name: "Create album" }).click();

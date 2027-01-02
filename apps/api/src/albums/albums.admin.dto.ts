@@ -1,6 +1,5 @@
 import { Type } from "class-transformer";
-import { ArrayMaxSize, ArrayUnique, IsArray, IsBoolean, IsIn, IsInt, IsISO8601, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateNested } from "class-validator";
-import { CreateUploadDto } from "../files/files.dto";
+import { ArrayMaxSize, ArrayUnique, IsArray, IsBoolean, IsIn, IsInt, IsISO8601, IsMimeType, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateNested } from "class-validator";
 
 class AlbumLocalizedDto {
   @IsString() @MaxLength(255) km!: string;
@@ -25,6 +24,10 @@ export class SaveAlbumModelDto {
   @IsOptional() @IsUUID() avatarFileId?: string | null;
   @IsOptional() @IsUUID() coverFileId?: string | null;
   @IsIn(["draft", "published"]) status!: "draft" | "published";
+  @IsOptional() @IsIn(["general", "mature"]) contentRating?: "general" | "mature";
+  @IsOptional() @IsBoolean() telegramSyncEnabled?: boolean;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(2) telegramFolderId?: number | null;
+  @IsOptional() @IsBoolean() telegramArchive?: boolean;
 }
 export class SaveAlbumCategoryDto {
   @IsString() @Matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/) @MaxLength(160) slug!: string;
@@ -39,6 +42,8 @@ export class SaveAlbumDto {
   @ValidateNested() @Type(() => AlbumDescriptionDto) description!: AlbumDescriptionDto;
   @IsOptional() @IsISO8601() albumDate?: string | null;
   @IsIn(["general", "mature"]) rating!: "general" | "mature";
+  @IsOptional() @IsBoolean() rightsConfirmed?: boolean;
+  @IsOptional() @IsBoolean() telegramSyncEnabled?: boolean;
   @IsIn(["draft", "scheduled", "published", "hidden"]) status!: "draft" | "scheduled" | "published" | "hidden";
   @IsOptional() @IsISO8601() publishAt?: string | null;
   @IsArray() @ArrayMaxSize(30) @ArrayUnique() @IsUUID("4", { each: true }) categoryIds!: string[];
@@ -52,8 +57,17 @@ export class ReorderAlbumItemsDto {
 export class AlbumCaptionDto {
   @ValidateNested() @Type(() => AlbumLocalizedDto) caption!: AlbumLocalizedDto;
 }
-export class AlbumUploadDto extends CreateUploadDto {
+export class AlbumUploadDto {
+  @IsString() @MaxLength(255) name!: string;
+  @Type(() => Number) @IsInt() @Min(1) @Max(4 * 1024 * 1024 * 1024) size!: number;
+  @IsMimeType() mime!: string;
+  @IsOptional() @IsUUID() folderId?: string | null;
   @IsOptional() @IsString() @Matches(/^-?\d+$/) @MaxLength(80) destinationChatId?: string;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) topicId?: number;
   @IsBoolean() keepOriginal!: boolean;
+  @IsOptional() @IsBoolean() overrideDestination?: boolean;
+}
+
+export class TelegramSyncActionDto {
+  @IsOptional() @IsBoolean() confirmMature?: boolean;
 }

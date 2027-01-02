@@ -8,6 +8,7 @@ export default defineConfig({
     env: { VITE_CACHE_DIR: "node_modules/.vite-e2e" },
     url: "http://localhost:5174",
     timeout: 120_000,
+    reuseExistingServer: !process.env.CI,
   },
   workers: 1,
   timeout: 45_000,

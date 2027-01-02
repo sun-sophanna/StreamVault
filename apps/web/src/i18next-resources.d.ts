@@ -8,6 +8,7 @@ import enPlayer from "./locales/en/player.json";
 import enTelegramBrowser from "./locales/en/telegramBrowser.json";
 import enFeed from "./locales/en/feed.json";
 import enAlbums from "./locales/en/albums.json";
+import enPersonal from "./locales/en/personal.json";
 
 declare module "i18next" {
   interface CustomTypeOptions {
@@ -23,6 +24,7 @@ declare module "i18next" {
       telegramBrowser: typeof enTelegramBrowser;
       feed: typeof enFeed;
       albums: typeof enAlbums;
+      personal: typeof enPersonal;
     };
   }
 }

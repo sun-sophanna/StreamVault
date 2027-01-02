@@ -64,6 +64,10 @@ test("stack video play control stays visible in light mode", async ({ page }) =>
     localStorage.setItem("streamvault.language", "en");
     localStorage.setItem("streamvault.theme", "light");
   });
+  await page.route("**/site/config", (route) => route.fulfill({
+    contentType: "application/json",
+    body: JSON.stringify({ version: 1, groups: defaultSiteSettings }),
+  }));
   await page.goto("/dev/album-demo");
   await page.getByRole("button", { name: /Open album, 4 photos, 1 video/ }).click();
   const playControl = page.getByRole("button", { name: "Demo item 5" }).locator(".sv-album-media-overlay").first();

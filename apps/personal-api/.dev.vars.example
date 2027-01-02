@@ -1,0 +1,5 @@
+DATABASE_URL=postgresql://user:password@host/database?sslmode=require
+PERSONAL_OWNER_USER_ID=00000000-0000-4000-8000-000000000000
+PERSONAL_ACCESS_KEY_SHA256=hex_sha256_of_a_random_32_byte_access_key
+PERSONAL_TOKEN_SECRET=random_32_byte_or_longer_secret
+ALLOWED_ORIGIN=http://localhost:5173

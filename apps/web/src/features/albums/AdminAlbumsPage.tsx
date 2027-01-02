@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
-import { Plus, Search, Send } from "lucide-react";
+import { ImageOff, Plus, Search, Send } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 import { PageHeader } from "../../components/admin/PageHeader";
 import { ConfirmDialog } from "../../components/admin/ConfirmDialog";
 import { Button } from "../../components/ui/button";
@@ -23,7 +24,9 @@ import {
   TabsTrigger,
 } from "../../components/ui/tabs";
 import { Textarea } from "../../components/ui/textarea";
-import { FilePicker } from "../admin/FilePicker";
+import { Switch } from "../../components/ui/switch";
+import { useSiteSettings } from "../settings/SiteConfigProvider";
+import { useFile } from "../files/api/hooks";
 import { filesApi } from "../files/api/filesApi";
 import { TelegramBrowser } from "../telegram-browser/TelegramBrowser";
 import {
@@ -33,8 +36,9 @@ import {
   type CategoryInput,
   type ModelInput,
 } from "./albumsApi";
-import { useAdminAlbums, useAdminCategories, useAdminModels } from "./hooks";
+import { useAdminAlbums, useAdminCategories, useAdminModels, useTelegramModelFolders } from "./hooks";
 import { apiBaseUrl } from "../../lib/apiBaseUrl";
+import { LibraryImageDialog } from "./LibraryImageDialog";
 
 type Editor =
   | { kind: "model"; value?: AlbumModel }
@@ -53,14 +57,23 @@ function TaxonomyImagePicker({
 }) {
   const { t } = useTranslation("albums");
   const [telegramOpen, setTelegramOpen] = useState(false);
+  const [libraryOpen, setLibraryOpen] = useState(false);
   const [error, setError] = useState(false);
+  const selected = useFile(value);
   return (
-    <div className="space-y-2">
-      <FilePicker label={label} kind="image" value={value} onChange={onChange} />
-      <Button type="button" variant="outline" size="sm" onClick={() => { setError(false); setTelegramOpen(true); }}>
-        {t("pickTelegramImage")}
-      </Button>
+    <div className="space-y-3 rounded-xl border bg-card p-3">
+      <p className="text-sm font-semibold">{label}</p>
+      <div className="flex min-h-32 items-center justify-center overflow-hidden rounded-lg border bg-muted/30">
+        {value ? <img src={`${apiBaseUrl}/files/${value}/${selected.data?.thumbnailFileId ? "thumbnail" : "image"}`} alt={label} className="max-h-44 w-full object-contain" /> : <div className="flex flex-col items-center gap-1 text-muted-foreground"><ImageOff className="size-8" /><span className="text-xs">{t("libraryNoSelection")}</span></div>}
+      </div>
+      {selected.data && <p className="truncate text-xs text-muted-foreground" title={selected.data.name}>{selected.data.name}</p>}
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" variant="outline" size="sm" onClick={() => setLibraryOpen(true)}>{t("pickLibrary")}</Button>
+        <Button type="button" variant="outline" size="sm" onClick={() => { setError(false); setTelegramOpen(true); }}>{t("pickTelegramImage")}</Button>
+        {value && <Button type="button" variant="ghost" size="sm" onClick={() => onChange(null)}>{t("remove")}</Button>}
+      </div>
       {error && <p role="alert" className="text-sm text-destructive">{t("imageOnly")}</p>}
+      <LibraryImageDialog open={libraryOpen} onOpenChange={setLibraryOpen} value={value} onChange={onChange} />
       <Dialog open={telegramOpen} onOpenChange={setTelegramOpen}>
         <DialogContent
           style={{ width: "min(calc(100vw - 1rem), 90rem)", maxWidth: "none" }}
@@ -102,6 +115,8 @@ function TaxonomyEditor({
 }) {
   const { t } = useTranslation("albums");
   const client = useQueryClient();
+  const syncSettings = useSiteSettings().telegramSync;
+  const telegramFolders = useTelegramModelFolders(editor.kind === "model");
   const [slug, setSlug] = useState(editor.value?.slug ?? "");
   const [name, setName] = useState(editor.value?.name ?? emptyText());
   const [bio, setBio] = useState(
@@ -116,6 +131,26 @@ function TaxonomyEditor({
   const [status, setStatus] = useState<"draft" | "published">(
     editor.value?.status ?? "draft",
   );
+  const [contentRating, setContentRating] = useState<"general" | "mature">(
+    editor.kind === "model" ? editor.value?.contentRating ?? "general" : "general",
+  );
+  const [telegramSyncEnabled, setTelegramSyncEnabled] = useState(
+    editor.kind === "model" ? editor.value?.telegramSyncEnabled ?? (syncSettings.enabled && editor.value?.contentRating !== "mature") : false,
+  );
+  const [telegramFolderId, setTelegramFolderId] = useState<number | null>(
+    editor.kind === "model" ? editor.value?.telegramFolderId ?? null : null,
+  );
+  const [telegramArchive, setTelegramArchive] = useState(
+    editor.kind === "model" ? editor.value?.telegramArchive ?? true : true,
+  );
+  const syncModel = async (confirmMature = false) => {
+    if (editor.kind !== "model" || !editor.value) return;
+    try {
+      await albumsApi.syncModel(editor.value.id, confirmMature);
+      toast.success(t("syncQueued"));
+      void client.invalidateQueries({ queryKey: ["admin-album-models"] });
+    } catch { toast.error(t("syncError")); }
+  };
   const save = useMutation({
     mutationFn: async () =>
       editor.kind === "model"
@@ -127,6 +162,10 @@ function TaxonomyEditor({
               avatarFileId,
               coverFileId,
               status,
+              contentRating,
+              telegramSyncEnabled,
+              telegramFolderId,
+              telegramArchive,
             } satisfies ModelInput,
             editor.value?.id,
           )
@@ -151,13 +190,16 @@ function TaxonomyEditor({
         if (!open) close();
       }}
     >
-      <DialogContent className="max-h-[90vh] max-w-xl overflow-y-auto">
-        <DialogHeader>
+      <DialogContent style={{ width: "min(calc(100vw - 1rem), 68rem)", maxWidth: "none" }} className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0">
+        <DialogHeader className="shrink-0 border-b px-5 py-4 sm:px-6">
           <DialogTitle>
             {t(editor.kind === "model" ? "models" : "categories")}
           </DialogTitle>
         </DialogHeader>
-        <form onSubmit={submit} className="space-y-4">
+        <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
+          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 sm:p-6">
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(17rem,20rem)]">
+            <div className="min-w-0 space-y-5">
           <div className="space-y-2">
             <Label htmlFor="album-taxonomy-slug">{t("slug")}</Label>
             <Input
@@ -200,18 +242,14 @@ function TaxonomyEditor({
               </TabsContent>
             ))}
           </Tabs>
-          {editor.kind === "model" && (
-            <TaxonomyImagePicker
-              label={t("avatar")}
-              value={avatarFileId}
-              onChange={setAvatarFileId}
-            />
-          )}
-          <TaxonomyImagePicker
-            label={t("cover")}
-            value={coverFileId}
-            onChange={setCoverFileId}
-          />
+            </div>
+            <div className="grid min-w-0 gap-4 sm:grid-cols-2 lg:grid-cols-1">
+              {editor.kind === "model" && (
+                <TaxonomyImagePicker label={t("avatar")} value={avatarFileId} onChange={setAvatarFileId} />
+              )}
+              <TaxonomyImagePicker label={t("cover")} value={coverFileId} onChange={setCoverFileId} />
+            </div>
+          </div>
           <div className="space-y-2">
             <Label>{t("status")}</Label>
             <select
@@ -225,12 +263,54 @@ function TaxonomyEditor({
               <option value="published">{t("published")}</option>
             </select>
           </div>
+          {editor.kind === "model" && (
+            <div className="space-y-3 rounded-xl border p-4">
+              <h3 className="font-semibold">{t("telegramSync")}</h3>
+              <div className="space-y-2"><Label>{t("rating")}</Label>
+                <select className="sv-native-select h-10 w-full rounded-xl border border-input bg-background" value={contentRating}
+                  onChange={(event) => setContentRating(event.target.value as "general" | "mature")}>
+                  <option value="general">{t("general")}</option><option value="mature">{t("mature")}</option>
+                </select>
+              </div>
+              <label className="flex items-center justify-between gap-3 text-sm"><span>{t("syncEnabled")}</span>
+                <Switch checked={telegramSyncEnabled} onCheckedChange={setTelegramSyncEnabled} disabled={(!syncSettings.enabled && !editor.value?.telegramChatId) || (contentRating === "mature" && !syncSettings.syncMature)} />
+              </label>
+              {!syncSettings.enabled && !editor.value?.telegramChatId && <p className="text-xs text-muted-foreground">{t("syncGloballyDisabled")}</p>}
+              <div className="space-y-2"><Label htmlFor="model-telegram-folder">{t("telegramFolder")}</Label>
+                <select id="model-telegram-folder" className="sv-native-select h-10 w-full rounded-xl border border-input bg-background px-3" value={telegramFolderId ?? "none"}
+                  onChange={(event) => setTelegramFolderId(event.target.value === "none" ? null : Number(event.target.value))} disabled={telegramFolders.isPending}>
+                  <option value="none">{t("telegramNoFolder")}</option>
+                  {telegramFolders.data?.map((folder) => <option key={folder.id} value={folder.id}>{folder.emoji ? `${folder.emoji} ` : ""}{folder.title}</option>)}
+                </select>
+                {telegramFolders.isError && <p role="alert" className="text-xs text-destructive">{t("telegramFoldersError")}</p>}
+              </div>
+              <label className="flex items-center justify-between gap-3 text-sm"><span>{t("telegramArchive")}</span>
+                <Switch checked={telegramArchive} onCheckedChange={setTelegramArchive} />
+              </label>
+              <p className="text-xs text-muted-foreground">{t("telegramCoverInfo")}</p>
+              {contentRating === "mature" && !syncSettings.syncMature && <p className="text-sm text-muted-foreground">{t("syncMatureSkip")}</p>}
+              <p className="text-xs text-muted-foreground">{t("modelCardPreview")}</p>
+              <div className="whitespace-pre-wrap rounded-lg bg-muted p-3 text-sm">
+                <strong>{[name.en, name.km].filter(Boolean).join(" - ")}</strong><br />{bio.en}{bio.km && <>{"\n"}{bio.km}</>}
+              </div>
+              {editor.value && <div className="flex flex-wrap items-center gap-2">
+                <Badge variant="secondary">{t(({ off: "syncStatusOff", pending: "syncStatusPending", synced: "syncStatusSynced", failed: "syncStatusFailed" } as const)[editor.value.telegramSyncStatus ?? "off"])}</Badge>
+                {editor.value.telegramChatId && <a className="text-sm text-primary underline" href={`https://t.me/c/${editor.value.telegramChatId}/${editor.value.telegramCardMessageId ?? 1}`} target="_blank" rel="noreferrer">{t("openTelegram")}</a>}
+                {contentRating === "mature" && !syncSettings.syncMature ?
+                  <ConfirmDialog trigger={<Button type="button" size="sm" variant="outline">{t("syncNow")}</Button>} title={t("telegramSync")} description={t("syncMatureWarning")} onConfirm={() => syncModel(true)} /> :
+                  <Button type="button" size="sm" variant="outline" disabled={!syncSettings.enabled && !editor.value.telegramChatId} onClick={() => void syncModel()}>{t(editor.value.telegramSyncStatus === "failed" ? "retrySync" : "syncNow")}</Button>}
+                <Button type="button" size="sm" variant="outline" disabled={!editor.value.telegramChatId} onClick={() => void albumsApi.pullModel(editor.value!.id).then(() => toast.success(t("pullQueued"))).catch(() => toast.error(t("syncError")))}>{t("pullAll")}</Button>
+              </div>}
+              {editor.value?.telegramSyncError && <p role="alert" className="text-sm text-destructive">{editor.value.telegramSyncError}</p>}
+            </div>
+          )}
           {save.isError && (
             <p role="alert" className="text-sm text-destructive">
               {t("saveError")}
             </p>
           )}
-          <div className="flex justify-end gap-2">
+          </div>
+          <div className="flex shrink-0 justify-end gap-2 border-t bg-background p-4 sm:px-6">
             <Button type="button" variant="outline" onClick={close}>
               {t("cancel")}
             </Button>
@@ -432,7 +512,7 @@ export function AdminAlbumsPage() {
                           >
                             {t("edit")}
                           </Button>
-                          <ConfirmDialog trigger={<Button size="sm" variant="ghost">{t("delete")}</Button>} title={t("delete")} description={t("confirmDelete")} destructive onConfirm={async () => { await remove.mutateAsync({ kind: "album", id: row.id }); }} />
+                          <ConfirmDialog trigger={<Button size="sm" variant="ghost">{t("delete")}</Button>} title={t("delete")} description={t("confirmDeleteAlbum")} destructive onConfirm={async () => { await remove.mutateAsync({ kind: "album", id: row.id }); }} />
                         </td>
                       </tr>
                     ))}
@@ -471,6 +551,7 @@ export function AdminAlbumsPage() {
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {models.data?.items.map((row) => (
                   <Card key={row.id} className="overflow-hidden">
+                    {row.coverFileId && <img src={`${apiBaseUrl}/files/${row.coverFileId}/image`} alt="" loading="lazy" className="aspect-[3/1] w-full object-cover" />}
                     <CardContent className="flex items-center gap-3 p-4">
                       {row.avatarFileId ? (
                         <img

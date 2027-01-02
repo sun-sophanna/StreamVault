@@ -16,6 +16,10 @@ import { AlbumsPublicService } from "../src/albums/albums.public.service";
 import { databaseOptions } from "../src/database/database-options";
 import { FileEntity } from "../src/files/file.entity";
 import { SettingsService } from "../src/settings/settings.service";
+import { TelegramSyncQueue } from "../src/albums/telegram-sync.queue";
+import { defaultSiteSettings } from "@streamvault/shared";
+import { AuditService } from "../src/audit/audit.service";
+import { TelegramSyncService } from "../src/albums/telegram-sync.service";
 
 const url = process.env.ALBUMS_TEST_DATABASE_URL;
 
@@ -34,10 +38,13 @@ test(
       const variants = {
         enqueue: async () => undefined,
       } as unknown as AlbumImageVariantsQueue;
-      const admin = new AlbumsAdminService(db, variants);
       const settings = {
-        publicConfig: async () => ({ groups: { albums: { enabled: true } } }),
+        publicConfig: async () => ({ groups: { ...defaultSiteSettings, albums: { ...defaultSiteSettings.albums, enabled: true } } }),
       } as SettingsService;
+      const telegramQueue = { enqueue: async () => ({ jobId: "test" }) } as unknown as TelegramSyncQueue;
+      const audit = { record: async () => undefined } as unknown as AuditService;
+      const telegramSync = { deleteItemMessage: async () => undefined, deleteAlbumTopic: async () => undefined } as unknown as TelegramSyncService;
+      const admin = new AlbumsAdminService(db, variants, telegramQueue, settings, audit, telegramSync);
       const config = {
         getOrThrow: () => "album-integration-secret",
       } as unknown as ConfigService;
@@ -72,6 +79,11 @@ test(
         }),
       );
       fileIds.push(file.id);
+      const coveredModel = await admin.createModel({ slug: `covered-${prefix}`, name: { en: "Covered", km: "" },
+        bio: { en: "", km: "" }, avatarFileId: file.id, coverFileId: file.id, status: "published" });
+      modelIds.push(coveredModel.id);
+      assert.equal(coveredModel.coverFileId, file.id);
+      assert.equal((await db.getRepository(AlbumModel).findOneByOrFail({ id: coveredModel.id })).coverFileId, file.id);
       const base = {
         modelId: model.id,
         description: { en: "", km: "" },
@@ -181,6 +193,13 @@ test(
         ).items.length,
         1,
       );
+      await admin.deleteCategory(category.id);
+      assert.ok((await db.getRepository(AlbumCategory).createQueryBuilder("category").withDeleted()
+        .where("category.id=:id", { id: category.id }).getOne())?.deletedAt);
+      assert.deepEqual((await admin.detail(first.id)).categoryIds, []);
+      await admin.delete(first.id);
+      assert.ok((await db.getRepository(AlbumEntity).createQueryBuilder("album").withDeleted()
+        .where("album.id=:id", { id: first.id }).getOne())?.deletedAt);
     } finally {
       if (albumIds.length)
         await db.getRepository(AlbumEntity).delete({ id: In(albumIds) });

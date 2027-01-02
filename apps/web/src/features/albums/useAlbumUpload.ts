@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { CHUNK_BYTES, filesApi, MAX_FILE_BYTES } from "../files/api/filesApi";
+import { CHUNK_BYTES, filesApi } from "../files/api/filesApi";
 import { albumsApi } from "./albumsApi";
 
 export interface AlbumUploadTask {
@@ -18,6 +18,7 @@ export interface UploadDestination {
   chatId: string | null;
   topicId: number | null;
   keepOriginal: boolean;
+  overrideDestination?: boolean;
 }
 
 export function useAlbumUpload(albumId: string) {
@@ -47,6 +48,7 @@ export function useAlbumUpload(albumId: string) {
           destinationChatId: destination.chatId ?? undefined,
           topicId: destination.topicId ?? undefined,
           keepOriginal: destination.keepOriginal,
+          overrideDestination: destination.overrideDestination,
         });
         update(id, { sessionId: session.id });
       }
@@ -123,7 +125,7 @@ export function useAlbumUpload(albumId: string) {
       const id = crypto.randomUUID();
       const valid =
         file.size > 0 &&
-        file.size <= MAX_FILE_BYTES &&
+        file.size <= 4 * 1024 * 1024 * 1024 &&
         /^(image|video)\//.test(file.type);
       current.current.set(id, {
         id,

@@ -266,8 +266,8 @@ function AdminChrome({ children }: { children: ReactNode }) {
   return (
     <TooltipProvider>
       <StartedJobToasts />
-      <Sidebar collapsible="icon">
-        <SidebarHeader className="h-16 justify-center border-b border-sidebar-border py-0">
+      <Sidebar collapsible="icon" className="sv-admin-sidebar">
+        <SidebarHeader className="sv-admin-sidebar-header justify-center gap-3 border-b border-sidebar-border py-3">
           <SidebarMenu>
             <SidebarMenuItem>
               <SidebarMenuButton
@@ -292,6 +292,16 @@ function AdminChrome({ children }: { children: ReactNode }) {
               </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>
+          <Button
+            type="button"
+            variant="outline"
+            className="sv-admin-sidebar-search w-full justify-start gap-2 text-sidebar-foreground/65 group-data-[collapsible=icon]:hidden"
+            onClick={() => setPalette(true)}
+          >
+            <Search className="size-4" aria-hidden="true" />
+            <span className="min-w-0 flex-1 truncate text-left">{t("adminLayout.search")}</span>
+            <kbd className="text-xs">{shortcut}</kbd>
+          </Button>
         </SidebarHeader>
         <AdminNavigation failedJobs={failedJobCount} />
         <SidebarFooter className="border-t border-sidebar-border">
@@ -364,8 +374,8 @@ function AdminChrome({ children }: { children: ReactNode }) {
         </SidebarFooter>
         <SidebarRail />
       </Sidebar>
-      <SidebarInset className="min-w-0 bg-background">
-        <header className="sticky top-0 z-20 flex h-16 min-h-16 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur sm:px-5">
+      <SidebarInset className="sv-admin-inset min-w-0 bg-background">
+        <header className="sv-admin-topbar sticky top-0 z-20 flex h-16 min-h-16 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur sm:px-5">
           <SidebarTrigger aria-label={t("adminLayout.toggleSidebar")} />
           <Breadcrumb className="min-w-0 flex-1">
             <BreadcrumbList>
@@ -480,7 +490,7 @@ function AdminChrome({ children }: { children: ReactNode }) {
             </DropdownMenuContent>
           </DropdownMenu>
         </header>
-        <div className="mx-auto w-full max-w-[90rem] min-w-0 flex-1 px-3 py-4 leading-[1.7] sm:px-4 lg:px-6">
+        <div className="sv-admin-content mx-auto w-full max-w-[90rem] min-w-0 flex-1 px-3 py-4 leading-[1.7] sm:px-4 lg:px-6">
           {children}
         </div>
       </SidebarInset>
@@ -492,7 +502,7 @@ function AdminChrome({ children }: { children: ReactNode }) {
 
 export function AdminLayout({ children }: { children: ReactNode }) {
   return (
-    <SidebarProvider defaultOpen={savedSidebarOpen()}>
+    <SidebarProvider className="sv-admin-shell" defaultOpen={savedSidebarOpen()}>
       <AdminChrome>{children}</AdminChrome>
     </SidebarProvider>
   );

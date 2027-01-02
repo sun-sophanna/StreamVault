@@ -147,6 +147,20 @@ test("reference import stores source coordinates and file deletion preserves Tel
   await fileService.delete("file");
 });
 
+test("topic copies keep their own message when Telegram reuses a media ID", async () => {
+  let stored: Partial<FileEntity> | undefined;
+  const files = { findOneBy: async () => ({ id: "general", telegramMessageId: 1 }),
+    create: (value: Partial<FileEntity>) => value,
+    save: async (value: Partial<FileEntity>) => { stored = value; return { id: "topic", ...value }; } } as unknown as Repository<FileEntity>;
+  const index = new MediaIndexService(files, {} as Repository<Folder>, {} as Repository<User>,
+    {} as Repository<TelegramChannel>);
+  const result = await index.saveMedia({ channelId: "group", messageId: 42, media,
+    source: FileSource.Upload, folderId: null, isReference: true, forceNewReference: true });
+  assert.equal(result.file.id, "topic");
+  assert.equal(stored?.telegramMessageId, 42);
+  assert.equal(stored?.telegramUniqueId, null);
+});
+
 test("a deleted Telegram file can be selected and imported again", async () => {
   const active: FileEntity[] = [];
   const filesRepository = {
@@ -212,13 +226,16 @@ test("album uploads target the selected forum topic and preserve original qualit
   } as ConstructorParameters<typeof Api.Channel>[0]);
   let destination: unknown;
   let options: Record<string, unknown> | undefined;
+  const uploaded = videoMessage(99);
+  uploaded.replyTo = new Api.MessageReplyHeader({ replyToMsgId: 7 });
   const client = {
     getEntity: async () => chat,
     sendFile: async (entity: unknown, value: Record<string, unknown>) => {
       destination = entity;
       options = value;
-      return videoMessage(99);
+      return uploaded;
     },
+    getMessages: async () => [uploaded],
   };
   const telegram = {
     getMtprotoClient: async () => client,
@@ -247,6 +264,20 @@ test("album uploads target the selected forum topic and preserve original qualit
   assert.equal(options?.topMsgId, 7);
   assert.equal(result.messageId, 99);
   assert.equal(result.channel.id, "source");
+});
+
+test("a misplaced forum upload is removed instead of being kept in General", async () => {
+  const chat = new Api.Channel({ id: bigInt(123), accessHash: bigInt(1), title: "Forum", forum: true } as ConstructorParameters<typeof Api.Channel>[0]);
+  const removed: number[] = [];
+  const client = { getEntity: async () => chat, sendFile: async () => videoMessage(99),
+    getMessages: async () => [videoMessage(99)],
+    deleteMessages: async (_peer: unknown, ids: number[]) => { removed.push(...ids); } };
+  const telegram = { getMtprotoClient: async () => client,
+    retry: async <T>(operation: () => Promise<T>) => operation() } as unknown as TelegramService;
+  const service = new TelegramImportService(telegram, {} as MediaIndexService,
+    {} as Repository<TelegramChannel>, {} as Repository<Folder>);
+  await assert.rejects(() => service.uploadToChat("123", "/tmp/example.mp4", "example.mp4", 123, true, 7));
+  assert.deepEqual(removed, [99]);
 });
 
 test("MTProto scan reports media without saving and import jobs copy or reference it", async () => {

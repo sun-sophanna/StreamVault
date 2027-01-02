@@ -107,6 +107,15 @@ export class TelegramImportService {
       replyTo: topicId ?? undefined,
       topMsgId: topicId ?? undefined,
     }));
+    if (topicId) {
+      const stored = (await this.telegram.retry(() => client.getMessages(entity, { ids: message.id })))[0];
+      const reply = stored instanceof Api.Message ? stored.replyTo : undefined;
+      if (!(reply instanceof Api.MessageReplyHeader) ||
+        (reply.replyToTopId !== topicId && reply.replyToMsgId !== topicId)) {
+        await this.telegram.retry(() => client.deleteMessages(entity, [message.id], { revoke: true }));
+        throw new BadRequestException("Telegram placed the upload outside the album topic");
+      }
+    }
     return { channel: await this.ensureSource(entity), messageId: message.id, media: mediaFromMessage(message) };
   }
 

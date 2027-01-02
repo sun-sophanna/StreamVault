@@ -10,6 +10,15 @@ export interface AlbumModel {
   avatarFileId: string | null;
   coverFileId: string | null;
   status: "draft" | "published";
+  contentRating?: "general" | "mature";
+  telegramChatId?: string | null;
+  telegramSyncEnabled?: boolean;
+  telegramSyncStatus?: "off" | "pending" | "synced" | "failed";
+  telegramSyncError?: string | null;
+  telegramCardMessageId?: number | null;
+  telegramCoverMessageId?: number | null;
+  telegramFolderId?: number | null;
+  telegramArchive?: boolean;
 }
 export interface AlbumCategory {
   id: string;
@@ -41,6 +50,12 @@ export interface Album {
   status: AlbumStatus;
   publishAt: string | null;
   coverFileId: string | null;
+  rightsConfirmed?: boolean;
+  telegramTopicId?: number | null;
+  telegramSyncEnabled?: boolean;
+  telegramSyncStatus?: "off" | "pending" | "synced" | "failed";
+  telegramSyncError?: string | null;
+  model?: AlbumModel | null;
   categoryIds?: string[];
   items?: AlbumItem[];
   uploads?: Array<{
@@ -63,8 +78,10 @@ export type AlbumInput = Pick<
   | "rating"
   | "status"
   | "publishAt"
-> & { categoryIds: string[] };
-export type ModelInput = Omit<AlbumModel, "id">;
+> & { categoryIds: string[]; rightsConfirmed?: boolean; telegramSyncEnabled?: boolean };
+export type ModelInput = Pick<AlbumModel, "slug" | "name" | "bio" | "avatarFileId" | "coverFileId" | "status"> &
+  { contentRating?: "general" | "mature"; telegramSyncEnabled?: boolean; telegramFolderId?: number | null; telegramArchive?: boolean };
+export interface TelegramModelFolder { id: number; title: string; emoji: string | null }
 export type CategoryInput = Omit<AlbumCategory, "id">;
 export interface Page<T> {
   items: T[];
@@ -167,6 +184,8 @@ export const albumsApi = {
   deleteModel: async (id: string) => api.delete(`${adminBase}/models/${id}`),
   deleteCategory: async (id: string) =>
     api.delete(`${adminBase}/categories/${id}`),
+  telegramModelFolders: async () =>
+    (await api.get<TelegramModelFolder[]>(`${adminBase}/telegram/folders`)).data,
   addItems: async (id: string, fileIds: string[]) =>
     (
       await api.post<{ items: AlbumItem[]; duplicates: string[] }>(
@@ -182,7 +201,7 @@ export const albumsApi = {
   cover: async (id: string, itemId: string) =>
     (await api.post(`${adminBase}/${id}/items/${itemId}/cover`)).data,
   removeItem: async (id: string, itemId: string) =>
-    (await api.delete(`${adminBase}/${id}/items/${itemId}`)).data,
+    (await api.delete<{ id: string; undo: boolean }>(`${adminBase}/${id}/items/${itemId}`)).data,
   undoItem: async (id: string, itemId: string) =>
     (await api.post(`${adminBase}/${id}/items/${itemId}/undo`)).data,
   createUpload: async (
@@ -195,9 +214,20 @@ export const albumsApi = {
       destinationChatId?: string;
       topicId?: number;
       keepOriginal: boolean;
+      overrideDestination?: boolean;
     },
   ) =>
     (await api.post<{ id: string }>(`${adminBase}/${id}/uploads`, value)).data,
+  syncModel: async (id: string, confirmMature = false) =>
+    (await api.post<{ jobId: string }>(`${adminBase}/models/${id}/telegram/sync`, { confirmMature })).data,
+  pullModel: async (id: string) =>
+    (await api.post<{ jobs: Array<{ jobId: string }> }>(`${adminBase}/models/${id}/telegram/pull`)).data,
+  syncAlbum: async (id: string, confirmMature = false) =>
+    (await api.post<{ jobId: string }>(`${adminBase}/${id}/telegram/sync`, { confirmMature })).data,
+  pullAlbum: async (id: string) =>
+    (await api.post<{ jobId: string }>(`${adminBase}/${id}/telegram/pull`)).data,
+  telegramJob: async (jobId: string) =>
+    (await api.get<{ jobId: string; status: string; progress: number; result: { added?: number; skipped?: number; failed?: number } | null; error: string | null }>(`${adminBase}/telegram/jobs/${jobId}`)).data,
   publicAlbums: async (params: {
     cursor?: string;
     category?: string;

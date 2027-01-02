@@ -56,6 +56,7 @@ const groups: EditableGroup[] = [
   "player",
   "feed",
   "albums",
+  "telegramSync",
 ];
 const groupIcons: Record<EditableGroup, LucideIcon> = {
   branding: Building2,
@@ -69,6 +70,7 @@ const groupIcons: Record<EditableGroup, LucideIcon> = {
   player: Play,
   feed: Clapperboard,
   albums: Images,
+  telegramSync: Upload,
 };
 const field = "w-full";
 const panel =
@@ -1149,6 +1151,15 @@ export function SettingsPage() {
                   <Toggle label={t("settings.albumsMenu")} checked={draft.albums.showInMenu} onChange={(showInMenu) => set("albums", { ...draft.albums, showInMenu })} />
                   <Toggle label={t("settings.albumsAgeGate")} checked={draft.albums.requireAgeGate} onChange={(requireAgeGate) => set("albums", { ...draft.albums, requireAgeGate })} />
                   <SettingsSelect label={t("settings.albumsDefaultView")} value={draft.albums.defaultView ?? "grid"} options={[{ value: "grid", label: t("settings.albumsGridView") }, { value: "stack", label: t("settings.albumsStackView") }]} onChange={(defaultView) => set("albums", { ...draft.albums, defaultView })} />
+                </div>
+              )}
+              {group === "telegramSync" && (
+                <div className="space-y-5">
+                  <Toggle label={t("settings.telegramSyncEnabled")} checked={draft.telegramSync.enabled} onChange={(enabled) => set("telegramSync", { ...draft.telegramSync, enabled })} />
+                  <SettingsSelect label={t("settings.telegramSyncSendAs")} value={draft.telegramSync.sendAs} options={[{ value: "document", label: t("settings.telegramSyncDocument") }, { value: "media", label: t("settings.telegramSyncMedia") }]} onChange={(sendAs) => set("telegramSync", { ...draft.telegramSync, sendAs })} />
+                  <SettingsSelect label={t("settings.telegramSyncLanguages")} value={draft.telegramSync.captionLanguages} options={[{ value: "both", label: t("settings.telegramSyncBoth") }, { value: "en", label: t("settings.en") }, { value: "km", label: t("settings.km") }]} onChange={(captionLanguages) => set("telegramSync", { ...draft.telegramSync, captionLanguages })} />
+                  <Toggle label={t("settings.telegramSyncMature")} checked={draft.telegramSync.syncMature} onChange={(syncMature) => set("telegramSync", { ...draft.telegramSync, syncMature })} />
+                  <p className="text-sm text-muted-foreground">{t("settings.telegramSyncDelete")}</p>
                 </div>
               )}
               <div className="sticky bottom-0 z-10 -mx-4 -mb-4 flex flex-wrap items-center gap-3 rounded-b-xl border-t border-border bg-card/95 p-4 backdrop-blur sm:-mx-6 sm:-mb-6">

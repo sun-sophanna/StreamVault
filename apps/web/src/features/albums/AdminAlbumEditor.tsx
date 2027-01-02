@@ -56,6 +56,8 @@ import {
 } from "../../components/ui/tabs";
 import { Textarea } from "../../components/ui/textarea";
 import { FilePicker } from "../admin/FilePicker";
+import { ConfirmDialog } from "../../components/admin/ConfirmDialog";
+import { useSiteSettings } from "../settings/SiteConfigProvider";
 import { filesApi } from "../files/api/filesApi";
 import { TelegramBrowser } from "../telegram-browser/TelegramBrowser";
 import {
@@ -69,7 +71,7 @@ import {
   type AlbumItem,
   type LocalText,
 } from "./albumsApi";
-import { useAdminAlbum, useAdminCategories, useAdminModels } from "./hooks";
+import { useAdminAlbum, useAdminCategories, useAdminModels, useTelegramSyncJob } from "./hooks";
 import { useAlbumUpload, type UploadDestination } from "./useAlbumUpload";
 import { apiBaseUrl } from "../../lib/apiBaseUrl";
 
@@ -84,6 +86,8 @@ const blank = (): AlbumInput => ({
   status: "draft",
   publishAt: null,
   categoryIds: [],
+  rightsConfirmed: false,
+  telegramSyncEnabled: false,
 });
 function imageFor(item: AlbumItem) {
   const id = item.variant320FileId ?? item.thumbnailFileId ?? item.fileId;
@@ -105,7 +109,7 @@ function SortableTile({
   onSelect: (shift: boolean) => void;
   onCaption: () => void;
   onCover: () => void;
-  onRemove: () => void;
+  onRemove: () => Promise<void>;
 }) {
   const { t } = useTranslation("albums");
   const sortable = useSortable({ id: item.id });
@@ -159,9 +163,9 @@ function SortableTile({
             {t("setCover")}
           </Button>
         )}
-        <Button size="sm" variant="ghost" onClick={onRemove}>
-          {t("remove")}
-        </Button>
+        <ConfirmDialog trigger={<Button size="sm" variant="ghost">{t("remove")}</Button>}
+          title={t("remove")} description={t("confirmRemoveItem")}
+          destructive onConfirm={onRemove} />
       </div>
     </div>
   );
@@ -266,6 +270,7 @@ export function AdminAlbumEditor() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { t } = useTranslation("albums");
+  const syncSettings = useSiteSettings().telegramSync;
   const client = useQueryClient();
   const album = useAdminAlbum(id === "new" ? undefined : id);
   const models = useAdminModels();
@@ -279,6 +284,20 @@ export function AdminAlbumEditor() {
     topicId: null,
     keepOriginal: true,
   }));
+  const [overrideDestination, setOverrideDestination] = useState(false);
+  useEffect(() => { if (open === "upload") setOverrideDestination(false); }, [open]);
+  const [pullJobId, setPullJobId] = useState<string | null>(null);
+  const pullJob = useTelegramSyncJob(pullJobId);
+  useEffect(() => {
+    if (pullJob.data?.status === "completed") {
+      toast.success(t("pullSummary", { added: pullJob.data.result?.added ?? 0, skipped: pullJob.data.result?.skipped ?? 0, failed: pullJob.data.result?.failed ?? 0 }));
+      setPullJobId(null);
+      void client.invalidateQueries({ queryKey: ["admin-album", id] });
+    } else if (pullJob.data?.status === "failed") {
+      toast.error(pullJob.data.error ?? t("syncError"));
+      setPullJobId(null);
+    }
+  }, [pullJob.data, client, id, t]);
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
   const [lastIndex, setLastIndex] = useState<number | null>(null);
@@ -301,6 +320,8 @@ export function AdminAlbumEditor() {
         status: value.status,
         publishAt: value.publishAt,
         categoryIds: value.categoryIds ?? [],
+        rightsConfirmed: value.rightsConfirmed ?? false,
+        telegramSyncEnabled: value.telegramSyncEnabled ?? false,
       });
       setOrdered(value.items ?? []);
     }
@@ -377,9 +398,9 @@ export function AdminAlbumEditor() {
     setLastIndex(index);
   };
   const removeItem = async (itemId: string) => {
-    await albumsApi.removeItem(id!, itemId);
+    const result = await albumsApi.removeItem(id!, itemId);
     setOrdered((old) => old.filter((row) => row.id !== itemId));
-    toast(t("remove"), {
+    toast(t("remove"), result.undo ? {
       action: {
         label: t("undo"),
         onClick: () => {
@@ -390,7 +411,7 @@ export function AdminAlbumEditor() {
             );
         },
       },
-    });
+    } : undefined);
     void client.invalidateQueries({ queryKey: ["admin-album", id] });
   };
   const counts = useMemo(
@@ -403,6 +424,22 @@ export function AdminAlbumEditor() {
   const submit = (event: FormEvent) => {
     event.preventDefault();
     save.mutate();
+  };
+  const syncNow = async (confirmMature = false) => {
+    if (!id || id === "new") return;
+    try {
+      await albumsApi.syncAlbum(id, confirmMature);
+      toast.success(t("syncQueued"));
+      void client.invalidateQueries({ queryKey: ["admin-album", id] });
+    } catch { toast.error(t("syncError")); }
+  };
+  const pullNew = async () => {
+    if (!id || id === "new") return;
+    try {
+      const job = await albumsApi.pullAlbum(id);
+      setPullJobId(job.jobId);
+      toast.success(t("pullQueued"));
+    } catch { toast.error(t("syncError")); }
   };
   return (
     <div className="w-full space-y-5">
@@ -443,7 +480,8 @@ export function AdminAlbumEditor() {
                   className="sv-native-select h-10 w-full rounded-xl border border-input bg-background"
                   value={form.modelId}
                   onChange={(e) =>
-                    setForm({ ...form, modelId: e.target.value })
+                    setForm({ ...form, modelId: e.target.value,
+                      telegramSyncEnabled: Boolean(models.data?.items.find((row) => row.id === e.target.value)?.telegramChatId) || Boolean(syncSettings.enabled && form.telegramSyncEnabled) })
                   }
                 >
                   <option value="">{t("choose")}</option>
@@ -545,6 +583,7 @@ export function AdminAlbumEditor() {
                     setForm({
                       ...form,
                       rating: e.target.value as AlbumInput["rating"],
+                      telegramSyncEnabled: e.target.value === "mature" && !syncSettings.syncMature ? false : form.telegramSyncEnabled,
                     })
                   }
                 >
@@ -588,6 +627,10 @@ export function AdminAlbumEditor() {
                 </div>
               )}
             </div>
+            {form.rating === "mature" && <label className="flex items-start gap-2 text-sm leading-relaxed">
+              <Checkbox checked={form.rightsConfirmed ?? false} onCheckedChange={(checked) => setForm({ ...form, rightsConfirmed: checked === true })} />
+              <span>{t("rightsConfirmed")}</span>
+            </label>}
             {save.isError && (
               <p role="alert" className="text-sm text-destructive">
                 {t("saveError")}
@@ -601,6 +644,30 @@ export function AdminAlbumEditor() {
           </CardContent>
         </Card>
       </form>
+      <Card>
+        <CardHeader><CardTitle>{t("telegramSync")}</CardTitle></CardHeader>
+        <CardContent className="space-y-3">
+          <label className="flex items-center justify-between gap-3 text-sm"><span>{t("syncEnabled")}</span>
+            <Switch checked={form.telegramSyncEnabled ?? false} disabled={(!syncSettings.enabled && !album.data?.model?.telegramChatId && !models.data?.items.some((row) => row.id === form.modelId && row.telegramChatId)) || (form.rating === "mature" && !syncSettings.syncMature && !album.data?.telegramSyncEnabled)}
+              onCheckedChange={(checked) => setForm({ ...form, telegramSyncEnabled: checked })} />
+          </label>
+          {form.rating === "mature" && !syncSettings.syncMature && <p className="text-sm text-muted-foreground">{t("syncMatureSkip")}</p>}
+          <p className="text-xs text-muted-foreground">{t("albumCardPreview")}</p>
+          <div className="whitespace-pre-wrap rounded-lg bg-muted p-3 text-sm"><strong>{[form.title.en, form.title.km].filter(Boolean).join(" - ")}</strong>
+            {form.description.en && <p>{form.description.en}</p>}{form.description.km && <p>{form.description.km}</p>}
+          </div>
+          {album.data && <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="secondary">{t(({ off: "syncStatusOff", pending: "syncStatusPending", synced: "syncStatusSynced", failed: "syncStatusFailed" } as const)[album.data.telegramSyncStatus ?? "off"])}</Badge>
+            {album.data.model?.telegramChatId && album.data.telegramTopicId && <a className="text-sm text-primary underline" href={`https://t.me/c/${album.data.model.telegramChatId}/${album.data.telegramTopicId}`} target="_blank" rel="noreferrer">{t("openTelegram")}</a>}
+            {form.rating === "mature" && !syncSettings.syncMature ?
+              <ConfirmDialog trigger={<Button type="button" size="sm" variant="outline">{t("syncNow")}</Button>} title={t("telegramSync")} description={t("syncMatureWarning")} onConfirm={() => syncNow(true)} /> :
+              <Button type="button" size="sm" variant="outline" disabled={!syncSettings.enabled && !album.data.model?.telegramChatId} onClick={() => void syncNow()}>{t(album.data.telegramSyncStatus === "failed" ? "retrySync" : "syncNow")}</Button>}
+            <Button type="button" size="sm" variant="outline" disabled={!album.data.telegramTopicId} aria-describedby={album.data.telegramTopicId ? "album-pull-tip" : undefined} onClick={() => void pullNew()}>{t("pullNew")}</Button>
+          </div>}
+          {album.data?.telegramTopicId && <p id="album-pull-tip" className="text-xs leading-relaxed text-muted-foreground">{t("pullNewTip")}</p>}
+          {album.data?.telegramSyncError && <p role="alert" className="text-sm text-destructive">{album.data.telegramSyncError}</p>}
+        </CardContent>
+      </Card>
       {id !== "new" && (
         <Card>
           <CardHeader>
@@ -654,17 +721,13 @@ export function AdminAlbumEditor() {
                 >
                   {t("clear")}
                 </Button>
-                <Button
+                <ConfirmDialog trigger={<Button
                   size="sm"
                   variant="destructive"
-                  onClick={() => {
-                    void Promise.all(selected.map(removeItem)).then(() =>
-                      setSelected([]),
-                    );
-                  }}
                 >
                   {t("removeSelected")}
-                </Button>
+                </Button>} title={t("removeSelected")} description={t("confirmRemoveItem")}
+                  destructive onConfirm={async () => { await Promise.all(selected.map(removeItem)); setSelected([]); }} />
               </div>
             )}
             {!ordered.length && !upload.tasks.length && (
@@ -702,7 +765,7 @@ export function AdminAlbumEditor() {
                         );
                       }}
                       onRemove={() => {
-                        void removeItem(item.id);
+                        return removeItem(item.id);
                       }}
                     />
                   ))}
@@ -850,11 +913,17 @@ export function AdminAlbumEditor() {
                 {t("selectedCount", { count: pendingFiles.length })}
               </p>
             )}
-            <DestinationPicker value={destination} onChange={setDestination} />
+            {(album.data?.model?.telegramChatId || album.data?.telegramSyncEnabled || album.data?.telegramTopicId) ? <div className="space-y-3">
+              <p className="rounded-lg border bg-muted p-3 text-sm">{t("syncDestination")} {album.data.model?.name.en} · {form.title.en}</p>
+              {!album.data.telegramTopicId && !overrideDestination && <p role="status" className="text-sm text-destructive">{t("topicNotReady")}</p>}
+              <label className="flex items-center justify-between gap-3 text-sm"><span>{t("overrideDestination")}</span>
+                <Switch checked={overrideDestination} onCheckedChange={setOverrideDestination} /></label>
+              {overrideDestination && <DestinationPicker value={destination} onChange={setDestination} />}
+            </div> : <DestinationPicker value={destination} onChange={setDestination} />}
             <Button
-              disabled={!pendingFiles.length}
+              disabled={!pendingFiles.length || Boolean((album.data?.model?.telegramChatId || album.data?.telegramSyncEnabled) && !album.data.telegramTopicId && !overrideDestination)}
               onClick={() => {
-                upload.add(pendingFiles, destination);
+                upload.add(pendingFiles, { ...destination, overrideDestination });
                 setPendingFiles([]);
                 setOpen(null);
               }}

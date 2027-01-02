@@ -190,6 +190,14 @@ export class AlbumsDto {
   @IsOptional() @IsIn(["grid", "stack"]) defaultView?: "grid" | "stack";
 }
 
+export class TelegramSyncDto {
+  @IsBoolean() enabled!: boolean;
+  @IsIn(["document", "media"]) sendAs!: "document" | "media";
+  @IsIn(["both", "en", "km"]) captionLanguages!: "both" | "en" | "km";
+  @IsBoolean() syncMature!: boolean;
+  @IsIn(["nothing"]) onDelete!: "nothing";
+}
+
 export class UpdateSettingDto {
   @IsInt() @Min(1) version!: number;
   @IsObject() value!: Record<string, unknown>;
@@ -208,4 +216,5 @@ export const groupDtoClasses = {
   player: PlayerDto,
   feed: FeedDto,
   albums: AlbumsDto,
+  telegramSync: TelegramSyncDto,
 } as const;

@@ -92,6 +92,13 @@ export interface SiteSettingsGroups {
     requireAgeGate: boolean;
     defaultView?: "grid" | "stack";
   };
+  telegramSync: {
+    enabled: boolean;
+    sendAs: "document" | "media";
+    captionLanguages: "both" | "en" | "km";
+    syncMature: boolean;
+    onDelete: "nothing"; // Legacy persisted value; explicit admin removals now delete album-owned Telegram media/topics.
+  };
 }
 
 export type SiteSettingsGroup = keyof SiteSettingsGroups;
@@ -230,4 +237,5 @@ export const defaultSiteSettings: SiteSettingsGroups = {
   player: { defaultQuality: "auto", autoplayNext: true, watermarkText: "" },
   feed: { enabled: true, title: { km: "ថ្មីៗបំផុត", en: "Latest" }, showInMenu: true, pinnedMediaIds: [] },
   albums: { enabled: false, showInMenu: true, requireAgeGate: true, defaultView: "grid" },
+  telegramSync: { enabled: false, sendAs: "document", captionLanguages: "both", syncMature: false, onDelete: "nothing" },
 };

@@ -11,6 +11,7 @@ import {
   ConflictException,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
+import { ModuleRef } from "@nestjs/core";
 import { InjectRepository } from "@nestjs/typeorm";
 import { FileStatus } from "@streamvault/shared";
 import { Job, Queue, Worker } from "bullmq";
@@ -28,6 +29,7 @@ import { randomUUID } from "node:crypto";
 import { TelegramImportService } from "../telegram/telegram-import.service";
 import { AlbumEntity, AlbumItem } from "../albums/album.entities";
 import { AlbumImageVariantsQueue } from "../albums/album-image-variants.queue";
+import { TelegramSyncQueue } from "../albums/telegram-sync.queue";
 
 interface TransferJob {
   sessionId: string;
@@ -55,6 +57,7 @@ export class TransferQueue implements OnModuleInit, OnModuleDestroy {
     @Inject(TelegramImportService) private readonly imports: TelegramImportService,
     @Inject(DataSource) private readonly db: DataSource,
     @Inject(AlbumImageVariantsQueue) private readonly variants: AlbumImageVariantsQueue,
+    @Inject(ModuleRef) private readonly moduleRef: ModuleRef,
   ) {
     this.queueName = `telegram-file-transfers-${createHash("sha256")
       .update(this.config.getOrThrow<string>("DATABASE_URL"))
@@ -127,6 +130,13 @@ export class TransferQueue implements OnModuleInit, OnModuleDestroy {
     if (file.status === FileStatus.Ready) {
       const item = await this.ensureAlbumItem(session, file);
       if (item?.kind === "image") await this.variants.enqueue(item.id).catch(() => this.logger.error("Could not queue album variants"));
+      if (item && session.albumId) {
+        const album = await this.db.getRepository(AlbumEntity).findOneBy({ id: session.albumId });
+        if (album?.telegramSyncEnabled) {
+          try { await this.moduleRef.get(TelegramSyncQueue, { strict: false }).enqueue("sync-album", album.id, session.ownerId); }
+          catch { this.logger.error("Could not queue album card refresh"); }
+        }
+      }
       session.status = UploadStatus.Complete;
       await this.sessions.save(session);
       await unlink(session.tempPath).catch(() => undefined);
@@ -249,7 +259,8 @@ export class TransferQueue implements OnModuleInit, OnModuleDestroy {
       const item = await repo.save(repo.create({ albumId: album.id, fileId: file.id, kind: file.mime.startsWith("image/") ? "image" : "video",
         sortOrder: (last?.sortOrder ?? -1) + 1, caption: { km: "", en: "" }, width: file.width, height: file.height,
         durationSec: file.durationSec, thumbnailFileId: file.thumbnailFileId, variant320FileId: null, variant720FileId: null,
-        blurhash: file.metadata?.blurhash ?? null }));
+        blurhash: file.metadata?.blurhash ?? null, telegramTopicId: session.topicId, telegramChatId: session.destinationChatId,
+        telegramMessageId: file.telegramMessageId, telegramUniqueId: file.telegramUniqueId, contentRating: album.rating }));
       if (!album.coverFileId && file.mime.startsWith("image/")) await manager.getRepository(AlbumEntity).update(album.id, { coverFileId: file.id });
       return item;
     });

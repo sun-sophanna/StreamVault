@@ -11,6 +11,7 @@ export const useAdminModels = (q = "", status = "") =>
     queryKey: ["admin-album-models", q, status],
     queryFn: () =>
       albumsApi.adminModels({ q, status: status || undefined, limit: 100 }),
+    refetchInterval: (query) => query.state.data?.items.some((item) => item.telegramSyncStatus === "pending") ? 3000 : false,
   });
 export const useAdminCategories = (q = "", status = "") =>
   useQuery({
@@ -18,17 +19,31 @@ export const useAdminCategories = (q = "", status = "") =>
     queryFn: () =>
       albumsApi.adminCategories({ q, status: status || undefined, limit: 100 }),
   });
+export const useTelegramModelFolders = (enabled: boolean) =>
+  useQuery({
+    queryKey: ["admin-album-telegram-folders"],
+    queryFn: albumsApi.telegramModelFolders,
+    enabled,
+    staleTime: 60_000,
+  });
 export const useAdminAlbum = (id?: string) =>
   useQuery({
     queryKey: ["admin-album", id],
     queryFn: () => albumsApi.album(id!),
     enabled: !!id,
     refetchInterval: (query) =>
-      query.state.data?.uploads?.some(
+      query.state.data?.telegramSyncStatus === "pending" || query.state.data?.uploads?.some(
         (upload) => upload.status === "receiving" || upload.status === "queued",
       )
         ? 3000
         : false,
+  });
+export const useTelegramSyncJob = (jobId: string | null) =>
+  useQuery({
+    queryKey: ["album-telegram-job", jobId],
+    queryFn: () => albumsApi.telegramJob(jobId!),
+    enabled: !!jobId,
+    refetchInterval: (query) => ["completed", "failed"].includes(query.state.data?.status ?? "") ? false : 2500,
   });
 export const usePublicAlbums = (params: {
   category?: string;

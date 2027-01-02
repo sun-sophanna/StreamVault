@@ -100,8 +100,9 @@ export class MediaIndexService {
     originalChatId?: string | null;
     originalMessageId?: number | null;
     isReference?: boolean;
+    forceNewReference?: boolean;
   }): Promise<{ file: FileEntity; duplicate: boolean }> {
-    const duplicate = await this.findDuplicate(
+    const duplicate = args.forceNewReference ? null : await this.findDuplicate(
       args.channelId,
       args.media.uniqueId,
     );
@@ -129,7 +130,9 @@ export class MediaIndexService {
           source: args.source,
           originalChatId: args.originalChatId ?? null,
           originalMessageId: args.originalMessageId ?? null,
-          telegramUniqueId: media.uniqueId,
+          // Topic copies must retain their own message coordinates. Telegram
+          // often reuses the same document ID across General and album topics.
+          telegramUniqueId: args.forceNewReference ? null : media.uniqueId,
           telegramFileId: media.fileId ?? null,
           isReference: args.isReference ?? false,
           caption: media.caption ?? null,

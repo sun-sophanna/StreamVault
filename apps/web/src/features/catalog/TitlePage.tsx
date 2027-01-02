@@ -41,13 +41,13 @@ function ScreenshotGallery({ images }: { images: CatalogDetail["gallery"] }) {
   if (!images.length) return null;
   const current = images[index % images.length]!;
   return (
-    <section className="sv-title-section">
+    <section className="sv-title-section sv-title-gallery">
       <div className="sv-section-header"><h2>{t("detail.gallery")}</h2><span>{index + 1} / {images.length}</span></div>
       <div className="relative">
-        <div ref={viewport} className="overflow-hidden rounded-2xl">
+        <div ref={viewport} className="sv-title-gallery-frame overflow-hidden rounded-2xl">
           <div className="flex touch-pan-y">
-            {images.map((image) => (
-              <button key={image.id} type="button" onClick={() => setOpen(true)}
+            {images.map((image, position) => (
+              <button key={image.id} type="button" onClick={() => { carousel?.scrollTo(position); setOpen(true); }}
                 aria-label={t("detail.openGallery")}
                 className="min-w-0 flex-[0_0_100%] overflow-hidden bg-muted/30">
                 <img src={imageUrl(image.fileId, "image")} alt={image.caption || t("detail.screenshot")}
@@ -71,7 +71,7 @@ function ScreenshotGallery({ images }: { images: CatalogDetail["gallery"] }) {
       </div>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent showCloseButton={false} aria-label={t("detail.gallery")}
-          className="sv-public-lightbox !max-w-[min(96vw,1100px)] border-0 bg-black/95 p-3 text-white">
+          className="sv-public-lightbox sv-title-lightbox !max-w-[min(96vw,1100px)] border-0 bg-black/95 p-3 text-white">
           <DialogTitle className="sr-only">{t("detail.gallery")}</DialogTitle>
           <div className="flex items-center justify-between gap-2">
             <button type="button" onClick={() => carousel?.scrollPrev()} aria-label={t("hero.previous")}><ChevronLeft /></button>
@@ -160,7 +160,7 @@ export function TitlePage() {
             onError: () => toast.error(t("states.error")),
           });
         }} />
-      <button type="button" className="mb-8 inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-semibold hover:border-primary" onClick={() => void platform.share(miniAppLink("title", slug), item.title).catch(() => toast.error(t("states.error")))}>
+      <button type="button" className="sv-title-share mb-8 inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-semibold hover:border-primary" onClick={() => void platform.share(miniAppLink("title", slug), item.title).catch(() => toast.error(t("states.error")))}>
         <Share2 className="size-4" />{t("detail.share")}
       </button>
       <ScreenshotGallery
@@ -169,7 +169,7 @@ export function TitlePage() {
         )}
       />
       {item.type === MediaType.Series && (
-        <section className="mt-12">
+        <section className="sv-title-episodes mt-12">
           <h2 className="text-2xl font-semibold">{t("detail.episodes")}</h2>
           {episodes.isPending ? (
             <div className="mt-6 h-24 animate-pulse rounded-2xl bg-foreground/10" />
@@ -186,7 +186,7 @@ export function TitlePage() {
                 .filter((season) => season !== undefined)
                 .map((season) => (
                   <TabsContent key={season.id} value={season.id}>
-                    <h3 className="mb-4 text-lg font-semibold text-[#c7baff]">
+                    <h3 className="sv-title-season-heading mb-4 text-lg font-semibold text-[#c7baff]">
                       {t("detail.season", {
                         number: formatNumber(season.number, lang),
                       })}
@@ -201,7 +201,7 @@ export function TitlePage() {
                               `/watch/${encodeURIComponent(slug)}?episode=${encodeURIComponent(episode.id)}`,
                             );
                           }}
-                          className="flex w-full items-center gap-4 rounded-2xl border border-white/10 bg-white/[0.04] p-4 text-left transition hover:border-[#6d4aff]/60 hover:bg-white/[0.08]"
+                          className="sv-title-episode flex w-full items-center gap-4 rounded-2xl border border-white/10 bg-white/[0.04] p-4 text-left transition hover:border-[#6d4aff]/60 hover:bg-white/[0.08]"
                         >
                           {episode.gallery?.[0] ? (
                             <img
@@ -214,7 +214,7 @@ export function TitlePage() {
                               className="sv-episode-still"
                             />
                           ) : (
-                            <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#6d4aff]/20 text-[#c4b5ff]">
+                            <span className="sv-title-episode-placeholder grid size-11 shrink-0 place-items-center rounded-xl bg-[#6d4aff]/20 text-[#c4b5ff]">
                               ▶
                             </span>
                           )}
@@ -224,13 +224,13 @@ export function TitlePage() {
                               {episode.title}
                             </span>
                             {episode.description && (
-                              <span className="mt-1 block line-clamp-2 text-sm text-zinc-400">
+                              <span className="sv-title-episode-description mt-1 block line-clamp-2 text-sm text-zinc-400">
                                 {episode.description}
                               </span>
                             )}
                           </span>
                           {episode.durationSec && (
-                            <span className="shrink-0 text-xs text-zinc-400">
+                            <span className="sv-title-episode-duration shrink-0 text-xs text-zinc-400">
                               {t("detail.minutes", {
                                 number: formatNumber(
                                   Math.ceil(episode.durationSec / 60),
@@ -251,7 +251,7 @@ export function TitlePage() {
         </section>
       )}
       {item.people.length > 0 && (
-        <section className="sv-title-section">
+        <section className="sv-title-section sv-title-people">
           <div className="sv-section-header"><h2>{t("detail.castCrew")}</h2>
             <div className="sv-row-arrows">
               <button type="button" onClick={() => castCarousel?.scrollPrev()} aria-label={t("rows.scrollBack")}><ChevronLeft size={18} /></button>
@@ -286,7 +286,7 @@ export function TitlePage() {
         </section>
       )}
       {similar.data?.pages[0]?.items && (
-        <div className="sv-title-section">
+        <div className="sv-title-section sv-title-similar">
           <PosterRow
             title={t("detail.moreLikeThis")}
             items={similar.data.pages[0].items.filter(
@@ -302,7 +302,7 @@ export function TitlePage() {
       )}
       <Dialog open={Boolean(trailerSrc)} onOpenChange={(value) => { if (!value) setTrailerSrc(null); }}>
         <DialogContent showCloseButton={false} aria-label={t("detail.trailer")}
-          className="sv-public-lightbox !max-w-[min(96vw,1000px)] border-0 bg-black p-2">
+          className="sv-public-lightbox sv-title-lightbox !max-w-[min(96vw,1000px)] border-0 bg-black p-2">
           <DialogTitle className="sr-only">{t("detail.trailer")}</DialogTitle>
           {trailerSrc && <video src={trailerSrc} controls autoPlay playsInline className="aspect-video w-full" />}
           <button type="button" onClick={() => setTrailerSrc(null)} aria-label={t("actions.close")}
